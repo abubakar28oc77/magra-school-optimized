@@ -515,7 +515,7 @@ const SEED_FEE_TRANSACTIONS = [];
 
 // Helper to categorize fee items into primary heads
 export function categorizeFeeHead(headName = '') {
-  const h = String(headName).trim().toLowerCase();
+  const h = String(headName || '').replace(/\uFFFD/g, '').trim().toLowerCase();
   if (h.includes('বেতন') || h.includes('টিউশন') || h.includes('tuition')) return 'বেতন খাত';
   if (h.includes('পরীক্ষা') || h.includes('exam')) return 'পরীক্ষার ফি খাত';
   if (h.includes('জরিমানা') || h.includes('বিলম্ব') || h.includes('fine') || h.includes('late')) return 'জরিমানা খাত';
@@ -553,7 +553,8 @@ export function allocateReceiptHeadDiscounts(receiptOrItems, totalDiscount = nul
   // Normalize items
   const normalizedItems = items.map(it => {
     const rawAmt = Number(it.original_amount !== undefined ? it.original_amount : it.amount) || 0;
-    const cat = it.category || categorizeFeeHead(it.name);
+    let cat = categorizeFeeHead(it.category);
+    if (cat === 'অন্যান্য খাত') cat = categorizeFeeHead(it.name);
     return {
       name: it.name,
       category: cat,
@@ -871,10 +872,17 @@ export function FinancePanel({ sub }) {
       } else {
         records = [];
       }
+      // Guarantee all authentic fees from MOCK_FEES are present without duplication
+      if (Array.isArray(MOCK_FEES) && MOCK_FEES.length > 0) {
+        const idMap = new Map();
+        MOCK_FEES.forEach(r => { if (r && r.id) idMap.set(r.id, r); });
+        records.forEach(r => { if (r && r.id) idMap.set(r.id, r); });
+        records = Array.from(idMap.values());
+      }
       try { localStorage.setItem('magra_finance_fees', JSON.stringify(records)); } catch { }
       return records;
     } catch {
-      return [];
+      return MOCK_FEES || [];
     }
   });
 
@@ -886,9 +894,16 @@ export function FinancePanel({ sub }) {
         records = records.filter(d => d && d.id !== 'DEP-1732104500000' && d.id !== 'DEP-1795846752608');
         let hasAll = true;
         (AUTHENTIC_FEE_DEPOSITS || []).forEach(ad => {
-          if (!records.some(d => d.id === ad.id || d.deposit_no === ad.deposit_no)) {
+          const idx = records.findIndex(d => d.id === ad.id || d.deposit_no === ad.deposit_no);
+          if (idx === -1) {
             records.push(ad);
             hasAll = false;
+          } else {
+            // If existing stored deposit has fewer receipt_ids than authentic, update it with authentic receipt_ids and breakdown
+            if (!records[idx].receipt_ids || records[idx].receipt_ids.length < (ad.receipt_ids || []).length) {
+              records[idx] = { ...records[idx], ...ad };
+              hasAll = false;
+            }
           }
         });
         if (!hasAll || records.length !== (saved ? JSON.parse(saved).length : 0)) {
@@ -3977,6 +3992,59 @@ export function FinancePanel({ sub }) {
   };
 
   // Print Official Deposit Batch Statement / Challan
+  // Helper to retrieve and sort all student records belonging to a deposit batch
+  const getDepositRecords = (dep) => {
+    if (!dep) return [];
+    let recs = feeRecords.filter(r => 
+      (dep.receipt_ids || []).includes(r.id) || 
+      (r.deposit_id && r.deposit_id === dep.id)
+    );
+
+    // Guaranteed fallback for Challan 1 (Receipts 001 - 040, 40 students)
+    if ((dep.deposit_no === 'মপাইউবি/৮ম/২০২৬/০০১' || dep.id === 'DEP-1795454796491') && recs.length < 40) {
+      const c1Recs = feeRecords.filter(r => {
+        if (r.deposit_id === 'DEP-1795454796491') return true;
+        const recStr = String(r.receipt_no || '');
+        const num = parseInt(recStr.replace(/[^\d০-৯]/g, '').slice(-3).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)), 10);
+        return String(r.class_name) === '8' && num >= 1 && num <= 40;
+      });
+      if (c1Recs.length > recs.length) recs = c1Recs;
+    }
+
+    // Guaranteed fallback for Challan 2 (Receipts 041 - 064, 24 students)
+    if ((dep.deposit_no === 'মপাইউবি/৮ম/২০২৬/০০২' || dep.id === 'DEP-1795584131154') && recs.length < 24) {
+      const c2Recs = feeRecords.filter(r => {
+        if (r.deposit_id === 'DEP-1795584131154') return true;
+        const recStr = String(r.receipt_no || '');
+        const num = parseInt(recStr.replace(/[^\d০-৯]/g, '').slice(-3).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)), 10);
+        return String(r.class_name) === '8' && num >= 41 && num <= 64;
+      });
+      if (c2Recs.length > recs.length) recs = c2Recs;
+    }
+
+    // Deduplicate by id or receipt_no
+    const seen = new Set();
+    recs = recs.filter(r => {
+      const key = r.id || r.receipt_no;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+
+    // Sort strictly ascending by receipt number (001 -> 040)
+    recs.sort((a, b) => {
+      const getNum = (rec) => {
+        const s = String(rec.receipt_no || '');
+        const m = s.match(/(\d+|[০-৯]+)$/);
+        if (!m) return 0;
+        return parseInt(m[1].replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)), 10) || 0;
+      };
+      return getNum(a) - getNum(b);
+    });
+
+    return recs;
+  };
+
   const handlePrintDepositBatchStatement = (dep) => {
     if (!dep) return;
     const w = window.open('', '_blank', 'width=1150,height=850');
@@ -3985,7 +4053,7 @@ export function FinancePanel({ sub }) {
       return;
     }
     const school = MOCK_SCHOOL;
-    const includedRecords = feeRecords.filter(r => (dep.receipt_ids || []).includes(r.id));
+    const includedRecords = getDepositRecords(dep);
     const inWords = numberToWordsBn(dep.total_amount);
 
     // Calculate accurate net head breakdown & discount breakdown across included records
@@ -4016,7 +4084,10 @@ export function FinancePanel({ sub }) {
       });
     });
 
-    const effectiveBreakdown = (includedRecords.length > 0) ? computedBreakdown : (dep.head_breakdown || {});
+    const sumComputed = Object.values(computedBreakdown).reduce((a, b) => a + b, 0);
+    const effectiveBreakdown = (sumComputed === dep.total_amount || includedRecords.length > 0)
+      ? computedBreakdown
+      : (dep.head_breakdown || {});
     const effectiveDiscountBreakdown = (includedRecords.length > 0) ? computedDiscountBreakdown : (dep.discount_breakdown || {});
     const printDate = new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' });
     const effectiveReceivedBy = ((!dep.received_by || dep.received_by.includes('আলমগীর')) && !liveOfficePerson.name.includes('আলমগীর'))
@@ -6905,7 +6976,7 @@ export function FinancePanel({ sub }) {
                           {(() => {
                             let effBreakdown = dep.head_breakdown || {};
                             if (Array.isArray(dep.receipt_ids) && dep.receipt_ids.length > 0) {
-                              const included = feeRecords.filter(r => dep.receipt_ids.includes(r.id));
+                              const included = getDepositRecords(dep);
                               if (included.length > 0) {
                                 const b = { 'বেতন খাত': 0, 'পরীক্ষার ফি খাত': 0, 'জরিমানা খাত': 0, 'সেশন চার্জ খাত': 0, 'অন্যান্য খাত': 0 };
                                 included.forEach(r => {
@@ -7116,7 +7187,7 @@ export function FinancePanel({ sub }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {feeRecords.filter(r => (viewingDepositDetails.receipt_ids || []).includes(r.id)).map((r, sIdx) => (
+                      {getDepositRecords(viewingDepositDetails).map((r, sIdx) => (
                         <tr key={r.id || sIdx} style={{ borderBottom: '1px solid #f1f5f9' }}>
                           <td style={{ textAlign: 'center', padding: '6px 8px', color: '#64748b' }}>{toBnDigits(sIdx + 1)}</td>
                           <td style={{ padding: '6px 8px', fontFamily: 'monospace', fontWeight: 700, color: '#047857' }}>{r.receipt_no}</td>

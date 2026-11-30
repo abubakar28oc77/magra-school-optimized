@@ -53893,39 +53893,37 @@
     "magra_finance_deposits": [
       {
         "id": "DEP-1795454796491",
-        "status": "deposited",
-        "remarks": "৪০ জন শিক্ষার্থীর ফি আদায় অফিস সহকারীর নিকট জমা (৮ম শ্রেণি, রসিদ ০০১-০৪০)",
-        "class_name": "8",
-        "created_at": "2026-11-20T10:00:00.000Z",
         "deposit_no": "মপাইউবি/৮ম/২০২৬/০০১",
+        "class_name": "8",
+        "deposit_date": "2026-11-20",
+        "deposited_by": "মুহাম্মদ আবুবকর সিদ্দিক (শ্রেণি শিক্ষক)",
+        "received_by": "অফিস সহকারী / প্রধান শিক্ষক",
+        "student_count": 40,
         "receipt_ids": [
-          "FEE-1795453001851-g7j5c",
-          "FEE-1795453110275-r71gq",
-          "FEE-1795453164491-n2j64",
-          "FEE-1795453229715-p5fsc",
-          "FEE-1795453282499-5y1c2",
-          "FEE-1795453316131-l13e3",
-          "FEE-1795453351947-6s2z7",
-          "FEE-1795453383827-t7wcv",
-          "FEE-1795453416419-g93r2",
-          "FEE-1795453448403-1x8g2",
-          "FEE-1795453479155-k3011",
-          "FEE-1795453507203-o1k50",
-          "FEE-1795453538411-e129s",
-          "FEE-1795453574139-44dcv",
-          "FEE-1795453606611-30tqf",
-          "FEE-1795453641203-xsvv7",
-          "FEE-1795453671987-a22n2",
-          "FEE-1795453702515-56z73",
-          "FEE-1795453733059-s4j7a",
-          "FEE-1795453763739-16z40",
-          "FEE-1795453794691-v6096",
-          "FEE-1795453825835-q9z59",
-          "FEE-1795453856867-l2r44",
-          "FEE-1795453887171-d6y2g",
-          "FEE-1795453917539-71p43",
-          "FEE-1795453948627-7f0i1",
-          "FEE-1795453979843-g4a4m",
+          "FEE-1795450640557",
+          "FEE-1795450913396",
+          "FEE-1795451228484",
+          "FEE-1795451394388",
+          "FEE-1795451438108",
+          "FEE-1795451481404",
+          "FEE-1795451561940",
+          "FEE-1795451630651",
+          "FEE-1795451700691",
+          "FEE-1795451744115",
+          "FEE-1795451779179",
+          "FEE-1795451838395",
+          "FEE-1795451915699",
+          "FEE-1795453521788-dnigx",
+          "FEE-1795453571955-nsqxg",
+          "FEE-1795453602739-7ej37",
+          "FEE-1795453632499-2dyrc",
+          "FEE-1795453733275-qewzs",
+          "FEE-1795453766347-8n8fi",
+          "FEE-1795453803307-fxyqe",
+          "FEE-1795453838659-5mv1i",
+          "FEE-1795453880819-smbqr",
+          "FEE-1795453913730-iyhfj",
+          "FEE-1795453949907-8xb29",
           "FEE-1795454010730-h6zok",
           "FEE-1795454041187-5p9e7",
           "FEE-1795454075794-5jjg5",
@@ -53943,31 +53941,36 @@
           "FEE-1795454611003-82p5j",
           "FEE-1795454645163-fv6d6"
         ],
-        "received_by": "অফিস সহকারী / প্রধান শিক্ষক",
-        "deposit_date": "2026-11-20",
-        "deposited_by": "মুহাম্মদ আবুবকর সিদ্দিক (শ্রেণি শিক্ষক)",
-        "total_amount": 42740,
-        "student_count": 40,
         "head_breakdown": {
-          "বেতন খাত": 26740,
-          "জরিমানা খাত": 0,
-          "পরীক্ষার ফি খাত": 16000
+          "বেতন খাত": 11160,
+          "পরীক্ষার ফি খাত": 23950,
+          "জরিমানা খাত": 7630,
+          "সেশন চার্জ খাত": 0,
+          "অন্যান্য খাত": 0
         },
-        "payment_method": "নগদ ক্যাশ (Cash)",
         "discount_breakdown": {
           "বেতন খাত": 0,
+          "পরীক্ষার ফি খাত": 0,
           "জরিমানা খাত": 0,
-          "পরীক্ষার ফি খাত": 0
-        }
+          "সেশন চার্জ খাত": 0,
+          "অন্যান্য খাত": 0
+        },
+        "total_amount": 42740,
+        "payment_method": "নগদ ক্যাশ (Cash)",
+        "remarks": "৪০ জন শিক্ষার্থীর ফি আদায় অফিস সহকারীর নিকট জমা (৮ম শ্রেণি, রসিদ ০০১-০৪০)",
+        "status": "deposited",
+        "created_at": "2026-11-20T10:00:00.000Z"
       },
       {
         "id": "DEP-1795584131154",
-        "status": "deposited",
-        "remarks": "২৪ জন শিক্ষার্থীর ফি আদায় অফিস সহকারীর নিকট জমা",
-        "class_name": "8",
-        "created_at": "2026-11-25T05:22:11.154Z",
         "deposit_no": "মপাইউবি/৮ম/২০২৬/০০২",
+        "class_name": "8",
+        "deposit_date": "2026-11-26",
+        "deposited_by": "মুহাম্মদ আবুবকর সিদ্দিক (শ্রেণি শিক্ষক)",
+        "received_by": "মোঃ মিজানুর রহমান (অফিস সহকারী)",
+        "student_count": 24,
         "receipt_ids": [
+          "FEE-1795485835578-loxh8",
           "FEE-1795484374115-d2056",
           "FEE-1795484474907-49btm",
           "FEE-1795484538098-n5vaj",
@@ -53981,7 +53984,6 @@
           "FEE-1795485463362-m3haf",
           "FEE-1795485492722-cew77",
           "FEE-1795485783090-3ola5",
-          "FEE-1795485835578-loxh8",
           "FEE-1795523316570-xq5ud",
           "FEE-1795523431842-m6sac",
           "FEE-1795523585722-okgp3",
@@ -53993,26 +53995,25 @@
           "FEE-1795524193210-98t5o",
           "FEE-1795524226682-wvs81"
         ],
-        "received_by": "মোঃ মিজানুর রহমান (অফিস সহকারী)",
-        "deposit_date": "2026-11-26",
-        "deposited_by": "মুহাম্মদ আবুবকর সিদ্দিক (শ্রেণি শিক্ষক)",
-        "total_amount": 26070,
-        "student_count": 24,
         "head_breakdown": {
           "বেতন খাত": 7500,
+          "পরীক্ষার ফি খাত": 14300,
           "জরিমানা খাত": 4270,
           "অন্যান্য খাত": 0,
-          "সেশন চার্জ খাত": 0,
-          "পরীক্ষার ফি খাত": 14300
+          "সেশন চার্জ খাত": 0
         },
-        "payment_method": "নগদ ক্যাশ (Cash)",
         "discount_breakdown": {
           "বেতন খাত": 600,
+          "পরীক্ষার ফি খাত": 100,
           "জরিমানা খাত": 0,
           "অন্যান্য খাত": 0,
-          "সেশন চার্জ খাত": 0,
-          "পরীক্ষার ফি খাত": 100
-        }
+          "সেশন চার্জ খাত": 0
+        },
+        "total_amount": 26070,
+        "payment_method": "নগদ ক্যাশ (Cash)",
+        "remarks": "২৪ জন শিক্ষার্থীর ফি আদায় অফিস সহকারীর নিকট জমা (৮ম শ্রেণি, রসিদ ০৪১-০৬৪)",
+        "status": "deposited",
+        "created_at": "2026-11-25T05:22:11.154Z"
       }
     ],
     "magra_finance_incomes": [
@@ -54044,64 +54045,6 @@
       }
     ],
     "magra_finance_fees": [
-      {
-        "id": "FEE-1795454113498-fqvt9",
-        "date": "2026-11-19",
-        "group": "সাধারণ",
-        "items": [
-          {
-            "name": "বিলম্ব ফি / জরিমানা",
-            "note": "",
-            "amount": 400,
-            "is_free": false,
-            "category": "জরিমানা খাত",
-            "net_amount": 400,
-            "discount_amount": 0,
-            "original_amount": 400
-          },
-          {
-            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
-            "note": "",
-            "amount": 600,
-            "is_free": false,
-            "category": "পরীক্ষার ফি খাত",
-            "net_amount": 600,
-            "discount_amount": 0,
-            "original_amount": 600
-          }
-        ],
-        "remarks": "সম্পূর্ণ পরিশোধিত",
-        "roll_no": 69,
-        "section": "সাধারণ বিভাগ",
-        "discount": 0,
-        "class_name": "8",
-        "deposit_id": "DEP-1795454796491",
-        "due_amount": 0,
-        "is_stipend": true,
-        "receipt_no": "মপাইউবি/৮ম/২০২৬/০��৮",
-        "student_id": "STU-08-69",
-        "gross_total": 1000,
-        "net_payable": 1000,
-        "paid_amount": 1000,
-        "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
-        "deposited_at": "2026-11-10",
-        "student_name": "দেবদাস চন্দ্র মন্ডল",
-        "is_scholarship": false,
-        "payment_method": "cash",
-        "tuition_amount": 0,
-        "tuition_months": [],
-        "waiver_summary": "",
-        "discount_reason": "",
-        "class_teacher_name": "মুহাম্মদ আবুবকর সিদ্দিক",
-        "discount_breakdown": {
-          "বেতন খাত": 0,
-          "জরিমানা খাত": 0,
-          "অন্যান্য খাত": 0,
-          "সেশন চার্জ খাত": 0,
-          "পরীক্ষার ফি খাত": 0
-        },
-        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
-      },
       {
         "id": "FEE-1795450640557",
         "date": "2026-11-15",
@@ -54240,7 +54183,7 @@
             "original_amount": 200
           },
           {
-            "name": "পরীক্ষার ফি (অর্ধ-বার্ষি��� পরীক্ষা)",
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
             "note": "",
             "amount": 600,
             "is_free": false,
@@ -54285,7 +54228,7 @@
       {
         "id": "FEE-1795451394388",
         "date": "2026-11-18",
-        "group": "���াধারণ",
+        "group": "সাধারণ",
         "items": [
           {
             "name": "মাসিক বেতন (আগস্ট, সেপ্টেম্বর, অক্টোবর, নভেম্বর, ডিসেম্বর)",
@@ -54298,7 +54241,7 @@
             "original_amount": 900
           },
           {
-            "name": "পরী���্ষার ফ�� (অর্ধ-বার্ষিক পরীক্ষা)",
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
             "note": "",
             "amount": 600,
             "is_free": false,
@@ -54332,7 +54275,7 @@
           "সেপ্টেম্বর",
           "অক্টোবর",
           "নভেম্বর",
-          "ডিসেম্বর"
+          "ডিস���ম্বর"
         ],
         "waiver_summary": "",
         "discount_reason": "",
@@ -54408,6 +54351,70 @@
         "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
       },
       {
+        "id": "FEE-1795485835578-loxh8",
+        "date": "2026-11-23",
+        "group": "সাধারণ",
+        "items": [
+          {
+            "name": "মাসিক বেতন (আগস্ট, সেপ্টেম্বর, অক্টোবর, নভেম্বর, ডিসেম্বর)",
+            "note": "",
+            "amount": 900,
+            "is_free": false,
+            "category": "বেতন খাত",
+            "net_amount": 900,
+            "discount_amount": 0,
+            "original_amount": 900
+          },
+          {
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
+            "note": "",
+            "amount": 600,
+            "is_free": false,
+            "category": "পরীক্ষার ফি খাত",
+            "net_amount": 600,
+            "discount_amount": 0,
+            "original_amount": 600
+          }
+        ],
+        "remarks": "সম্পূর্ণ পরিশোধিত",
+        "roll_no": 89,
+        "section": "সাধারণ বিভাগ",
+        "discount": 0,
+        "class_name": "8",
+        "deposit_id": "DEP-1795584131154",
+        "due_amount": 0,
+        "is_stipend": false,
+        "receipt_no": "মপাইউবি/৮ম/২০২৬/০০৫",
+        "student_id": "STU-08-89",
+        "gross_total": 1500,
+        "net_payable": 1500,
+        "paid_amount": 1500,
+        "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
+        "deposited_at": "2026-11-10",
+        "student_name": "সামউন আলী তাওহীদ",
+        "is_scholarship": false,
+        "payment_method": "cash",
+        "tuition_amount": 900,
+        "tuition_months": [
+          "আগস্ট",
+          "সেপ্টেম্বর",
+          "অক্টোবর",
+          "নভেম্বর",
+          "ডিসেম্বর"
+        ],
+        "waiver_summary": "",
+        "discount_reason": "",
+        "class_teacher_name": "মুহাম্মদ আবুবকর সিদ্দিক",
+        "discount_breakdown": {
+          "বেতন খাত": 0,
+          "জরিমানা খাত": 0,
+          "অন্যান্য খাত": 0,
+          "সেশন চার্জ খাত": 0,
+          "পরীক্ষার ফি খাত": 0
+        },
+        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
+      },
+      {
         "id": "FEE-1795451481404",
         "date": "2026-11-18",
         "group": "সাধারণ",
@@ -54441,7 +54448,7 @@
         "deposit_id": "DEP-1795454796491",
         "due_amount": 0,
         "is_stipend": true,
-        "receipt_no": "মপা��উবি/৮ম/২০২৬/���০৬",
+        "receipt_no": "মপাইউবি/৮ম/২০২৬/০০৬",
         "student_id": "STU-08-60",
         "gross_total": 740,
         "net_payable": 740,
@@ -54471,7 +54478,7 @@
         "group": "সাধারণ",
         "items": [
           {
-            "name": "মাসিক বেতন (আগস্ট, ���েপ্টেম্বর, অক্টোবর, নভেম্বর, ডিসেম্বর)",
+            "name": "মাসিক বেতন (আগস্ট, সেপ্টেম্বর, অক্টোবর, নভেম্বর, ডিসেম্বর)",
             "note": "",
             "amount": 900,
             "is_free": false,
@@ -54658,7 +54665,7 @@
       {
         "id": "FEE-1795451744115",
         "date": "2026-11-18",
-        "group": "��াধারণ",
+        "group": "সাধারণ",
         "items": [
           {
             "name": "বিলম্ব ফি / জরিমানা",
@@ -54675,7 +54682,7 @@
             "note": "",
             "amount": 600,
             "is_free": false,
-            "category": "পর��ক্ষার ফি খাত",
+            "category": "পরীক্ষার ফি খাত",
             "net_amount": 600,
             "discount_amount": 0,
             "original_amount": 600
@@ -54854,7 +54861,7 @@
         "gross_total": 600,
         "net_payable": 600,
         "paid_amount": 600,
-        "received_by": "মুহাম্মদ আবুবকর সিদ্���িক",
+        "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
         "deposited_at": "2026-11-10",
         "student_name": "আবির কর্মকার",
         "is_scholarship": false,
@@ -54904,7 +54911,7 @@
         "paid_amount": 600,
         "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
         "deposited_at": "2026-11-10",
-        "student_name": "সালমা",
+        "student_name": "মোঃ সালমান",
         "is_scholarship": false,
         "payment_method": "cash",
         "tuition_amount": 0,
@@ -54979,7 +54986,7 @@
         "tuition_months": [
           "আগস্ট",
           "সেপ্টেম্বর",
-          "অক্টোবর",
+          "অক্টো��র",
           "নভেম্বর",
           "ডিসেম্বর"
         ],
@@ -55024,7 +55031,7 @@
         "gross_total": 600,
         "net_payable": 600,
         "paid_amount": 600,
-        "received_by": "মুহাম্মদ আবুবকর সিদ্দি���",
+        "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
         "deposited_at": "2026-11-10",
         "student_name": "দিপ্ত",
         "is_scholarship": false,
@@ -55049,7 +55056,7 @@
         "group": "সাধারণ",
         "items": [
           {
-            "name": "পরীক্ষার ফ��� (অর্ধ-বার্ষিক পরীক্ষা)",
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
             "note": "",
             "amount": 550,
             "is_free": false,
@@ -55081,7 +55088,7 @@
         "tuition_months": [],
         "waiver_summary": "",
         "discount_reason": "",
-        "class_teacher_name": "মুহাম্মদ আবুবকর ���িদ্দিক",
+        "class_teacher_name": "মুহাম্মদ আবুবকর সিদ্দিক",
         "discount_breakdown": {
           "বেতন খাত": 0,
           "জরিমানা খাত": 0,
@@ -55097,7 +55104,7 @@
         "group": "সাধারণ",
         "items": [
           {
-            "name": "পরীক্ষার ফি (অর্ধ-বা���্ষিক পরীক্ষা)",
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
             "note": "",
             "amount": 600,
             "is_free": false,
@@ -55217,13 +55224,13 @@
             "note": "",
             "amount": 600,
             "is_free": false,
-            "category": "পরীক্��ার ফি খাত",
+            "category": "পরীক্ষার ফি খাত",
             "net_amount": 600,
             "discount_amount": 0,
             "original_amount": 600
           }
         ],
-        "remarks": "সম্পূর্ণ পরি���োধিত",
+        "remarks": "সম্পূর্ণ পরিোধিত",
         "roll_no": 14,
         "section": "সাধারণ বিভাগ",
         "discount": 0,
@@ -55251,7 +55258,7 @@
           "জরিমানা খাত": 0,
           "অন্যান্য খাত": 0,
           "সেশন চার্জ খাত": 0,
-          "পরীক্ষার ফি খাত": 0
+          "পরী��্ষার ফি খাত": 0
         },
         "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
       },
@@ -55296,7 +55303,7 @@
         "class_teacher_name": "মুহাম্মদ আবুবকর সিদ্দিক",
         "discount_breakdown": {
           "বেতন খাত": 0,
-          "অন্যান্য খাত": 0,
+          "অন্যা���্য খাত": 0,
           "জরি��ানা খাত": 0,
           "সেশন চার্জ খাত": 0,
           "পরীক্ষার ফি খাত": 0
@@ -55309,7 +55316,7 @@
         "group": "সাধারণ",
         "items": [
           {
-            "name": "মাসিক বেতন (আগস্ট, সেপ্টেম্ব���, অক্টোবর, নভেম্বর, ডিসেম্বর)",
+            "name": "মাসিক বেতন (আগস্ট, সেপ্টেম্বর, অক্টোবর, নভেম্বর, ডিসেম্বর)",
             "note": "",
             "amount": 900,
             "is_free": false,
@@ -55403,7 +55410,7 @@
             "original_amount": 200
           },
           {
-            "name": "পরীক্ষার ফি (অর্ধ-বার���ষিক পরীক্ষা)",
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
             "note": "",
             "amount": 600,
             "is_free": false,
@@ -55487,7 +55494,7 @@
             "original_amount": 600
           }
         ],
-        "remarks": "সম্��ূর্ণ পরিশোধিত",
+        "remarks": "সম্পূর্ণ পরিশোধিত",
         "roll_no": 33,
         "section": "সাধারণ বিভাগ",
         "discount": 0,
@@ -55545,7 +55552,7 @@
             "note": "",
             "amount": 600,
             "is_free": false,
-            "category": "পরীক্ষ���র ফি খাত",
+            "category": "পরীক্ষার ফি খাত",
             "net_amount": 600,
             "discount_amount": 0,
             "original_amount": 600
@@ -55577,7 +55584,7 @@
         "discount_breakdown": {
           "বেতন খাত": 0,
           "জরিমানা খাত": 0,
-          "অন্যান্য খাত": 0,
+          "অ��্যান্য খাত": 0,
           "সেশন চার্জ খাত": 0,
           "পরীক্ষার ফি খাত": 0
         },
@@ -55593,7 +55600,7 @@
             "note": "",
             "amount": 100,
             "is_free": false,
-            "category": "জরিম���না খাত",
+            "category": "জরিমানা খাত",
             "net_amount": 100,
             "discount_amount": 0,
             "original_amount": 100
@@ -55603,7 +55610,7 @@
             "note": "",
             "amount": 600,
             "is_free": false,
-            "category": "��রীক্ষার ফি খাত",
+            "category": "পরীক্ষার ফি খাত",
             "net_amount": 600,
             "discount_amount": 0,
             "original_amount": 600
@@ -55624,7 +55631,7 @@
         "paid_amount": 700,
         "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
         "deposited_at": "2026-11-10",
-        "student_name": "মোঃ সালমা���",
+        "student_name": "মোঃ সালমান",
         "is_scholarship": false,
         "payment_method": "cash",
         "tuition_amount": 0,
@@ -55700,6 +55707,64 @@
         "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
       },
       {
+        "id": "FEE-1795454113498-fqvt9",
+        "date": "2026-11-19",
+        "group": "সাধারণ",
+        "items": [
+          {
+            "name": "বিলম্ব ফি / জরিমানা",
+            "note": "",
+            "amount": 400,
+            "is_free": false,
+            "category": "জরিমানা খাত",
+            "net_amount": 400,
+            "discount_amount": 0,
+            "original_amount": 400
+          },
+          {
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
+            "note": "",
+            "amount": 600,
+            "is_free": false,
+            "category": "পরীক্ষার ফি খাত",
+            "net_amount": 600,
+            "discount_amount": 0,
+            "original_amount": 600
+          }
+        ],
+        "remarks": "সম্পূর্ণ পরিশোধিত",
+        "roll_no": 69,
+        "section": "সাধারণ বিভাগ",
+        "discount": 0,
+        "class_name": "8",
+        "deposit_id": "DEP-1795454796491",
+        "due_amount": 0,
+        "is_stipend": true,
+        "receipt_no": "মপাইউবি/৮ম/২০২৬/০২৮",
+        "student_id": "STU-08-69",
+        "gross_total": 1000,
+        "net_payable": 1000,
+        "paid_amount": 1000,
+        "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
+        "deposited_at": "2026-11-10",
+        "student_name": "দেবদাস চন্দ্র মন্ডল",
+        "is_scholarship": false,
+        "payment_method": "cash",
+        "tuition_amount": 0,
+        "tuition_months": [],
+        "waiver_summary": "",
+        "discount_reason": "",
+        "class_teacher_name": "মুহাম্মদ আবুবকর সিদ্দিক",
+        "discount_breakdown": {
+          "বেতন খাত": 0,
+          "জরিমানা খাত": 0,
+          "অন্যান্য খাত": 0,
+          "সেশন চার্জ খাত": 0,
+          "পরীক্ষার ফি খাত": 0
+        },
+        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
+      },
+      {
         "id": "FEE-1795454152011-oqfpm",
         "date": "2026-11-19",
         "group": "সাধারণ",
@@ -55715,11 +55780,11 @@
             "original_amount": 900
           },
           {
-            "name": "পরীক্ষার ফি (অর্ধ-বার্ষি��� পরীক্ষা)",
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
             "note": "",
             "amount": 600,
             "is_free": false,
-            "category": "পরীক্ষা�� ফি খাত",
+            "category": "পরীক্ষার ফি খাত",
             "net_amount": 600,
             "discount_amount": 0,
             "original_amount": 600
@@ -55761,7 +55826,7 @@
           "সেশন চার্জ খাত": 0,
           "পরীক্ষার ফি খাত": 0
         },
-        "class_teacher_designation": "শ্রে���ি শিক্ষক (৮ম শ্রে��ি)"
+        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
       },
       {
         "id": "FEE-1795454186890-e8274",
@@ -55806,10 +55871,10 @@
           "বেতন খাত": 0,
           "জরিমানা খাত": 0,
           "অন্যান্য খাত": 0,
-          "সেশন চার্জ খাত": 0,
+          "সেশ��� চার্জ খাত": 0,
           "পরীক্ষার ফি খ��ত": 0
         },
-        "class_teacher_designation": "শ্রেণি শ��ক্ষক (৮ম শ্রেণি)"
+        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
       },
       {
         "id": "FEE-1795454222307-y3bfr",
@@ -55860,7 +55925,7 @@
         "gross_total": 1700,
         "net_payable": 1700,
         "paid_amount": 1700,
-        "received_by": "মুহা���্মদ আবুবকর সিদ্দিক",
+        "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
         "deposited_at": "2026-11-10",
         "student_name": "মোঃ রাব্বি হাসান",
         "is_scholarship": false,
@@ -55901,7 +55966,7 @@
             "original_amount": 600
           },
           {
-            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক���ষা)",
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
             "note": "",
             "amount": 600,
             "is_free": false,
@@ -56165,7 +56230,7 @@
         "tuition_months": [],
         "waiver_summary": "",
         "discount_reason": "",
-        "class_teacher_name": "ম��হাম্মদ আবুবকর সিদ্দিক",
+        "class_teacher_name": "মুহাম্মদ আবুবকর সিদ্দিক",
         "discount_breakdown": {
           "বেতন খাত": 0,
           "জরিমানা খাত": 0,
@@ -56362,7 +56427,7 @@
         "gross_total": 1200,
         "net_payable": 1200,
         "paid_amount": 1200,
-        "received_by": "মুহাম্মদ আবুবকর সি���্দিক",
+        "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
         "deposited_at": "2026-11-10",
         "student_name": "মোঃ সাগর",
         "is_scholarship": false,
@@ -56437,7 +56502,7 @@
           "সেশন চার্জ খাত": 0,
           "পরীক্ষার ফি খাত": 0
         },
-        "class_teacher_designation": "শ্রেণি শিক���ষক (৮ম শ্রেণি)"
+        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
       },
       {
         "id": "FEE-1795484374115-d2056",
@@ -56639,7 +56704,7 @@
           "সেশন চার্জ খাত": 0,
           "পরীক্ষার ফি খাত": 0
         },
-        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্র��ণি)"
+        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
       },
       {
         "id": "FEE-1795484573907-zf0te",
@@ -56785,7 +56850,7 @@
         "group": "সাধারণ",
         "items": [
           {
-            "name": "বিলম্ব ফি / জরি��ানা",
+            "name": "বিলম্ব ফি / জরিমানা",
             "note": "",
             "amount": 400,
             "is_free": false,
@@ -57230,70 +57295,6 @@
         "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
       },
       {
-        "id": "FEE-1795485835578-loxh8",
-        "date": "2026-11-23",
-        "group": "সাধারণ",
-        "items": [
-          {
-            "name": "মাসিক বেতন (আগস্ট, সেপ্টেম্বর, অক্টোবর, নভেম্বর, ডিসেম্বর)",
-            "note": "",
-            "amount": 900,
-            "is_free": false,
-            "category": "বেতন খাত",
-            "net_amount": 900,
-            "discount_amount": 0,
-            "original_amount": 900
-          },
-          {
-            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
-            "note": "",
-            "amount": 600,
-            "is_free": false,
-            "category": "পরীক্ষার ফি খাত",
-            "net_amount": 600,
-            "discount_amount": 0,
-            "original_amount": 600
-          }
-        ],
-        "remarks": "সম্পূর্ণ পরিশোধিত",
-        "roll_no": 89,
-        "section": "সাধারণ বিভাগ",
-        "discount": 0,
-        "class_name": "8",
-        "deposit_id": "DEP-1795584131154",
-        "due_amount": 0,
-        "is_stipend": false,
-        "receipt_no": "মপাইউবি/৮ম/২০২৬/০৫৪",
-        "student_id": "STU-08-89",
-        "gross_total": 1500,
-        "net_payable": 1500,
-        "paid_amount": 1500,
-        "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
-        "deposited_at": "2026-11-10",
-        "student_name": "সামউন আলী তাওহীদ",
-        "is_scholarship": false,
-        "payment_method": "cash",
-        "tuition_amount": 900,
-        "tuition_months": [
-          "আগস্ট",
-          "সেপ্টেম্বর",
-          "অক্টোবর",
-          "নভেম্বর",
-          "ডিসেম্বর"
-        ],
-        "waiver_summary": "",
-        "discount_reason": "",
-        "class_teacher_name": "মুহাম্মদ আবুবকর সিদ্দিক",
-        "discount_breakdown": {
-          "বেতন খাত": 0,
-          "জরিমানা খাত": 0,
-          "অন্যান্য খাত": 0,
-          "সেশন চার্জ খাত": 0,
-          "পরীক্ষার ফি খাত": 0
-        },
-        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
-      },
-      {
         "id": "FEE-1795523316570-xq5ud",
         "date": "2026-11-24",
         "group": "সাধারণ",
@@ -57347,7 +57348,7 @@
         "group": "সাধারণ",
         "items": [
           {
-            "name": "পর���ক্ষার ফি",
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
             "note": "",
             "amount": 600,
             "is_free": false,
@@ -57635,7 +57636,7 @@
         "deposit_id": "DEP-1795584131154",
         "due_amount": 0,
         "is_stipend": true,
-        "receipt_no": "মপ��ইউবি/৮ম/২০২৬/০৬১",
+        "receipt_no": "মপাইউবি/৮ম/২০২৬/০৬১",
         "student_id": "STU-08-62",
         "gross_total": 850,
         "net_payable": 850,
@@ -57797,7 +57798,7 @@
         "group": "সাধারণ",
         "items": [
           {
-            "name": "মাসিক বেতন (আগস্ট, সেপ্ট��ম্বর, অক্টোবর, নভেম্বর, ডিসেম্বর)",
+            "name": "মাসিক বেতন (আগস্ট, সেপ্টেম্বর, অক্টোবর, নভেম্বর, ডিসেম্বর)",
             "note": "",
             "amount": 900,
             "is_free": false,
@@ -57980,7 +57981,7 @@
         "paid_amount": 1000,
         "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
         "deposited_at": null,
-        "student_name": "মো: রাহিম প্রামাণিক",
+        "student_name": "মোঃ রাহিম প্রামাণিক",
         "is_scholarship": false,
         "payment_method": "cash",
         "tuition_amount": 0,
@@ -58124,7 +58125,7 @@
           "বেতন খাত": 0,
           "জরিমানা খাত": 0,
           "অন্যান্য খাত": 0,
-          "সেশন চার্জ খাত": 0,
+          "সে���ন চার্জ খাত": 0,
           "পরীক্ষার ফি খাত": 0
         },
         "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
@@ -58135,7 +58136,7 @@
         "group": "সাধারণ",
         "items": [
           {
-            "name": "মাসিক বেতন (আগস্ট, সেপ্টেম্বর)",
+            "name": "মাসিক বেতন (আগস্ট, সেপ্টেম্বর, অক্টোবর, নভেম্বর, ডিসেম্বর)",
             "note": "",
             "amount": 360,
             "is_free": false,
@@ -58203,12 +58204,12 @@
       {
         "id": "FEE-1795703543676-070",
         "date": "2026-11-26",
-        "group": "সাধারণ বিভাগ",
+        "group": "সাধারণ",
         "items": [
           {
             "name": "মাসিক বেতন (নভেম্বর, ডিসেম্বর)",
             "note": "",
-            "amount": 400,
+            "amount": 900,
             "is_free": false,
             "category": "বেতন খাত",
             "net_amount": 400,
@@ -58216,7 +58217,7 @@
             "original_amount": 400
           },
           {
-            "name": "পরীক্ষার ফি (বার্ষিক পরীক্ষা)",
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
             "note": "",
             "amount": 600,
             "is_free": false,
@@ -58236,9 +58237,9 @@
         "is_stipend": true,
         "receipt_no": "মপাইউবি/৮ম/২০২৬/০৭০",
         "student_id": "STU-08-52",
-        "gross_total": 1000,
-        "net_payable": 1000,
-        "paid_amount": 1000,
+        "gross_total": 1500,
+        "net_payable": 1500,
+        "paid_amount": 1500,
         "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
         "deposited_at": null,
         "student_name": "নাঈম",
@@ -58255,6 +58256,128 @@
         "discount_breakdown": {
           "বেতন খাত": 0,
           "জরিমানা খাত": 0,
+          "পরীক্ষার ফি খাত": 0
+        },
+        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
+      },
+      {
+        "id": "FEE-1795962452694-d7hgp",
+        "date": "2026-11-29",
+        "group": "সাধারণ",
+        "items": [
+          {
+            "name": "মাসিক বেতন (আগস্ট, সেপ্টেম্বর, অক্টোবর, নভেম্বর, ডিসেম্বর)",
+            "note": "",
+            "amount": 900,
+            "is_free": false,
+            "category": "বেতন খাত",
+            "net_amount": 900,
+            "discount_amount": 0,
+            "original_amount": 900
+          },
+          {
+            "name": "বিলম্ব ফি / জরিমানা",
+            "note": "",
+            "amount": 200,
+            "is_free": false,
+            "category": "জরিমানা খাত",
+            "net_amount": 200,
+            "discount_amount": 0,
+            "original_amount": 200
+          },
+          {
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
+            "note": "",
+            "amount": 600,
+            "is_free": false,
+            "category": "পরীক্ষার ফি খাত",
+            "net_amount": 600,
+            "discount_amount": 0,
+            "original_amount": 600
+          }
+        ],
+        "remarks": "সম্পূর্ণ পরিশোধিত",
+        "roll_no": 56,
+        "section": "সাধারণ বিভাগ",
+        "discount": 0,
+        "class_name": "8",
+        "deposit_id": null,
+        "due_amount": 0,
+        "is_stipend": false,
+        "receipt_no": "মপাইউবি/৮ম/২০২৬/০৭১",
+        "student_id": "STU-08-56",
+        "gross_total": 1700,
+        "net_payable": 1700,
+        "paid_amount": 1700,
+        "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
+        "deposited_at": null,
+        "student_name": "মোঃ রবিউল ইসলাম",
+        "is_scholarship": false,
+        "payment_method": "cash",
+        "tuition_amount": 900,
+        "tuition_months": [
+          "আগস্ট",
+          "সেপ্টেম্বর",
+          "অক্টোবর",
+          "নভেম্বর",
+          "ডিসেম্বর"
+        ],
+        "waiver_summary": "",
+        "discount_reason": "",
+        "class_teacher_name": "মুহাম্মদ আবুবকর সিদ্দিক",
+        "discount_breakdown": {
+          "বেতন খাত": 0,
+          "জরিমানা খাত": 0,
+          "অন্যান্য খাত": 0,
+          "সেশন চার্জ খাত": 0,
+          "পরীক্ষার ফি খাত": 0
+        },
+        "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
+      },
+      {
+        "id": "FEE-1795962778998-wqx94",
+        "date": "2026-11-29",
+        "group": "সাধারণ",
+        "items": [
+          {
+            "name": "পরীক্ষার ফি (অর্ধ-বার্ষিক পরীক্ষা)",
+            "note": "",
+            "amount": 600,
+            "is_free": false,
+            "category": "পরীক্ষার ফি খাত",
+            "net_amount": 600,
+            "discount_amount": 0,
+            "original_amount": 600
+          }
+        ],
+        "remarks": "সম্পূর্ণ পরিশোধিত",
+        "roll_no": 28,
+        "section": "সাধারণ বিভাগ",
+        "discount": 0,
+        "class_name": "8",
+        "deposit_id": null,
+        "due_amount": 0,
+        "is_stipend": true,
+        "receipt_no": "মপাইউবি/৮ম/২০২৬/০৭২",
+        "student_id": "STU-08-28",
+        "gross_total": 600,
+        "net_payable": 600,
+        "paid_amount": 600,
+        "received_by": "মুহাম্মদ আবুবকর সিদ্দিক",
+        "deposited_at": null,
+        "student_name": "জুই হাওলাদার",
+        "is_scholarship": false,
+        "payment_method": "cash",
+        "tuition_amount": 0,
+        "tuition_months": [],
+        "waiver_summary": "",
+        "discount_reason": "",
+        "class_teacher_name": "মুহাম্মদ আবুবকর সিদ্দিক",
+        "discount_breakdown": {
+          "বেতন খাত": 0,
+          "জরিমানা খাত": 0,
+          "অন্যান্য খাত": 0,
+          "সেশন চার্জ খাত": 0,
           "পরীক্ষার ফি খাত": 0
         },
         "class_teacher_designation": "শ্রেণি শিক্ষক (৮ম শ্রেণি)"
