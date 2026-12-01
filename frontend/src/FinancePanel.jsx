@@ -4089,6 +4089,17 @@ export function FinancePanel({ sub }) {
       : (dep.received_by || liveOfficePerson.fullNameWithDesig);
     const receiverName = effectiveReceivedBy.replace(/\s*\([^)]*\)/g, '').trim() || effectiveReceivedBy;
     const receiverDesig = effectiveReceivedBy.match(/\(([^)]+)\)/)?.[1] || liveOfficePerson.designation || 'অফিস সহকারী (জমার হিসাবকারী)';
+    const formatChallanItemName = (name = '') => {
+      const n = String(name || '').trim();
+      if (n.includes('বেতন')) {
+        return n.replace(/\s*\([^)]*\)/g, '').trim() || 'মাসিক বেতন';
+      }
+      const monthsPattern = /(জানুয়ারি|জানুয়ারি|ফেব্রুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর)/;
+      if (monthsPattern.test(n)) {
+        return n.replace(/\s*\([^)]*\)/g, '').trim();
+      }
+      return n;
+    };
 
     w.document.write(`
       <!DOCTYPE html>
@@ -4097,46 +4108,48 @@ export function FinancePanel({ sub }) {
         <meta charset="utf-8">
         <title>ফি জমার চালান ও খতিয়ান বিবরণী - ${dep.deposit_no} - ${school.nameBn}</title>
         <style>
-          @page { size: A4 landscape; margin: 8mm 10mm 8mm 10mm; }
+          @page { size: A4 portrait; margin: 7mm 8mm 8mm 8mm; }
           *, *::before, *::after { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          body { font-family: 'SolaimanLipi', Arial, sans-serif; margin: 0; padding: 6px; font-size: 11px; color: #0f172a; line-height: 1.35; width: 100%; }
-          .header-box { display: flex; align-items: center; justify-content: center; gap: 14px; border-bottom: 2.5px solid #047857; padding-bottom: 6px; margin-bottom: 8px; }
-          .header-logo { width: 50px; height: 50px; object-fit: contain; }
+          body { font-family: 'SolaimanLipi', Arial, sans-serif; margin: 0; padding: 2px; font-size: 10px; color: #0f172a; line-height: 1.3; width: 100%; }
+          .header-box { display: flex; align-items: center; justify-content: center; gap: 12px; border-bottom: 2px solid #047857; padding-bottom: 5px; margin-bottom: 6px; }
+          .header-logo { width: 44px; height: 44px; object-fit: contain; }
           .header-text { text-align: center; }
-          .header-text h1 { margin: 0; font-size: 20px; color: #047857; font-weight: 800; letter-spacing: -0.2px; }
-          .header-text h3 { margin: 2px 0; font-size: 12px; color: #334155; font-weight: 600; }
-          .header-text p { margin: 1px 0; font-size: 10.5px; color: #64748b; }
+          .header-text h1 { margin: 0; font-size: 18px; color: #047857; font-weight: 800; letter-spacing: -0.2px; }
+          .header-text h3 { margin: 1px 0; font-size: 11px; color: #334155; font-weight: 600; }
+          .header-text p { margin: 1px 0; font-size: 9.5px; color: #64748b; }
 
-          .title-banner { background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 6px; padding: 6px 14px; margin-bottom: 8px; text-align: center; }
-          .title-banner h2 { margin: 0; font-size: 14px; color: #065f46; font-weight: 800; }
-          .title-banner p { margin: 2px 0 0; font-size: 11px; color: #475569; }
+          .title-banner { background: #f0fdf4; border: 1.2px solid #86efac; border-radius: 5px; padding: 5px 10px; margin-bottom: 6px; text-align: center; }
+          .title-banner h2 { margin: 0; font-size: 13px; color: #065f46; font-weight: 800; }
+          .title-banner p { margin: 2px 0 0; font-size: 10px; color: #475569; }
 
-          .meta-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 12px; margin-bottom: 10px; font-size: 11.5px; }
+          .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 12px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 5px 10px; margin-bottom: 7px; font-size: 10px; }
           .meta-item b { color: #0f172a; }
           .meta-item span { color: #334155; }
 
-          .breakdown-box { background: #fafafa; border: 1.5px solid #047857; border-radius: 6px; padding: 6px 12px; margin-bottom: 10px; }
-          .breakdown-title { font-weight: 800; color: #047857; font-size: 12px; margin-bottom: 6px; border-bottom: 1px dashed #a7f3d0; padding-bottom: 3px; }
-          .breakdown-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
-          .head-pill { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 8px; font-size: 11px; }
-          .head-pill span { color: #64748b; font-size: 10px; display: block; }
-          .head-pill b { color: #047857; font-size: 13px; }
+          .breakdown-box { background: #fafafa; border: 1.2px solid #047857; border-radius: 5px; padding: 5px 8px; margin-bottom: 7px; }
+          .breakdown-title { font-weight: 800; color: #047857; font-size: 10.5px; margin-bottom: 4px; border-bottom: 1px dashed #a7f3d0; padding-bottom: 2px; }
+          .breakdown-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 5px; }
+          .head-pill { background: #ffffff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 3px 6px; font-size: 10px; }
+          .head-pill span { color: #64748b; font-size: 9px; display: block; }
+          .head-pill b { color: #047857; font-size: 11.5px; }
 
-          table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; }
-          th, td { border: 1px solid #94a3b8; padding: 5px 8px; vertical-align: middle; }
+          table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 9.5px; table-layout: fixed; }
+          thead { display: table-header-group; }
+          tr { page-break-inside: avoid; }
+          th, td { border: 1px solid #94a3b8; padding: 3.5px 5px; vertical-align: middle; word-wrap: break-word; }
           th { background: #f1f5f9; color: #0f172a; font-weight: 800; text-align: left; }
           th.center, td.center { text-align: center; }
           th.right, td.right { text-align: right; }
-          .receipt-mono { font-family: monospace; font-weight: 700; color: #0369a1; }
+          .receipt-mono { font-family: monospace; font-weight: 700; color: #0369a1; font-size: 8.8px; white-space: nowrap; }
 
-          tfoot tr.highlight { background: #ecfdf5; font-size: 11.5px; font-weight: 800; }
+          tfoot tr.highlight { background: #ecfdf5; font-size: 10.5px; font-weight: 800; }
 
-          .in-words-box { margin-top: 8px; padding: 6px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 11px; }
+          .in-words-box { margin-top: 6px; padding: 5px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; font-size: 10px; }
 
-          .signatures-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 35px; text-align: center; page-break-inside: avoid; }
-          .sig-box { border-top: 1.5px solid #0f172a; padding-top: 5px; font-size: 10.5px; }
+          .signatures-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 28px; text-align: center; page-break-inside: avoid; }
+          .sig-box { border-top: 1.2px solid #0f172a; padding-top: 4px; font-size: 9.5px; }
           .sig-name { font-weight: 800; color: #0f172a; }
-          .sig-desig { font-size: 9.5px; color: #475569; }
+          .sig-desig { font-size: 8.5px; color: #475569; }
         </style>
       </head>
       <body>
@@ -4159,7 +4172,7 @@ export function FinancePanel({ sub }) {
           <div class="meta-item"><b>জমা গ্রহণকারী:</b> <span>${effectiveReceivedBy}</span></div>
           <div class="meta-item"><b>অন্তর্ভুক্ত শিক্ষার্থী:</b> <span>${toBnDigits(dep.student_count)} জন</span></div>
           <div class="meta-item"><b>পরিশোধের মাধ্যম:</b> <span>${dep.payment_method === 'bkash' ? 'বিকাশ' : dep.payment_method === 'bank' ? 'ব্যাংক' : 'নগদ / ক্যাশ'}</span></div>
-          ${dep.remarks ? `<div class="meta-item" style="grid-column: span 4;"><b>মন্তব্য:</b> <span>${dep.remarks}</span></div>` : ''}
+          ${dep.remarks ? `<div class="meta-item" style="grid-column: span 2;"><b>মন্তব্য:</b> <span>${dep.remarks}</span></div>` : ''}
         </div>
 
         <div class="breakdown-box">
@@ -4213,13 +4226,13 @@ export function FinancePanel({ sub }) {
         <table>
           <thead>
             <tr>
-              <th class="center" style="width: 35px;">ক্র.</th>
-              <th class="center" style="width: 80px;">তারিখ</th>
-              <th style="width: 140px;">রশিদ নং</th>
-              <th style="width: 160px;">শিক্ষার্থীর নাম</th>
-              <th class="center" style="width: 80px;">শ্রেণি ও রোল</th>
+              <th class="center" style="width: 24px;">ক্র.</th>
+              <th class="center" style="width: 58px;">তারিখ</th>
+              <th style="width: 108px;">রশিদ নং</th>
+              <th style="width: 112px;">শিক্ষার্থীর নাম</th>
+              <th class="center" style="width: 48px;">শ্রেণি ও রোল</th>
               <th>খাতভিত্তিক টাকার বিস্তারিত হিসাব</th>
-              <th class="right" style="width: 110px;">জমা টাকা</th>
+              <th class="right" style="width: 58px;">জমা টাকা</th>
             </tr>
           </thead>
           <tbody>
@@ -4228,24 +4241,24 @@ export function FinancePanel({ sub }) {
       return `
                 <tr>
                   <td class="center">${toBnDigits(idx + 1)}</td>
-                  <td class="center">${formatDateBn(r.date)}</td>
+                  <td class="center" style="font-size: 9px; white-space: nowrap;">${formatDateBn(r.date)}</td>
                   <td class="receipt-mono">${r.receipt_no}</td>
                   <td><b>${r.student_name}</b></td>
                   <td class="center">
                     <b>${toBnDigits(r.class_name)}ম</b>
-                    <small style="display:block;color:#64748b">রোল: ${toBnDigits(r.roll_no)}</small>
+                    <small style="display:block;color:#64748b;font-size:8.5px;">রোল: ${toBnDigits(r.roll_no)}</small>
                   </td>
                   <td>
                     ${alloc.items.map(it => `
-                      <span style="display:inline-block; margin-right:6px; margin-bottom:2px; background:#f1f5f9; padding:2px 6px; border-radius:3px; font-size:9.5px;">
-                        ${it.name}: <b>${formatMoney(it.net_amount)}</b>
+                      <span style="display:inline-block; margin-right:3px; margin-bottom:1.5px; background:#f1f5f9; padding:1px 4px; border-radius:3px; font-size:8.5px; line-height:1.25;">
+                        ${formatChallanItemName(it.name)}: <b>${formatMoney(it.net_amount)}</b>
                         ${it.discount_amount > 0 ? `
-                          <span style="color:#dc2626; font-weight:700; margin-left:2px;">(মওকুফ: -${formatMoney(it.discount_amount)})</span>
+                          <span style="color:#dc2626; font-weight:700; margin-left:1px;">(মওকুফ: -${formatMoney(it.discount_amount)})</span>
                         ` : ''}
                       </span>
                     `).join('')}
                   </td>
-                  <td class="right" style="font-weight:700; color:#047857;">${formatMoney(r.paid_amount)}</td>
+                  <td class="right" style="font-weight:700; color:#047857; white-space:nowrap;">${formatMoney(r.paid_amount)}</td>
                 </tr>
               `;
     }).join('')}
@@ -4253,7 +4266,7 @@ export function FinancePanel({ sub }) {
           <tfoot>
             <tr class="highlight">
               <td colspan="6" class="right">সর্বমোট অফিস সহকারীর নিকট জমা:</td>
-              <td class="right" style="color:#047857; font-size:12px;">${formatMoney(dep.total_amount)}</td>
+              <td class="right" style="color:#047857; font-size:10.5px; white-space:nowrap;">${formatMoney(dep.total_amount)}</td>
             </tr>
           </tfoot>
         </table>
