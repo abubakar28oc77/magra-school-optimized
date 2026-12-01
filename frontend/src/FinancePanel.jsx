@@ -3403,12 +3403,6 @@ export function FinancePanel({ sub }) {
               <div class="sig-title">${teacherTitle}</div>
               <div class="sig-sub">শ্রেণি শিক্ষকের স্বাক্ষর</div>
             </div>
-            <div class="sig-col">
-              <div class="sig-line"></div>
-              <div class="sig-name">${school.headTeacher || 'মুহাম্মদ শফিকুল ইসলাম'}</div>
-              <div class="sig-title">প্রধান শিক্ষক</div>
-              <div class="sig-sub">প্রধান শিক্ষকের স্বাক্ষর</div>
-            </div>
           </div>
         </div>
       `;
@@ -3607,7 +3601,7 @@ export function FinancePanel({ sub }) {
           }
           .slip-signatures {
             display: flex;
-            justify-content: space-between;
+            justify-content: flex-end;
             align-items: flex-end;
             margin-top: 32px;
             padding: 0 14px 4px;
@@ -8955,18 +8949,12 @@ export function FinancePanel({ sub }) {
                   const teacherName = activeReceipt.class_teacher_name || modalTeacher?.teacher_name || activeReceipt.received_by || 'শ্রেণি শিক্ষক';
                   const teacherTitle = activeReceipt.class_teacher_designation || `শ্রেণি শিক্ষক (${modalTeacher?.class_name || `${toBnDigits(activeReceipt.class_name)}ম শ্রেণি`})`;
                   return (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '30px', padding: '0 15px' }}>
-                      <div style={{ textAlign: 'center', width: '160px', fontSize: '11px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '30px', padding: '0 15px' }}>
+                      <div style={{ textAlign: 'center', width: '165px', fontSize: '11px' }}>
                         <div style={{ borderTop: '1px dashed #334155', marginBottom: '4px' }}></div>
                         <span style={{ fontWeight: 800, color: '#0f172a' }}>{teacherName}</span>
                         <small style={{ display: 'block', color: '#047857', fontWeight: 700 }}>{teacherTitle}</small>
                         <small style={{ display: 'block', color: '#64748b' }}>শ্রেণি শিক্ষকের স্বাক্ষর</small>
-                      </div>
-                      <div style={{ textAlign: 'center', width: '160px', fontSize: '11px' }}>
-                        <div style={{ borderTop: '1px dashed #334155', marginBottom: '4px' }}></div>
-                        <span style={{ fontWeight: 800, color: '#0f172a' }}>{MOCK_SCHOOL.headTeacher || 'মুহাম্মদ শফিকুল ইসলাম'}</span>
-                        <small style={{ display: 'block', color: '#047857', fontWeight: 700 }}>প্রধান শিক্ষক</small>
-                        <small style={{ display: 'block', color: '#64748b' }}>প্রধান শিক্ষকের স্বাক্ষর</small>
                       </div>
                     </div>
                   );
