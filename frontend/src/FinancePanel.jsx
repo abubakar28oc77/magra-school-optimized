@@ -4133,14 +4133,15 @@ export function FinancePanel({ sub }) {
           .head-pill span { color: #64748b; font-size: 9px; display: block; }
           .head-pill b { color: #047857; font-size: 11.5px; }
 
-          table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 9.5px; table-layout: fixed; }
+          table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 9.2px; table-layout: fixed; }
           thead { display: table-header-group; }
           tr { page-break-inside: avoid; }
-          th, td { border: 1px solid #94a3b8; padding: 3.5px 5px; vertical-align: middle; word-wrap: break-word; }
+          th, td { border: 1px solid #94a3b8; padding: 3px 4px; vertical-align: middle; word-wrap: break-word; overflow: hidden; }
           th { background: #f1f5f9; color: #0f172a; font-weight: 800; text-align: left; }
           th.center, td.center { text-align: center; }
           th.right, td.right { text-align: right; }
-          .receipt-mono { font-family: monospace; font-weight: 700; color: #0369a1; font-size: 8.8px; white-space: nowrap; }
+          .receipt-mono { font-family: 'SolaimanLipi', Arial, sans-serif; font-weight: 700; color: #0369a1; font-size: 8.7px; white-space: nowrap; }
+          .student-name-cell { font-size: 9px; white-space: nowrap; }
 
           tfoot tr.highlight { background: #ecfdf5; font-size: 10.5px; font-weight: 800; }
 
@@ -4226,13 +4227,13 @@ export function FinancePanel({ sub }) {
         <table>
           <thead>
             <tr>
-              <th class="center" style="width: 24px;">ক্র.</th>
-              <th class="center" style="width: 58px;">তারিখ</th>
-              <th style="width: 108px;">রশিদ নং</th>
-              <th style="width: 112px;">শিক্ষার্থীর নাম</th>
-              <th class="center" style="width: 48px;">শ্রেণি ও রোল</th>
+              <th class="center" style="width: 28px; padding: 3px 2px;">ক্র.</th>
+              <th class="center" style="width: 56px; padding: 3px 2px;">তারিখ</th>
+              <th style="width: 128px;">রশিদ নং</th>
+              <th style="width: 152px;">শিক্ষার্থীর নাম</th>
+              <th class="center" style="width: 44px; padding: 3px 2px;">শ্রেণি ও রোল</th>
               <th>খাতভিত্তিক টাকার বিস্তারিত হিসাব</th>
-              <th class="right" style="width: 58px;">জমা টাকা</th>
+              <th class="right" style="width: 56px;">জমা টাকা</th>
             </tr>
           </thead>
           <tbody>
@@ -4240,17 +4241,17 @@ export function FinancePanel({ sub }) {
       const alloc = allocateReceiptHeadDiscounts(r);
       return `
                 <tr>
-                  <td class="center">${toBnDigits(idx + 1)}</td>
-                  <td class="center" style="font-size: 9px; white-space: nowrap;">${formatDateBn(r.date)}</td>
+                  <td class="center" style="padding: 3px 2px; white-space: nowrap;">${toBnDigits(idx + 1)}</td>
+                  <td class="center" style="font-size: 8.6px; white-space: nowrap; padding: 3px 2px;">${formatDateBn(r.date)}</td>
                   <td class="receipt-mono">${r.receipt_no}</td>
-                  <td><b>${r.student_name}</b></td>
-                  <td class="center">
+                  <td class="student-name-cell"><b>${r.student_name}</b></td>
+                  <td class="center" style="padding: 3px 2px;">
                     <b>${toBnDigits(r.class_name)}ম</b>
-                    <small style="display:block;color:#64748b;font-size:8.5px;">রোল: ${toBnDigits(r.roll_no)}</small>
+                    <small style="display:block;color:#64748b;font-size:8px;">রোল: ${toBnDigits(r.roll_no)}</small>
                   </td>
                   <td>
                     ${alloc.items.map(it => `
-                      <span style="display:inline-block; margin-right:3px; margin-bottom:1.5px; background:#f1f5f9; padding:1px 4px; border-radius:3px; font-size:8.5px; line-height:1.25;">
+                      <span style="display:inline-block; margin-right:3px; margin-bottom:1.5px; background:#f1f5f9; padding:1px 4px; border-radius:3px; font-size:8.3px; line-height:1.25;">
                         ${formatChallanItemName(it.name)}: <b>${formatMoney(it.net_amount)}</b>
                         ${it.discount_amount > 0 ? `
                           <span style="color:#dc2626; font-weight:700; margin-left:1px;">(মওকুফ: -${formatMoney(it.discount_amount)})</span>
@@ -4258,7 +4259,7 @@ export function FinancePanel({ sub }) {
                       </span>
                     `).join('')}
                   </td>
-                  <td class="right" style="font-weight:700; color:#047857; white-space:nowrap;">${formatMoney(r.paid_amount)}</td>
+                  <td class="right" style="font-weight:700; color:#047857; white-space:nowrap; font-size:9.2px;">${formatMoney(r.paid_amount)}</td>
                 </tr>
               `;
     }).join('')}
