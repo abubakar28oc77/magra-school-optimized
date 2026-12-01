@@ -2173,6 +2173,69 @@ export function FinancePanel({ sub }) {
       check: 'ব্যাংক চেক'
     };
 
+    const formatIncomeMethod = (m) => {
+      if (!m) return 'নগদ ক্যাশ';
+      if (methodMap[m]) return methodMap[m];
+      if (String(m).includes('নগদ')) return 'নগদ ক্যাশ';
+      return m;
+    };
+
+    // Derive representative Office Assistant & Class Teacher for signature block
+    const officeSigName = liveOfficePerson?.name || 'অফিস সহকারী';
+    const linkedDeposits = displayIncomes
+      .map(inc => inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null)
+      .filter(Boolean);
+    const uniqueDepositors = Array.from(new Set(
+      linkedDeposits.map(d => String(d.deposited_by || '').replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean)
+    ));
+    const classTeacherSigName = uniqueDepositors.length === 1 ? uniqueDepositors[0] : 'শ্রেণি শিক্ষক';
+    const classTeacherSigSub = uniqueDepositors.length === 1 ? 'শ্রেণি শিক্ষক' : 'আদায়কারী শ্রেণি শিক্ষক';
+
+    const getIncomeDescriptionHtml = (inc) => {
+      const dep = inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null;
+      if (dep) {
+        const recs = getDepositRecords(dep);
+        let b = { 'বেতন খাত': 0, 'পরীক্ষার ফি খাত': 0, 'জরিমানা খাত': 0, 'সেশন চার্জ খাত': 0, 'অন্যান্য খাত': 0 };
+        if (recs.length > 0) {
+          recs.forEach(r => {
+            const alloc = allocateReceiptHeadDiscounts(r);
+            Object.keys(alloc.categoryNetTotals).forEach(cat => {
+              b[cat] = (b[cat] || 0) + (alloc.categoryNetTotals[cat] || 0);
+            });
+          });
+        }
+        const sumB = Object.values(b).reduce((s, v) => s + v, 0);
+        if (sumB !== dep.total_amount && dep.head_breakdown) {
+          b = dep.head_breakdown;
+        }
+        const lines = [];
+        if ((b['বেতন খাত'] || 0) > 0) lines.push(`<div>• মাসিক বেতন বাবদ আয়: <b>${formatMoney(b['বেতন খাত'])}</b></div>`);
+        if ((b['পরীক্ষার ফি খাত'] || 0) > 0) lines.push(`<div>• পরীক্ষার ফি বাবদ আয়: <b>${formatMoney(b['পরীক্ষার ফি খাত'])}</b></div>`);
+        if ((b['জরিমানা খাত'] || 0) > 0) lines.push(`<div>• জরিমানা বাবদ আয়: <b>${formatMoney(b['জরিমানা খাত'])}</b></div>`);
+        if ((b['সেশন চার্জ খাত'] || 0) > 0) lines.push(`<div>• সেশন চার্জ বাবদ আয়: <b>${formatMoney(b['সেশন চার্জ খাত'])}</b></div>`);
+        if ((b['অন্যান্য খাত'] || 0) > 0) lines.push(`<div>• অন্যান্য বাবদ আয়: <b>${formatMoney(b['অন্যান্য খাত'])}</b></div>`);
+        if (lines.length > 0) {
+          return `<div style="line-height: 1.45;">${lines.join('')}</div>`;
+        }
+      }
+      return `<div><b>${inc.title || inc.category || 'প্রাতিষ্ঠানিক আয়'}</b></div>`;
+    };
+
+    const getIncomeChallanNo = (inc) => {
+      const dep = inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null;
+      if (dep?.deposit_no) return dep.deposit_no;
+      return String(inc.voucher_no || '—').replace(/^আয়-ভাউচার-/, '');
+    };
+
+    const getIncomeRemarks = (inc) => {
+      const dep = inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null;
+      if (dep?.remarks) return dep.remarks;
+      const rawNote = String(inc.note || '').trim();
+      if (!rawNote) return '—';
+      const cleaned = rawNote.replace(/^চালান নং:[^|]*\|\s*অন্তর্ভুক্ত শিক্ষার্থী:[^|]*\|\s*/i, '').trim();
+      return cleaned || rawNote;
+    };
+
     w.document.write(`
       <!DOCTYPE html>
       <html lang="bn">
@@ -2180,17 +2243,17 @@ export function FinancePanel({ sub }) {
         <meta charset="utf-8">
         <title>প্রাতিষ্ঠানিক আয় বিবরণী ও রেজিস্টার - ${school.nameBn}</title>
         <style>
-          @page { size: A4 portrait; margin: 12mm 10mm 15mm; }
+          @page { size: A4 portrait; margin: 10mm 9mm 12mm 9mm; }
           * { box-sizing: border-box; }
           body {
             font-family: 'SolaimanLipi', 'Nikosh', 'Kalpurush', Arial, sans-serif;
-            margin: 0; padding: 20px; font-size: 11.5px; color: #0f172a; background: #fff;
+            margin: 0; padding: 14px; font-size: 10.5px; color: #0f172a; background: #fff;
             -webkit-print-color-adjust: exact; print-color-adjust: exact;
           }
           .no-print {
             position: sticky; top: 0; z-index: 9999;
             background: #f8fafc; border: 1.5px solid #0284c7; border-radius: 8px;
-            padding: 12px 18px; margin-bottom: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            padding: 12px 18px; margin-bottom: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);
             display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
           }
           .toolbar-info { font-size: 13px; color: #0369a1; font-weight: 700; }
@@ -2212,42 +2275,42 @@ export function FinancePanel({ sub }) {
             body { padding: 0; }
           }
 
-          .header { text-align: center; border-bottom: 2.5px solid #0284c7; padding-bottom: 8px; margin-bottom: 12px; }
-          .school-name { font-size: 22px; font-weight: 900; color: #0284c7; margin: 0; line-height: 1.2; }
-          .school-meta { font-size: 11px; color: #334155; margin: 3px 0 0; }
+          .header { text-align: center; border-bottom: 2.5px solid #0284c7; padding-bottom: 7px; margin-bottom: 10px; }
+          .school-name { font-size: 21px; font-weight: 900; color: #0284c7; margin: 0; line-height: 1.2; }
+          .school-meta { font-size: 10.5px; color: #334155; margin: 2px 0 0; }
           .title-box {
             background: #f0f9ff; border: 1.5px solid #7dd3fc; border-radius: 6px;
-            padding: 7px 14px; margin: 10px auto 12px; display: inline-block;
+            padding: 6px 14px; margin: 8px auto 6px; display: inline-block;
           }
-          .title-box h2 { margin: 0; font-size: 15px; color: #0369a1; font-weight: 800; letter-spacing: 0.3px; }
+          .title-box h2 { margin: 0; font-size: 14px; color: #0369a1; font-weight: 800; letter-spacing: 0.3px; }
           .meta-bar {
-            display: flex; justify-content: space-between; font-size: 11px; color: #475569;
-            margin-bottom: 12px; padding: 4px 8px; background: #f8fafc; border-radius: 5px;
+            display: flex; justify-content: space-between; font-size: 10.5px; color: #475569;
+            margin-bottom: 10px; padding: 4px 8px; background: #f8fafc; border-radius: 5px;
           }
 
-          .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 15px; }
-          .kpi-card { border: 1px solid #bae6fd; border-left: 4px solid #0284c7; border-radius: 6px; padding: 7px 10px; background: #f0f9ff; }
-          .kpi-label { font-size: 10.5px; color: #0369a1; display: block; font-weight: 600; }
-          .kpi-val { font-size: 15px; font-weight: 800; color: #0c4a6e; margin-top: 3px; display: block; }
+          .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+          .kpi-card { border: 1px solid #bae6fd; border-left: 4px solid #0284c7; border-radius: 6px; padding: 6px 9px; background: #f0f9ff; }
+          .kpi-label { font-size: 10px; color: #0369a1; display: block; font-weight: 600; }
+          .kpi-val { font-size: 14px; font-weight: 800; color: #0c4a6e; margin-top: 2px; display: block; }
 
-          .section-title { font-size: 12.5px; font-weight: 800; color: #0284c7; margin: 14px 0 6px; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 11px; }
-          th, td { border: 1px solid #64748b; padding: 5px 7px; vertical-align: middle; }
+          .section-title { font-size: 12px; font-weight: 800; color: #0284c7; margin: 12px 0 5px; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10px; table-layout: fixed; }
+          th, td { border: 1px solid #64748b; padding: 5px 5px; vertical-align: middle; word-wrap: break-word; overflow: hidden; }
           th { background: #e0f2fe; color: #0369a1; font-weight: 700; text-align: left; }
           .text-center { text-align: center; }
           .text-right { text-align: right; }
           .amt { font-weight: 800; color: #0369a1; text-align: right; white-space: nowrap; }
-          .voucher { font-family: monospace; font-weight: 700; color: #0284c7; }
+          .voucher { font-family: 'SolaimanLipi', Arial, sans-serif; font-weight: 700; color: #0284c7; font-size: 9px; white-space: nowrap; }
           tr:nth-child(even) td { background: #f8fafc; }
 
-          .tot-row td { background: #e0f2fe !important; font-weight: 800; font-size: 11.5px; color: #0c4a6e; }
-          .words-row td { background: #f0f9ff !important; font-size: 11px; padding: 6px 10px; }
+          .tot-row td { background: #e0f2fe !important; font-weight: 800; font-size: 10.5px; color: #0c4a6e; }
+          .words-row td { background: #f0f9ff !important; font-size: 10.5px; padding: 6px 8px; }
 
-          .signatures { display: flex; justify-content: space-between; margin-top: 50px; padding: 0 15px; page-break-inside: avoid; }
-          .sig-box { width: 170px; text-align: center; }
+          .signatures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 46px; padding: 0 4px; page-break-inside: avoid; }
+          .sig-box { text-align: center; }
           .sig-line { border-top: 1px dashed #334155; margin-bottom: 5px; }
-          .sig-title { font-size: 11.5px; font-weight: 700; color: #0f172a; }
-          .sig-sub { font-size: 10px; color: #64748b; }
+          .sig-title { font-size: 10.5px; font-weight: 700; color: #0f172a; }
+          .sig-sub { font-size: 9.5px; color: #64748b; }
         </style>
       </head>
       <body>
@@ -2337,44 +2400,40 @@ export function FinancePanel({ sub }) {
         <table>
           <thead>
             <tr>
-              <th style="width: 30px;" class="text-center">ক্র.</th>
-              <th style="width: 100px;">ভাউচার নং</th>
-              <th style="width: 75px;" class="text-center">তারিখ</th>
-              <th style="width: 120px;">আয়ের খাত</th>
-              <th>আয়ের বিবরণ ও শিরোনাম</th>
-              <th style="width: 110px;">উৎস / প্রদাতা</th>
-              <th style="width: 65px;" class="text-center">মাধ্যম</th>
-              <th style="width: 90px;" class="text-right">পরিমাণ</th>
-              <th style="width: 90px;">মন্তব্য</th>
+              <th style="width: 36px;" class="text-center">ক্রমিক নং</th>
+              <th style="width: 60px;" class="text-center">তারিখ</th>
+              <th style="width: 130px;">চালান নং</th>
+              <th style="width: 185px;">আয়ের বিবরণ</th>
+              <th style="width: 60px;" class="text-center">মাধ্যম</th>
+              <th style="width: 64px;" class="text-right">পরিমাণ</th>
+              <th>মন্তব্য</th>
             </tr>
           </thead>
           <tbody>
             ${displayIncomes.map((inc, idx) => `
               <tr>
                 <td class="text-center" style="color:#64748b">${toBnDigits(idx + 1)}</td>
-                <td class="voucher">${inc.voucher_no || '—'}</td>
-                <td class="text-center">${formatDateBn(inc.date)}</td>
-                <td style="font-weight:600;color:#0369a1">${inc.category}</td>
-                <td><b>${inc.title}</b></td>
-                <td>${inc.payer_name || 'সাধারণ'}</td>
-                <td class="text-center">${methodMap[inc.method] || inc.method || 'ক্যাশ'}</td>
+                <td class="text-center" style="white-space:nowrap;font-size:9.5px">${formatDateBn(inc.date)}</td>
+                <td class="voucher">${getIncomeChallanNo(inc)}</td>
+                <td>${getIncomeDescriptionHtml(inc)}</td>
+                <td class="text-center">${formatIncomeMethod(inc.method)}</td>
                 <td class="amt">${formatMoney(inc.amount)}</td>
-                <td style="color:#64748b;font-size:10px">${inc.note || '—'}</td>
+                <td style="color:#334155;font-size:9.5px;line-height:1.35">${getIncomeRemarks(inc)}</td>
               </tr>
             `).join('')}
             ${!displayIncomes.length ? `
-              <tr><td colspan="9" class="text-center" style="padding:15px;color:#64748b">কোনো আয়ের এন্ট্রি রেকর্ড নেই।</td></tr>
+              <tr><td colspan="7" class="text-center" style="padding:15px;color:#64748b">কোনো আয়ের এন্ট্রি রেকর্ড নেই।</td></tr>
             ` : ''}
           </tbody>
           <tfoot>
             <tr class="tot-row">
-              <td colspan="7" class="text-right">সর্বমোট প্রাতিষ্ঠানিক আয়:</td>
+              <td colspan="5" class="text-right">সর্বমোট প্রাতিষ্ঠানিক আয়:</td>
               <td class="amt">${formatMoney(totalOtherIncome)}</td>
               <td></td>
             </tr>
             <tr class="words-row">
-              <td colspan="9">
-                <b>কথায়:</b> ${numberToWordsBn(totalOtherIncome)} मात्र।
+              <td colspan="7">
+                <b>কথায়:</b> ${numberToWordsBn(totalOtherIncome)} মাত্র।
               </td>
             </tr>
           </tfoot>
@@ -2383,8 +2442,13 @@ export function FinancePanel({ sub }) {
         <div class="signatures">
           <div class="sig-box">
             <div class="sig-line"></div>
-            <div class="sig-title">হিসাব সহকারী</div>
-            <div class="sig-sub">মগড়া পালস ইউনিয়ন উচ্চ বিদ্যালয়</div>
+            <div class="sig-title">${school.headTeacher || 'মুহাম্মদ শফিকুল ইসলাম'}</div>
+            <div class="sig-sub">প্রধান শিক্ষক</div>
+          </div>
+          <div class="sig-box">
+            <div class="sig-line"></div>
+            <div class="sig-title">${officeSigName}</div>
+            <div class="sig-sub">অফিস সহকারী</div>
           </div>
           <div class="sig-box">
             <div class="sig-line"></div>
@@ -2393,8 +2457,8 @@ export function FinancePanel({ sub }) {
           </div>
           <div class="sig-box">
             <div class="sig-line"></div>
-            <div class="sig-title">${school.headTeacher || 'মুহাম্মদ শফিকুল ইসলাম'}</div>
-            <div class="sig-sub">প্রধান শিক্ষক ও সম্পাদক</div>
+            <div class="sig-title">${classTeacherSigName}</div>
+            <div class="sig-sub">${classTeacherSigSub}</div>
           </div>
         </div>
 
