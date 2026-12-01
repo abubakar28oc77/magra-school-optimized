@@ -1805,6 +1805,15 @@ export function FinancePanel({ sub }) {
     return displayIncomes.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
   }, [displayIncomes]);
 
+  // Pure non-fee institutional incomes (excluding auto-deposited student fee challans to prevent double-counting)
+  const pureOtherIncomes = useMemo(() => {
+    return displayIncomes.filter(inc => inc && !inc.is_auto_deposit && !inc.deposit_id && !String(inc.id || '').startsWith('INC-DEP-'));
+  }, [displayIncomes]);
+
+  const totalPureOtherIncome = useMemo(() => {
+    return pureOtherIncomes.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+  }, [pureOtherIncomes]);
+
   // Realized Actuals for Selected Budget Year
   const yearActualFeeIncome = useMemo(() => {
     return feeRecords
@@ -1813,10 +1822,10 @@ export function FinancePanel({ sub }) {
   }, [feeRecords, selectedBudgetYear]);
 
   const yearActualOtherIncome = useMemo(() => {
-    return displayIncomes
+    return pureOtherIncomes
       .filter(r => !r.date || String(r.date).startsWith(selectedBudgetYear))
       .reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
-  }, [displayIncomes, selectedBudgetYear]);
+  }, [pureOtherIncomes, selectedBudgetYear]);
 
   const yearTotalActualIncome = yearActualFeeIncome + yearActualOtherIncome;
 
@@ -3217,7 +3226,7 @@ export function FinancePanel({ sub }) {
     return feeRecords.reduce((acc, r) => acc + (Number(r.paid_amount) || 0), 0);
   }, [feeRecords]);
 
-  const totalGrossIncome = totalFeesCollected + totalOtherIncome;
+  const totalGrossIncome = totalFeesCollected + totalPureOtherIncome;
 
   const totalExpense = useMemo(() => {
     return expenses.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
@@ -3774,7 +3783,7 @@ export function FinancePanel({ sub }) {
     // Sort all records chronologically
     const combined = [
       ...feeRecords.map(f => ({ ...f, type: 'fee', title: `শিক্ষার্থী ফি: ${f.student_name} (${f.class_name}ম, রোল: ${f.roll_no})`, in: f.paid_amount, out: 0 })),
-      ...displayIncomes.map(i => ({ ...i, type: 'income', in: i.amount, out: 0 })),
+      ...pureOtherIncomes.map(i => ({ ...i, type: 'income', in: i.amount, out: 0 })),
       ...expenses.map(e => ({ ...e, type: 'expense', in: 0, out: e.amount }))
     ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -3817,7 +3826,7 @@ export function FinancePanel({ sub }) {
           </div>
           <div class="box">
             <span>অন্যান্য প্রাতিষ্ঠানিক আয়</span>
-            <b style="color:#0284c7">${formatMoney(totalOtherIncome)}</b>
+            <b style="color:#0284c7">${formatMoney(totalPureOtherIncome)}</b>
           </div>
           <div class="box">
             <span>সর্বমোট প্রাতিষ্ঠানিক ব্যয়</span>
@@ -4459,7 +4468,7 @@ export function FinancePanel({ sub }) {
           </div>
           <div style={{ background: 'rgba(255,255,255,0.12)', borderRadius: '10px', padding: '12px 16px', border: '1px solid rgba(255,255,255,0.15)' }}>
             <span style={{ fontSize: '11.5px', opacity: 0.9 }}>📥 অন্যান্য প্রাতিষ্ঠানিক আয়</span>
-            <div style={{ fontSize: '20px', fontWeight: 800, marginTop: '2px' }}>{formatMoney(totalOtherIncome)}</div>
+            <div style={{ fontSize: '20px', fontWeight: 800, marginTop: '2px' }}>{formatMoney(totalPureOtherIncome)}</div>
             <small style={{ fontSize: '10px', opacity: 0.85 }}>অনুদান, ভাড়া ও বিবিধ খাত</small>
           </div>
           <div style={{ background: 'rgba(255,255,255,0.12)', borderRadius: '10px', padding: '12px 16px', border: '1px solid rgba(255,255,255,0.15)' }}>
@@ -8502,7 +8511,7 @@ export function FinancePanel({ sub }) {
             <div style={{ background: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '10px', padding: '14px' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#166534' }}>📥 মোট আয় (ফি + অন্যান্য)</span>
               <div style={{ fontSize: '24px', fontWeight: 900, color: '#047857', margin: '4px 0' }}>{formatMoney(totalGrossIncome)}</div>
-              <small style={{ color: '#15803d', fontSize: '11px' }}>শিক্ষার্থী ফি: {formatMoney(totalFeesCollected)} • অনুদান/অন্যান্য: {formatMoney(totalOtherIncome)}</small>
+              <small style={{ color: '#15803d', fontSize: '11px' }}>শিক্ষার্থী ফি: {formatMoney(totalFeesCollected)} • অনুদান/অন্যান্য: {formatMoney(totalPureOtherIncome)}</small>
             </div>
 
             <div style={{ background: '#fef2f2', border: '1.5px solid #fca5a5', borderRadius: '10px', padding: '14px' }}>
@@ -8535,7 +8544,7 @@ export function FinancePanel({ sub }) {
               <tbody>
                 {[
                   ...feeRecords.map(f => ({ ...f, txType: 'fee', title: `ফি আদায়: ${f.student_name} (${toBnDigits(f.class_name)}ম শ্রেণি, রোল: ${toBnDigits(f.roll_no)})`, inAmt: f.paid_amount, outAmt: 0 })),
-                  ...displayIncomes.map(i => ({ ...i, txType: 'income', inAmt: i.amount, outAmt: 0 })),
+                  ...pureOtherIncomes.map(i => ({ ...i, txType: 'income', inAmt: i.amount, outAmt: 0 })),
                   ...expenses.map(e => ({ ...e, txType: 'expense', inAmt: 0, outAmt: e.amount }))
                 ]
                   .sort((a, b) => new Date(b.date) - new Date(a.date))
