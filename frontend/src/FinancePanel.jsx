@@ -2139,23 +2139,73 @@ export function FinancePanel({ sub }) {
     const school = MOCK_SCHOOL;
     const today = new Date().toISOString().slice(0, 10);
 
-    // Grouping by category
-    const catSummary = incomeCategories.map(cat => {
-      const items = displayIncomes.filter(i => i.category === cat);
-      const total = items.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
-      return {
-        category: cat,
-        count: items.length,
-        total,
-        pct: totalOtherIncome > 0 ? ((total / totalOtherIncome) * 100).toFixed(1) : '০'
-      };
-    }).filter(c => c.count > 0 || c.total > 0);
+    const getDepositHeadBreakdown = (dep) => {
+      let b = { 'বেতন খাত': 0, 'পরীক্ষার ফি খাত': 0, 'জরিমানা খাত': 0, 'সেশন চার্জ খাত': 0, 'অন্যান্য খাত': 0 };
+      if (!dep) return b;
+      const recs = getDepositRecords(dep);
+      if (recs.length > 0) {
+        recs.forEach(r => {
+          const alloc = allocateReceiptHeadDiscounts(r);
+          Object.keys(alloc.categoryNetTotals).forEach(cat => {
+            b[cat] = (b[cat] || 0) + (alloc.categoryNetTotals[cat] || 0);
+          });
+        });
+      }
+      const sumB = Object.values(b).reduce((s, v) => s + v, 0);
+      if (sumB !== dep.total_amount && dep.head_breakdown) {
+        b = { ...b, ...dep.head_breakdown };
+      }
+      return b;
+    };
 
-    const otherIncomes = displayIncomes.filter(i => !incomeCategories.includes(i.category));
-    if (otherIncomes.length > 0) {
-      const distinctOther = [...new Set(otherIncomes.map(i => i.category))];
+    const linkedDepositsList = displayIncomes
+      .map(inc => inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null)
+      .filter(Boolean);
+
+    const aggregatedHeadTotals = {
+      'বেতন খাত': 0,
+      'পরীক্ষার ফি খাত': 0,
+      'জরিমানা খাত': 0,
+      'সেশন চার্জ খাত': 0,
+      'অন্যান্য খাত': 0
+    };
+    const manualOtherIncomes = [];
+
+    displayIncomes.forEach(inc => {
+      const dep = inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null;
+      if (dep) {
+        const b = getDepositHeadBreakdown(dep);
+        Object.keys(aggregatedHeadTotals).forEach(k => {
+          aggregatedHeadTotals[k] += (Number(b[k]) || 0);
+        });
+      } else {
+        manualOtherIncomes.push(inc);
+      }
+    });
+
+    const catSummary = [];
+    [
+      { key: 'বেতন খাত', label: 'মাসিক বেতন বাবদ মোট আয়' },
+      { key: 'পরীক্ষার ফি খাত', label: 'পরীক্ষার ফি বাবদ মোট আয়' },
+      { key: 'জরিমানা খাত', label: 'জরিমানা বাবদ মোট আয়' },
+      { key: 'সেশন চার্জ খাত', label: 'সেশন চার্জ বাবদ মোট আয়' },
+      { key: 'অন্যান্য খাত', label: 'অন্যান্য ফি বাবদ মোট আয়' }
+    ].forEach(({ key, label }) => {
+      const total = aggregatedHeadTotals[key] || 0;
+      if (total > 0) {
+        catSummary.push({
+          category: label,
+          count: linkedDepositsList.length,
+          total,
+          pct: totalOtherIncome > 0 ? ((total / totalOtherIncome) * 100).toFixed(1) : '০'
+        });
+      }
+    });
+
+    if (manualOtherIncomes.length > 0) {
+      const distinctOther = [...new Set(manualOtherIncomes.map(i => i.category))];
       distinctOther.forEach(cat => {
-        const items = otherIncomes.filter(i => i.category === cat);
+        const items = manualOtherIncomes.filter(i => i.category === cat);
         const total = items.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
         catSummary.push({
           category: cat,
@@ -2194,20 +2244,7 @@ export function FinancePanel({ sub }) {
     const getIncomeDescriptionHtml = (inc) => {
       const dep = inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null;
       if (dep) {
-        const recs = getDepositRecords(dep);
-        let b = { 'বেতন খাত': 0, 'পরীক্ষার ফি খাত': 0, 'জরিমানা খাত': 0, 'সেশন চার্জ খাত': 0, 'অন্যান্য খাত': 0 };
-        if (recs.length > 0) {
-          recs.forEach(r => {
-            const alloc = allocateReceiptHeadDiscounts(r);
-            Object.keys(alloc.categoryNetTotals).forEach(cat => {
-              b[cat] = (b[cat] || 0) + (alloc.categoryNetTotals[cat] || 0);
-            });
-          });
-        }
-        const sumB = Object.values(b).reduce((s, v) => s + v, 0);
-        if (sumB !== dep.total_amount && dep.head_breakdown) {
-          b = dep.head_breakdown;
-        }
+        const b = getDepositHeadBreakdown(dep);
         const lines = [];
         if ((b['বেতন খাত'] || 0) > 0) lines.push(`<div>• মাসিক বেতন বাবদ আয়: <b>${formatMoney(b['বেতন খাত'])}</b></div>`);
         if ((b['পরীক্ষার ফি খাত'] || 0) > 0) lines.push(`<div>• পরীক্ষার ফি বাবদ আয়: <b>${formatMoney(b['পরীক্ষার ফি খাত'])}</b></div>`);
@@ -2362,15 +2399,15 @@ export function FinancePanel({ sub }) {
         </div>
 
         <!-- Category Summary Table -->
-        <div class="section-title">📊 খাতভিত্তিক প্রাতিষ্ঠানিক আয় সারসংক্ষেপ (Category Summary)</div>
+        <div class="section-title">📊 খাতভিত্তিক মোট আয় সারসংক্ষেপ (Aggregated Head-wise Income Summary)</div>
         <table>
           <thead>
             <tr>
-              <th style="width: 35px;" class="text-center">ক্র.</th>
-              <th>আয়ের খাতের নাম</th>
-              <th style="width: 90px;" class="text-center">ভাউচার সংখ্যা</th>
-              <th style="width: 120px;" class="text-right">মোট আদায় (টাকা)</th>
-              <th style="width: 80px;" class="text-right">অনুপাত (%)</th>
+              <th style="width: 42px;" class="text-center">ক্র.</th>
+              <th>খাতভিত্তিক আয়ের বিবরণ</th>
+              <th style="width: 90px;" class="text-center">চালান সংখ্যা</th>
+              <th style="width: 120px;" class="text-right">মোট আয় (টাকা)</th>
+              <th style="width: 75px;" class="text-right">অনুপাত (%)</th>
             </tr>
           </thead>
           <tbody>
@@ -2388,7 +2425,7 @@ export function FinancePanel({ sub }) {
           </tbody>
           <tfoot>
             <tr class="tot-row">
-              <td colspan="3" class="text-right">খাতভিত্তিক সর্বমোট আদায়:</td>
+              <td colspan="3" class="text-right">সকল খাত মিলে সর্বমোট প্রাতিষ্ঠানিক আয়:</td>
               <td class="amt">${formatMoney(totalOtherIncome)}</td>
               <td class="text-right">১০০%</td>
             </tr>
@@ -2400,13 +2437,13 @@ export function FinancePanel({ sub }) {
         <table>
           <thead>
             <tr>
-              <th style="width: 36px;" class="text-center">ক্রমিক নং</th>
+              <th style="width: 34px;" class="text-center">ক্রমিক নং</th>
               <th style="width: 60px;" class="text-center">তারিখ</th>
               <th style="width: 130px;">চালান নং</th>
-              <th style="width: 185px;">আয়ের বিবরণ</th>
+              <th>আয়ের বিবরণ</th>
               <th style="width: 60px;" class="text-center">মাধ্যম</th>
               <th style="width: 64px;" class="text-right">পরিমাণ</th>
-              <th>মন্তব্য</th>
+              <th style="width: 130px;">মন্তব্য</th>
             </tr>
           </thead>
           <tbody>
@@ -2418,7 +2455,7 @@ export function FinancePanel({ sub }) {
                 <td>${getIncomeDescriptionHtml(inc)}</td>
                 <td class="text-center">${formatIncomeMethod(inc.method)}</td>
                 <td class="amt">${formatMoney(inc.amount)}</td>
-                <td style="color:#334155;font-size:9.5px;line-height:1.35">${getIncomeRemarks(inc)}</td>
+                <td style="color:#334155;font-size:9px;line-height:1.3">${getIncomeRemarks(inc)}</td>
               </tr>
             `).join('')}
             ${!displayIncomes.length ? `
