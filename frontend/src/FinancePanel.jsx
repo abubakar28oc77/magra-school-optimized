@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { MOCK_SCHOOL, MOCK_STUDENTS, MOCK_TEACHERS, MOCK_STAFF, getStudentPhoto, AUTHENTIC_FEE_DEPOSITS, AUTHENTIC_INCOMES } from './mockData';
+import { MOCK_SCHOOL, MOCK_STUDENTS, MOCK_TEACHERS, MOCK_STAFF, getStudentPhoto, MOCK_FEES, AUTHENTIC_FEE_DEPOSITS, AUTHENTIC_INCOMES } from './mockData';
 import schoolLogo from '../public/school-logo.png';
 import { pushKeyToCloud } from './supabaseClient';
 
