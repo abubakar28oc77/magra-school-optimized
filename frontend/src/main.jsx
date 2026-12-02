@@ -104,7 +104,8 @@ import {
   getStudentPhoto,
   saveStudentCustomPhoto,
   getLeadershipData,
-  DEFAULT_LEADERSHIP_DATA
+  DEFAULT_LEADERSHIP_DATA,
+  normalizeClassCode
 } from './mockData';
 import { saveLeadershipPhoto, compressImageToDataUrl, saveTeacherCustomPhoto, getTeacherCustomPhoto, isAssistantHeadPhoto } from './photoStorage.js';
 
@@ -269,7 +270,7 @@ const ERP_VERSION = 'V118';
 const api = requestApi;
 function csvCell(v) { return '"' + String(v ?? '').replace(/"/g, '""') + '"' }
 function downloadCsv(filename, rows, headers) { const lines = [headers.map(csvCell).join(','), ...rows.map(r => headers.map(h => csvCell(r[h])).join(','))]; const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url) }
-function parseCsvText(text) { const rows = []; let row = [], cell = '', quoted = false; for (let i = 0; i < text.length; i++) { const ch = text[i], nx = text[i + 1]; if (ch === '"') { if (quoted && nx === '"') { cell += '"'; i++; } else quoted = !quoted; } else if (ch === ',' && !quoted) { row.push(cell); cell = ''; } else if ((ch === '\n' || ch === '\r') && !quoted) { if (ch === '\r' && nx === '\n') i++; row.push(cell); if (row.some(v => v.trim() !== '')) rows.push(row); row = []; cell = ''; } else cell += ch; } if (cell !== '' || row.length) { row.push(cell); if (row.some(v => v.trim() !== '')) rows.push(row); } return rows; }
+function parseCsvText(rawText) { const text = String(rawText || '').replace(/^\uFEFF/, ''); const rows = []; let row = [], cell = '', quoted = false; for (let i = 0; i < text.length; i++) { const ch = text[i], nx = text[i + 1]; if (ch === '"') { if (quoted && nx === '"') { cell += '"'; i++; } else quoted = !quoted; } else if (ch === ',' && !quoted) { row.push(cell); cell = ''; } else if ((ch === '\n' || ch === '\r') && !quoted) { if (ch === '\r' && nx === '\n') i++; row.push(cell); if (row.some(v => v.trim() !== '')) rows.push(row); row = []; cell = ''; } else cell += ch; } if (cell !== '' || row.length) { row.push(cell); if (row.some(v => v.trim() !== '')) rows.push(row); } return rows; }
 function flattenCustom(row) { const c = row?.extended_profile?.custom_fields || {}; return Object.fromEntries(Object.entries(c).map(([k, v]) => ['custom:' + k, Array.isArray(v) ? v.join(' | ') : typeof v === 'object' ? JSON.stringify(v) : v])) }
 
 export function formatGroup(grp, lang = 'bn') {
@@ -4099,6 +4100,19 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
     load();
   }, [q, className, section, groupFilter, genderFilter, status, religionFilter, customFieldKey, customFieldValue]);
 
+  useEffect(() => {
+    const onStudentSync = (e) => {
+      if (e?.type === 'magra_data_sync' && e?.detail?.key && e.detail.key !== 'magra_db_students') return;
+      load();
+    };
+    window.addEventListener('magra_data_sync', onStudentSync);
+    window.addEventListener('magra_students_updated', onStudentSync);
+    return () => {
+      window.removeEventListener('magra_data_sync', onStudentSync);
+      window.removeEventListener('magra_students_updated', onStudentSync);
+    };
+  }, [q, className, section, groupFilter, genderFilter, status, religionFilter, customFieldKey, customFieldValue]);
+
   const exportStudents = () => {
     const custom = customFields.filter(f => f.enabled && !f.is_system);
     const headers = [
@@ -4205,19 +4219,19 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
 
   const studentImportHeaders = ['student_id', 'roll_no', 'name_bn', 'name_en', 'class_name', 'department', 'section', 'gender', 'date_of_birth', 'blood_group', 'religion', 'birth_registration_no', 'student_nid_no', 'father_name', 'father_name_en', 'father_nid_no', 'father_profession', 'father_mobile', 'father_abroad_country', 'mother_name', 'mother_name_en', 'mother_nid_no', 'mother_profession', 'mother_mobile', 'mother_death_year', 'guardian_name', 'guardian_name_en', 'guardian_relation', 'guardian_phone', 'guardian_nid_no', 'guardian_email', 'address', 'current_village', 'current_post_office', 'current_upazila', 'current_district', 'permanent_village', 'permanent_post_office', 'permanent_upazila', 'permanent_district', 'admission_class', 'admission_date', 'previous_school', 'emergency_phone', 'special_needs', 'additional_notes', 'status', 'extended_profile_json'];
 
-  const downloadStudentTemplate = () => downloadCsv('magra-student-import-template.csv', [{
-    student_id: 'STU-2026-0001',
+  const buildSampleRowForClass = (clsCode) => ({
+    student_id: `STU-${String(clsCode).padStart(2, '0')}-01`,
     roll_no: '01',
-    name_bn: 'আহনাফ সিদ্দিক',
-    name_en: 'Ahnaf Siddique',
-    class_name: '6',
+    name_bn: clsCode === '7' ? 'নমুনা শিক্ষার্থী (৭ম)' : 'আহনাফ সিদ্দিক',
+    name_en: clsCode === '7' ? 'Sample Student 7' : 'Ahnaf Siddique',
+    class_name: String(clsCode),
     department: 'সাধারণ',
-    section: 'A',
+    section: 'ক',
     gender: 'পুরুষ',
-    date_of_birth: '2014-01-01',
+    date_of_birth: clsCode === '7' ? '2013-01-01' : '2014-01-01',
     blood_group: 'B+',
     religion: 'ইসলাম',
-    birth_registration_no: '20140000000000000',
+    birth_registration_no: clsCode === '7' ? '20130000000000000' : '20140000000000000',
     student_nid_no: '',
     father_name: 'মোঃ রফিকুল ইসলাম',
     father_name_en: 'Md. Rafiqul Islam',
@@ -4246,7 +4260,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
     permanent_post_office: 'মগড়া',
     permanent_upazila: 'কালিহাতি',
     permanent_district: 'টাঙ্গাইল',
-    admission_class: '6',
+    admission_class: String(clsCode),
     admission_date: '2026-01-01',
     previous_school: 'মগড়া সরকারি প্রাথমিক বিদ্যালয়',
     emergency_phone: '01711000000',
@@ -4254,7 +4268,15 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
     additional_notes: '',
     status: 'active',
     extended_profile_json: '{}'
-  }], studentImportHeaders);
+  });
+
+  const downloadStudentTemplate = (clsCode = '') => {
+    const filename = clsCode ? `magra-class-${clsCode}-student-template.csv` : 'magra-student-import-template.csv';
+    const sampleRows = clsCode
+      ? [buildSampleRowForClass(String(clsCode))]
+      : [buildSampleRowForClass('6'), buildSampleRowForClass('7')];
+    downloadCsv(filename, sampleRows, studentImportHeaders);
+  };
 
   const importStudents = async (e) => {
     const file = e.target.files?.[0];
@@ -4266,13 +4288,13 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
       const text = await file.text();
       const matrix = parseCsvText(text);
       if (matrix.length < 2) throw new Error('CSV-তে কোনো শিক্ষার্থী রেকর্ড পাওয়া যায়নি');
-      const rawHeaders = matrix[0].map(x => x.trim().toLowerCase());
+      const rawHeaders = matrix[0].map(x => x.replace(/^\uFEFF/, '').trim().toLowerCase());
       const aliasMap = {
-        'id': 'student_id', 'student id': 'student_id', 'studentid': 'student_id',
-        'roll': 'roll_no', 'roll no': 'roll_no', 'roll_number': 'roll_no', 'রোল': 'roll_no',
-        'name': 'name_bn', 'name (bangla)': 'name_bn', 'নাম': 'name_bn', 'name_bangla': 'name_bn', 'শিক্ষার্থীর নাম': 'name_bn',
-        'name (english)': 'name_en', 'name_english': 'name_en', 'নাম (ইংরেজি)': 'name_en',
-        'class': 'class_name', 'class_name': 'class_name', 'শ্রেণি': 'class_name',
+        'id': 'student_id', 'student id': 'student_id', 'studentid': 'student_id', 'আইডি': 'student_id', 'শিক্ষার্থী আইডি': 'student_id', 'শিক্ষার্থীর আইডি': 'student_id',
+        'roll': 'roll_no', 'roll no': 'roll_no', 'roll_number': 'roll_no', 'রোল': 'roll_no', 'রোল নং': 'roll_no', 'রোল নম্বর': 'roll_no',
+        'name': 'name_bn', 'name (bangla)': 'name_bn', 'নাম': 'name_bn', 'নাম (বাংলা)': 'name_bn', 'name_bangla': 'name_bn', 'শিক্ষার্থীর নাম': 'name_bn', 'শিক্ষার্থীর নাম (বাংলা)': 'name_bn', 'ছাত্র/ছাত্রীর নাম': 'name_bn',
+        'name (english)': 'name_en', 'name_english': 'name_en', 'নাম (ইংরেজি)': 'name_en', 'শিক্ষার্থীর নাম (ইংরেজি)': 'name_en',
+        'class': 'class_name', 'class name': 'class_name', 'class_name': 'class_name', 'শ্রেণি': 'class_name', 'শ্রেণী': 'class_name',
         'department': 'department', 'group': 'department', 'group_name': 'department', 'বিভাগ': 'department', 'বিভাগ / গ্রুপ': 'department',
         'section': 'section', 'শাখা': 'section',
         'gender': 'gender', 'লিঙ্গ': 'gender', 'জেন্ডার': 'gender',
@@ -4285,15 +4307,15 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
         'father name (english)': 'father_name_en', 'father_name_en': 'father_name_en', 'পিতার নাম (ইংরেজি)': 'father_name_en',
         'father nid': 'father_nid_no', 'father_nid_no': 'father_nid_no', 'পিতার nid': 'father_nid_no',
         'father profession': 'father_profession', 'father_profession': 'father_profession', 'পিতার পেশা': 'father_profession',
-        'father phone': 'father_mobile', 'father mobile': 'father_mobile', 'father_mobile': 'father_mobile', 'পিতার মোবাইল': 'father_mobile',
+        'father phone': 'father_mobile', 'father mobile': 'father_mobile', 'father_mobile': 'father_mobile', 'পিতার মোবাইল': 'father_mobile', 'পিতার মোবাইল নং': 'father_mobile', 'পিতার মোবাইল নম্বর': 'father_mobile',
         'mother name': 'mother_name', 'mother_name': 'mother_name', 'mother name (bangla)': 'mother_name', 'মাতার নাম': 'mother_name', 'মাতার নাম (বাংলা)': 'mother_name',
         'mother name (english)': 'mother_name_en', 'mother_name_en': 'mother_name_en', 'মাতার নাম (ইংরেজি)': 'mother_name_en',
         'mother nid': 'mother_nid_no', 'mother_nid_no': 'mother_nid_no', 'মাতার nid': 'mother_nid_no',
         'mother profession': 'mother_profession', 'mother_profession': 'mother_profession', 'মাতার পেশা': 'mother_profession',
-        'mother mobile': 'mother_mobile', 'mother_mobile': 'mother_mobile', 'মাতার মোবাইল': 'mother_mobile',
+        'mother mobile': 'mother_mobile', 'mother_mobile': 'mother_mobile', 'মাতার মোবাইল': 'mother_mobile', 'মাতার মোবাইল নং': 'mother_mobile', 'মাতার মোবাইল নম্বর': 'mother_mobile',
         'guardian': 'guardian_name', 'guardian name': 'guardian_name', 'guardian_name': 'guardian_name', 'অভিভাবক': 'guardian_name', 'অভিভাবকের নাম': 'guardian_name',
         'guardian relation': 'guardian_relation', 'guardian_relation': 'guardian_relation', 'সম্পর্ক': 'guardian_relation',
-        'guardian phone': 'guardian_phone', 'guardian mobile': 'guardian_phone', 'guardian_phone': 'guardian_phone', 'মোবাইল': 'guardian_phone', 'অভিভাবকের মোবাইল': 'guardian_phone',
+        'guardian phone': 'guardian_phone', 'guardian mobile': 'guardian_phone', 'guardian_phone': 'guardian_phone', 'মোবাইল': 'guardian_phone', 'মোবাইল নং': 'guardian_phone', 'মোবাইল নম্বর': 'guardian_phone', 'ফোন': 'guardian_phone', 'phone': 'guardian_phone', 'mobile': 'guardian_phone', 'অভিভাবকের মোবাইল': 'guardian_phone', 'অভিভাবকের মোবাইল নং': 'guardian_phone',
         'guardian nid': 'guardian_nid_no', 'guardian_nid_no': 'guardian_nid_no', 'অভিভাবকের nid': 'guardian_nid_no',
         'guardian email': 'guardian_email', 'guardian_email': 'guardian_email', 'অভিভাবকের ইমেইল': 'guardian_email',
         'village': 'current_village', 'current_village': 'current_village', 'current village': 'current_village', 'বর্তমান গ্রাম': 'current_village', 'গ্রাম': 'current_village',
@@ -4305,26 +4327,30 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
         'permanent upazila': 'permanent_upazila', 'permanent_upazila': 'permanent_upazila', 'স্থায়ী উপজেলা': 'permanent_upazila',
         'permanent district': 'permanent_district', 'permanent_district': 'permanent_district', 'স্থায়ী জেলা': 'permanent_district',
         'address': 'address', 'full address': 'address', 'ঠিকানা': 'address', 'পূর্ণ ঠিকানা': 'address',
-        'admission class': 'admission_class', 'admission_class': 'admission_class', 'ভর্তির শ্রেণি': 'admission_class',
+        'admission class': 'admission_class', 'admission_class': 'admission_class', 'ভর্তির শ্রেণি': 'admission_class', 'ভর্তির শ্রেণী': 'admission_class',
         'admission date': 'admission_date', 'admission_date': 'admission_date', 'ভর্তির তারিখ': 'admission_date',
         'previous school': 'previous_school', 'previous_school': 'previous_school', 'পূর্ববর্তী বিদ্যালয়': 'previous_school',
         'emergency phone': 'emergency_phone', 'emergency_phone': 'emergency_phone', 'জরুরি মোবাইল': 'emergency_phone', 'জরুরি ফোন': 'emergency_phone',
         'status': 'status', 'অবস্থা': 'status'
       };
+      const bnDigitMap = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
       const headers = rawHeaders.map(h => aliasMap[h] || h);
       if (!headers.includes('name_bn')) {
         throw new Error('আবশ্যিক কলাম অনুপস্থিত: name_bn (বা নাম / Name)');
       }
-      const rows = matrix.slice(1).map((r, rowIdx) => {
+      const rows = matrix.slice(1).map((r) => {
         const obj = {};
         headers.forEach((h, i) => {
           const val = (r[i] ?? '').trim();
           if (val) obj[h] = val;
         });
         if (!obj.name_bn) return null;
-        if (!obj.class_name) obj.class_name = '6';
-        if (!obj.student_id) {
-          obj.student_id = 'STU-' + new Date().getFullYear() + '-' + String(Date.now() + rowIdx).slice(-5);
+        obj.class_name = normalizeClassCode(obj.class_name, '6');
+        if (obj.admission_class) {
+          obj.admission_class = normalizeClassCode(obj.admission_class, obj.class_name);
+        }
+        if (obj.roll_no) {
+          obj.roll_no = String(obj.roll_no).replace(/[০-৯]/g, d => bnDigitMap[d] || d).trim();
         }
         if (obj.extended_profile_json) {
           try { obj.extended_profile = JSON.parse(obj.extended_profile_json) } catch { }
@@ -4532,7 +4558,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
           <button type="button" className={view === 'voter' ? 'active' : ''} onClick={() => setView('voter')}>🗳️ ভোটার তালিকা</button>
         </div>
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-          <button className="mini" type="button" onClick={downloadStudentTemplate} style={{ background: '#f0fdf4', border: '1px solid #16a34a', color: '#16a34a', fontWeight: 700, padding: '6px 14px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px' }}>⬇️ নমুনা CSV ডাউনলোড</button>
+          <button className="mini" type="button" onClick={() => downloadStudentTemplate('')} style={{ background: '#f0fdf4', border: '1px solid #16a34a', color: '#16a34a', fontWeight: 700, padding: '6px 14px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px' }}>⬇️ নমুনা CSV ডাউনলোড</button>
           <label className="mini btn-upload" style={{ background: '#16a34a', color: '#fff', fontWeight: 700, padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', boxShadow: '0 2px 4px rgba(22,163,74,0.3)' }}>⬆️ শিক্ষার্থী CSV আপলোড<input type="file" accept=".csv,text/csv" hidden onChange={importStudents} disabled={importing} /></label>
         </div>
       </div>
@@ -4563,7 +4589,11 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
               <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '8px', color: '#1e293b' }}>ধাপ ১: নমুনা CSV ডাউনলোড করুন</h3>
               <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '16px', lineHeight: '1.5' }}>প্রথমে আমাদের স্ট্যান্ডার্ড ফরম্যাটযুক্ত ডেমো ফাইলটি নামিয়ে নিন এবং শিক্ষার্থীদের তথ্য বসিয়ে সেভ করুন।</p>
             </div>
-            <button type="button" onClick={downloadStudentTemplate} style={{ background: '#0b6b43', color: '#fff', padding: '10px 18px', borderRadius: '8px', fontWeight: 700, border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 2px 4px rgba(11,107,67,0.2)' }}>⬇️ Template CSV ডাউনলোড</button>
+            <button type="button" onClick={() => downloadStudentTemplate('')} style={{ background: '#0b6b43', color: '#fff', padding: '10px 18px', borderRadius: '8px', fontWeight: 700, border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px', boxShadow: '0 2px 4px rgba(11,107,67,0.2)' }}>⬇️ Template CSV ডাউনলোড</button>
+            <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', marginTop: '8px', flexWrap: 'wrap' }}>
+              <button type="button" onClick={() => downloadStudentTemplate('6')} style={{ background: '#ecfdf5', color: '#065f46', padding: '6px 10px', borderRadius: '6px', fontWeight: 700, border: '1px solid #a7f3d0', cursor: 'pointer', fontSize: '12px' }}>⬇️ ৬ষ্ঠ শ্রেণি নমুনা</button>
+              <button type="button" onClick={() => downloadStudentTemplate('7')} style={{ background: '#eff6ff', color: '#1e40af', padding: '6px 10px', borderRadius: '6px', fontWeight: 700, border: '1px solid #bfdbfe', cursor: 'pointer', fontSize: '12px' }}>⬇️ ৭ম শ্রেণি নমুনা</button>
+            </div>
           </div>
 
           {/* Step 2: Upload CSV */}
@@ -4668,7 +4698,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
           </div>
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
             <button className="mini" type="button" onClick={() => { setEditing(null); setForm({ ...emptyStudent, extended_profile: { education: [] } }); setView('list'); }}>📋 তালিকায় ফিরুন</button>
-            <button className="mini" type="button" onClick={downloadStudentTemplate}>⬇ Template CSV</button>
+            <button className="mini" type="button" onClick={() => downloadStudentTemplate('')}>⬇ Template CSV</button>
             <label className="mini btn-upload" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>⬆ শিক্ষার্থী CSV আপলোড<input type="file" accept=".csv,text/csv" hidden onChange={importStudents} disabled={importing} /></label>
             <span>ধাপ {step + 1}/5</span>
           </div>
@@ -4873,7 +4903,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
               </button>
             )}
             <button className="btn mini" type="button" onClick={() => { setEditing(null); setSameAddress(false); setForm({ ...emptyStudent, extended_profile: { education: [] } }); setStep(0); setView('form'); }}>➕ নতুন শিক্ষার্থী এন্ট্রি</button>
-            <button className="mini" type="button" onClick={downloadStudentTemplate}>⬇ Template CSV</button>
+            <button className="mini" type="button" onClick={() => downloadStudentTemplate('')}>⬇ Template CSV</button>
             <label className="mini btn-upload" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>⬆ CSV আপলোড<input type="file" accept=".csv,text/csv" hidden onChange={importStudents} disabled={importing} /></label>
             <span style={{ fontWeight: 700, color: '#0f172a', background: '#f1f5f9', padding: '4px 10px', borderRadius: '6px' }}>{studentList.length} জন</span>{onLivePreview && <button className="mini" type="button" onClick={onLivePreview} style={{ background: '#0284c7', color: '#fff', fontWeight: 700, border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(2,132,199,0.25)' }}>🌐 ভিউপেজ প্রিভিউ</button>}{onNavigatePromotion && <button className="mini" type="button" onClick={onNavigatePromotion} style={{ background: '#047857', color: '#fff', fontWeight: 700, border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(4,120,87,0.25)' }}>📈 প্রমোশন ও SSC ফরমপূরণ ➔</button>}
           </div>

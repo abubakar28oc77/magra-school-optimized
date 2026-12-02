@@ -220,10 +220,11 @@ import {
   MOCK_PUBLIC_CONTENT,
   MOCK_SSC_RESULTS,
   CANONICAL_TEACHER_EDUCATION,
-  isLegacyClass7SeedStudent
+  isLegacyClass7SeedStudent,
+  normalizeClassCode
 } from './mockData.js';
 import { saveTeacherCustomPhoto, getTeacherCustomPhoto, compressImageToDataUrl, isAssistantHeadPhoto } from './photoStorage.js';
-import { getSupabaseConfig, supabaseRequest, pushKeyToCloud } from './supabaseClient.js';
+import { getSupabaseConfig, supabaseRequest, pushKeyToCloud, recordStudentDeletions, clearStudentDeletions } from './supabaseClient.js';
 import { processClassResults, generateResultAnalytics, toBnDigits, areExamsEquivalent } from './boardExamEngine.js';
 import { DEFAULT_CLASS_ROUTINES, DEFAULT_EXAM_ROUTINES, DEFAULT_PERIODS } from './routineData.js';
 import { SEED_BOOKS, SEED_LOANS, SEED_DAMAGED } from './libraryData.js';
@@ -306,7 +307,7 @@ export function enrichStudentProfile(s) {
   ].filter(Boolean);
   const defaultAddress = addressParts.length ? addressParts.join(', ') : (s.address || '');
 
-  const c = s.class_name ? String(s.class_name).replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d) : '10';
+  const c = normalizeClassCode(s.class_name, '10');
   const isSSC = ['9', '10'].includes(c);
 
   let canonicalDept = 'সাধারণ';
@@ -671,14 +672,16 @@ function getLocalStore(key, defaultVal = []) {
 }
 
 function setLocalStore(key, val) {
+  let savedStudentPayload = null;
   try {
     if (key === 'students' && Array.isArray(val)) {
-      val = val.map(enrichStudentProfile);
+      val = val.filter(s => s && !isLegacyClass7SeedStudent(s)).map(enrichStudentProfile);
       val.forEach(s => {
         if (s && (s.photo_url || s.photo)) {
           saveStudentCustomPhoto(s, s.photo_url || s.photo);
         }
       });
+      savedStudentPayload = val;
     }
     if (key === 'teachers' && Array.isArray(val)) {
       val.forEach(t => {
@@ -699,6 +702,7 @@ function setLocalStore(key, val) {
           delete copy.image;
           return copy;
         });
+        savedStudentPayload = light;
         localStorage.setItem('magra_db_' + key, JSON.stringify(light));
         console.log('Saved students directory successfully in lightweight format (photos preserved in Photo Vault)');
       } catch (e2) {
@@ -719,6 +723,12 @@ function setLocalStore(key, val) {
       } catch (e2) {
         console.error('Failed to save teachers to localStorage:', e2);
       }
+    }
+  }
+  if (key === 'students' && Array.isArray(savedStudentPayload)) {
+    try { pushKeyToCloud('magra_db_students', savedStudentPayload); } catch { }
+    if (typeof window !== 'undefined') {
+      try { window.dispatchEvent(new CustomEvent('magra_students_updated')); } catch { }
     }
   }
 }
@@ -764,14 +774,17 @@ export async function requestApi(path, opts = {}) {
           return cloudTeachers;
         }
       } else if (cleanPath === '/students' && method === 'GET') {
-        const cls = params.get('class_name');
-        let query = 'select=*&order=roll_no.asc';
-        if (cls) query += `&class_name=eq.${cls}`;
-        const cloudStudents = await supabaseRequest('students', { query });
-        if (Array.isArray(cloudStudents) && cloudStudents.length) {
-          const filteredCloud = cloudStudents.filter(s => !isLegacyClass7SeedStudent(s));
-          localStorage.setItem('magra_db_students', JSON.stringify(filteredCloud));
-          return filteredCloud;
+        const existingLocal = localStorage.getItem('magra_db_students');
+        if (!existingLocal || existingLocal === '[]') {
+          const cls = params.get('class_name');
+          let query = 'select=*&order=roll_no.asc';
+          if (cls) query += `&class_name=eq.${cls}`;
+          const cloudStudents = await supabaseRequest('students', { query });
+          if (Array.isArray(cloudStudents) && cloudStudents.length) {
+            const filteredCloud = cloudStudents.filter(s => !isLegacyClass7SeedStudent(s));
+            localStorage.setItem('magra_db_students', JSON.stringify(filteredCloud));
+            return filteredCloud;
+          }
         }
       } else if (cleanPath === '/staff' && method === 'GET') {
         const cloudStaff = await supabaseRequest('staff', { query: 'select=*&order=name_bn.asc' });
@@ -839,14 +852,6 @@ export async function requestApi(path, opts = {}) {
         } else if (cleanPath.startsWith('/teachers/') && method === 'DELETE') {
           const id = cleanPath.replace('/teachers/', '');
           await supabaseRequest('teachers', { method: 'DELETE', query: `id=eq.${id}` });
-        } else if (cleanPath === '/students' && method === 'POST') {
-          await supabaseRequest('students', { method: 'POST', body: localRes });
-        } else if (cleanPath.startsWith('/students/') && (method === 'PUT' || method === 'PATCH')) {
-          const id = cleanPath.replace('/students/', '');
-          await supabaseRequest('students', { method: 'PATCH', query: `id=eq.${id}`, body });
-        } else if (cleanPath.startsWith('/students/') && method === 'DELETE') {
-          const id = cleanPath.replace('/students/', '');
-          await supabaseRequest('students', { method: 'DELETE', query: `id=eq.${id}` });
         }
       } catch (err) {
         console.warn('Background Supabase write failed:', err);
@@ -1780,12 +1785,13 @@ function handleMockRequest(path, opts = {}) {
       });
 
       if (existingIdx >= 0) {
-        const merged = { ...allStudents[existingIdx], ...body, student_id: targetSid, religion: normalizeReligion(body.religion), status: st };
+        const merged = { ...allStudents[existingIdx], ...body, class_name: c, student_id: targetSid, religion: normalizeReligion(body.religion), status: st, updated_at: new Date().toISOString() };
         if (body.photo_url || body.photo) {
           merged.photo_url = body.photo_url || body.photo;
           merged.photo = body.photo_url || body.photo;
           saveStudentCustomPhoto(merged, body.photo_url || body.photo);
         }
+        clearStudentDeletions([merged]);
         allStudents[existingIdx] = merged;
         setLocalStore('students', allStudents);
         return merged;
@@ -1793,11 +1799,14 @@ function handleMockRequest(path, opts = {}) {
 
       const newSt = {
         ...body,
+        class_name: c,
         id: body.id || ('std_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
         student_id: targetSid,
         religion: normalizeReligion(body.religion),
-        status: st
+        status: st,
+        updated_at: new Date().toISOString()
       };
+      clearStudentDeletions([newSt]);
       if (newSt.photo_url) {
         saveStudentCustomPhoto(newSt, newSt.photo_url);
       }
@@ -1841,7 +1850,8 @@ function handleMockRequest(path, opts = {}) {
       });
     }
     if (c) {
-      students = students.filter(s => s && String(s.class_name) === String(c));
+      const normC = normalizeClassCode(c);
+      students = students.filter(s => s && normalizeClassCode(s.class_name) === normC);
     }
     if (sec) {
       students = students.filter(s => s && String(s.section || '').toLowerCase() === String(sec).toLowerCase());
@@ -1914,7 +1924,7 @@ function handleMockRequest(path, opts = {}) {
         const match = (s.id && String(s.id).toLowerCase() === id.toLowerCase()) ||
           (s.student_id && String(s.student_id).toLowerCase() === id.toLowerCase());
         if (match) {
-          const merged = { ...s, ...body, religion: normalizeReligion(body.religion || s.religion) };
+          const merged = { ...s, ...body, class_name: body.class_name ? normalizeClassCode(body.class_name, s.class_name) : s.class_name, religion: normalizeReligion(body.religion || s.religion), updated_at: new Date().toISOString() };
           if (body.photo_url || body.photo) {
             merged.photo_url = body.photo_url || body.photo;
             merged.photo = body.photo_url || body.photo;
@@ -1931,6 +1941,12 @@ function handleMockRequest(path, opts = {}) {
       return { success: true };
     }
     if (method === 'DELETE') {
+      const removed = students.filter(s => String(s.id).toLowerCase() === id.toLowerCase() || String(s.student_id).toLowerCase() === id.toLowerCase());
+      if (removed.length) {
+        recordStudentDeletions(removed);
+      } else {
+        recordStudentDeletions([id]);
+      }
       students = students.filter(s => String(s.id).toLowerCase() !== id.toLowerCase() && String(s.student_id).toLowerCase() !== id.toLowerCase());
       setLocalStore('students', students);
       return { success: true };
@@ -1940,19 +1956,92 @@ function handleMockRequest(path, opts = {}) {
   if (cleanPath === '/students/bulk-import') {
     const list = body.students || [];
     let students = getLocalStore('students', MOCK_STUDENTS);
+    const nowIso = new Date().toISOString();
+    const bnMap = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+    const toEnDigits = (v) => String(v ?? '').replace(/[০-৯]/g, d => bnMap[d] || d).trim();
+
+    const makeAcademicKey = (s) => {
+      const cls = normalizeClassCode(s.class_name, '6');
+      const roll = toEnDigits(s.roll_no);
+      if (!cls || !roll) return '';
+      const isSSC = parseInt(cls, 10) >= 9;
+      if (isSSC) {
+        const dept = String(s.department || s.group_name || s.group || '').trim().toLowerCase();
+        return `${cls}_${dept}_${roll}`;
+      }
+      const sec = String(s.section || 'ক').trim().toLowerCase();
+      return `${cls}_${sec}_${roll}`;
+    };
+
+    const existingBySid = new Map();
+    const existingByKey = new Map();
+    students.forEach(s => {
+      if (!s) return;
+      if (s.student_id) existingBySid.set(String(s.student_id).toUpperCase().trim(), s);
+      const ak = makeAcademicKey(s);
+      if (ak) existingByKey.set(ak, s);
+    });
+
+    const usedBatchIds = new Set(Array.from(existingBySid.keys()));
     const added = list.map((st, i) => {
       const rawStatus = (st.status || '').trim().toLowerCase();
       const statusVal = (!rawStatus || rawStatus === 'active' || rawStatus === 'সক্রিয়') ? 'active' : rawStatus;
+      const cls = normalizeClassCode(st.class_name, '6');
+      const admCls = st.admission_class ? normalizeClassCode(st.admission_class, cls) : cls;
+      const rollClean = st.roll_no ? toEnDigits(st.roll_no) : '';
+      const rollVal = rollClean && /^\d+$/.test(rollClean) ? Number(rollClean) : (st.roll_no || '');
+      const ak = makeAcademicKey({ ...st, class_name: cls, roll_no: rollClean });
+      const explicitSid = st.student_id ? String(st.student_id).toUpperCase().trim() : '';
+      const matchedExisting = (explicitSid && existingBySid.get(explicitSid)) || (ak && existingByKey.get(ak));
+
+      let finalSid = explicitSid || matchedExisting?.student_id || '';
+      if (!finalSid) {
+        const baseSid = 'STU-' + String(cls).padStart(2, '0') + '-' + (rollClean ? String(rollClean).padStart(2, '0') : String(Date.now() + i).slice(-5));
+        finalSid = baseSid;
+        let suffix = 1;
+        while (usedBatchIds.has(finalSid.toUpperCase())) {
+          finalSid = `${baseSid}-${suffix++}`;
+        }
+      }
+      usedBatchIds.add(finalSid.toUpperCase());
+
       return {
+        ...(matchedExisting || {}),
         ...st,
-        id: 'std_' + (Date.now() + i) + '_' + Math.random().toString(36).slice(2, 6),
-        religion: normalizeReligion(st.religion),
-        status: statusVal
+        id: matchedExisting?.id || ('std_' + (Date.now() + i) + '_' + Math.random().toString(36).slice(2, 6)),
+        student_id: finalSid,
+        class_name: cls,
+        admission_class: admCls,
+        roll_no: rollVal,
+        religion: normalizeReligion(st.religion || matchedExisting?.religion),
+        status: statusVal,
+        updated_at: nowIso
       };
     });
-    students = [...added, ...students];
+
+    const replacedIds = new Set();
+    const replacedSids = new Set();
+    const replacedKeys = new Set();
+    added.forEach(s => {
+      if (s.id) replacedIds.add(String(s.id).toLowerCase());
+      if (s.student_id) replacedSids.add(String(s.student_id).toUpperCase());
+      const ak = makeAcademicKey(s);
+      if (ak) replacedKeys.add(ak);
+    });
+
+    const remainingExisting = students.filter(s => {
+      if (!s) return false;
+      if (s.id && replacedIds.has(String(s.id).toLowerCase())) return false;
+      if (s.student_id && replacedSids.has(String(s.student_id).toUpperCase())) return false;
+      const ak = makeAcademicKey(s);
+      if (ak && replacedKeys.has(ak)) return false;
+      return true;
+    });
+
+    clearStudentDeletions(added);
+    students = [...added, ...remainingExisting];
     setLocalStore('students', students);
-    return { success: true, count: added.length, message: `${added.length} জন শিক্ষার্থী সফলভাবে ইমপোর্ট হয়েছে` };
+    return { success: true, count: added.length, total: students.length, message: `${added.length} জন শিক্ষার্থী সফলভাবে ইমপোর্ট ও ক্লাউডে সংরক্ষণ হয়েছে` };
   }
 
   // 5. Voter List

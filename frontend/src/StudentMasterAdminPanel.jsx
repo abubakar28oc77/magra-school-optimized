@@ -253,15 +253,18 @@ export function StudentMasterAdminPanel({
   const [enrolledStudents, setEnrolledStudents] = useState(loadFreshStudents);
 
   useEffect(() => {
-    const handleSync = () => {
+    const handleSync = (e) => {
+      if (e?.type === 'magra_data_sync' && e?.detail?.key && e.detail.key !== 'magra_db_students') return;
       setEnrolledStudents(loadFreshStudents());
     };
     handleSync();
     window.addEventListener('storage', handleSync);
     window.addEventListener('magra_students_updated', handleSync);
+    window.addEventListener('magra_data_sync', handleSync);
     return () => {
       window.removeEventListener('storage', handleSync);
       window.removeEventListener('magra_students_updated', handleSync);
+      window.removeEventListener('magra_data_sync', handleSync);
     };
   }, [activeTab]);
 

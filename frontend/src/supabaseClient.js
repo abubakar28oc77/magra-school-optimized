@@ -133,9 +133,70 @@ export const isLegacyMockReceipt = (x) => {
 };
 
 // Push a single key to Supabase app_sync_store
-let syncDebounceTimers = {};
+const syncDebounceTimers = {};
+const lastLocalMutationAt = {};
+const inFlightPushKeys = new Set();
+const DELETED_STUDENTS_KEY = 'magra_db_students_deleted_ids';
+
+function getDeletedStudentMap() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DELETED_STUDENTS_KEY) || '[]');
+    if (!Array.isArray(raw)) return new Map();
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const map = new Map();
+    raw.forEach(item => {
+      if (item && item.k && Number(item.ts) > cutoff) {
+        map.set(String(item.k).toUpperCase().trim(), Number(item.ts));
+      }
+    });
+    return map;
+  } catch {
+    return new Map();
+  }
+}
+
+function saveDeletedStudentMap(map) {
+  try {
+    const arr = Array.from(map.entries()).slice(-500).map(([k, ts]) => ({ k, ts }));
+    localStorage.setItem(DELETED_STUDENTS_KEY, JSON.stringify(arr));
+  } catch { }
+}
+
+export function recordStudentDeletions(items = []) {
+  const list = Array.isArray(items) ? items : [items];
+  const map = getDeletedStudentMap();
+  const now = Date.now();
+  list.forEach(s => {
+    if (!s) return;
+    if (typeof s === 'string') {
+      map.set(s.toUpperCase().trim(), now);
+    } else {
+      if (s.id) map.set(String(s.id).toUpperCase().trim(), now);
+      if (s.student_id) map.set(String(s.student_id).toUpperCase().trim(), now);
+    }
+  });
+  saveDeletedStudentMap(map);
+  lastLocalMutationAt['magra_db_students'] = now;
+}
+
+export function clearStudentDeletions(items = []) {
+  const list = Array.isArray(items) ? items : [items];
+  const map = getDeletedStudentMap();
+  let changed = false;
+  list.forEach(s => {
+    if (!s) return;
+    const keys = typeof s === 'string' ? [s] : [s.id, s.student_id].filter(Boolean);
+    keys.forEach(k => {
+      const norm = String(k).toUpperCase().trim();
+      if (map.delete(norm)) changed = true;
+    });
+  });
+  if (changed) saveDeletedStudentMap(map);
+}
+
 export function pushKeyToCloud(key, value) {
   const { isConfigured, autoSync } = getSupabaseConfig();
+  lastLocalMutationAt[key] = Date.now();
   if (!isConfigured || !autoSync) return;
 
   // Never push corrupted/truncated arrays for critical academic tables
@@ -152,13 +213,13 @@ export function pushKeyToCloud(key, value) {
     if (key === 'magra_finance_deposits') {
       value = Array.isArray(value) ? value : [];
     }
+    if (key === 'magra_db_students') {
+      value = value.filter(x => x && !isLegacyClass7SeedStudent(x));
+    }
   }
 
-  // Instant push (0ms) for financial transaction records to completely avoid window-focus sync race conditions
-  const delay = (key === 'magra_finance_fees' || key === 'magra_finance_deposits') ? 0 : 300;
-
-  if (syncDebounceTimers[key]) clearTimeout(syncDebounceTimers[key]);
-  syncDebounceTimers[key] = setTimeout(async () => {
+  const executePush = async () => {
+    inFlightPushKeys.add(key);
     try {
       let payload = value;
       if (typeof payload === 'string') {
@@ -176,8 +237,19 @@ export function pushKeyToCloud(key, value) {
       console.log('☁️ Synced to cloud:', key);
     } catch (e) {
       console.warn('Cloud sync push failed for ' + key + ':', e.message);
+    } finally {
+      inFlightPushKeys.delete(key);
     }
-  }, delay);
+  };
+
+  if (syncDebounceTimers[key]) clearTimeout(syncDebounceTimers[key]);
+
+  // Instant push (0ms, no macrotask delay) for critical financial and student registry writes
+  if (key === 'magra_finance_fees' || key === 'magra_finance_deposits' || key === 'magra_db_students') {
+    executePush();
+  } else {
+    syncDebounceTimers[key] = setTimeout(executePush, 300);
+  }
 }
 
 // Pull all keys from cloud app_sync_store into localStorage
@@ -186,6 +258,7 @@ export async function pullAllFromCloud() {
   if (!isConfigured) return false;
 
   try {
+    const pullStartedAt = Date.now();
     const rows = await supabaseRequest('app_sync_store', { query: 'select=*' });
     if (!Array.isArray(rows) || rows.length === 0) return false;
 
@@ -487,20 +560,94 @@ export async function pullAllFromCloud() {
         }
 
         if (r.key === 'magra_db_students') {
+          if (
+            inFlightPushKeys.has('magra_db_students') ||
+            (lastLocalMutationAt['magra_db_students'] || 0) >= pullStartedAt ||
+            (Date.now() - (lastLocalMutationAt['magra_db_students'] || 0) < 8000)
+          ) {
+            return;
+          }
+
           let cloudStudents = [];
           try {
             cloudStudents = typeof r.value === 'string' ? JSON.parse(r.value) : (Array.isArray(r.value) ? r.value : []);
           } catch { cloudStudents = []; }
+
+          let localArr = [];
+          try {
+            if (cur) localArr = JSON.parse(cur);
+          } catch { localArr = []; }
+          if (!Array.isArray(localArr)) localArr = [];
+
           if (Array.isArray(cloudStudents)) {
-            const cleanedStudents = cloudStudents.filter(s => !isLegacyClass7SeedStudent(s));
-            const cleanedStr = JSON.stringify(cleanedStudents);
-            if (cur !== cleanedStr) {
-              localStorage.setItem(r.key, cleanedStr);
+            const cloudRowUpdatedMs = r.updated_at ? Date.parse(r.updated_at) || 0 : 0;
+            const deletedMap = getDeletedStudentMap();
+            const isDeletedLocally = (s) => {
+              const keys = [s?.id, s?.student_id].filter(Boolean).map(k => String(k).toUpperCase().trim());
+              return keys.some(k => {
+                const delTs = deletedMap.get(k);
+                return delTs && delTs > cloudRowUpdatedMs;
+              });
+            };
+
+            const cleanedCloud = cloudStudents.filter(s => s && !isLegacyClass7SeedStudent(s) && !isDeletedLocally(s));
+            const cleanLocal = localArr.filter(s => s && !isLegacyClass7SeedStudent(s));
+
+            const localById = new Map();
+            const localBySid = new Map();
+            cleanLocal.forEach(s => {
+              if (s.id) localById.set(String(s.id).toUpperCase().trim(), s);
+              if (s.student_id) localBySid.set(String(s.student_id).toUpperCase().trim(), s);
+            });
+
+            let localHasUnsynced = cleanedCloud.length !== cloudStudents.length;
+            const merged = [];
+            const seenCloudIds = new Set();
+            const seenCloudSids = new Set();
+
+            cleanedCloud.forEach(cs => {
+              const cid = cs.id ? String(cs.id).toUpperCase().trim() : '';
+              const csid = cs.student_id ? String(cs.student_id).toUpperCase().trim() : '';
+              const localMatch = (cid && localById.get(cid)) || (csid && localBySid.get(csid));
+              const localUpdMs = localMatch?.updated_at ? Date.parse(localMatch.updated_at) || 0 : 0;
+
+              let chosen = cs;
+              if (localMatch && localUpdMs > cloudRowUpdatedMs) {
+                chosen = localMatch;
+                localHasUnsynced = true;
+              }
+              merged.push(chosen);
+              if (cid) seenCloudIds.add(cid);
+              if (csid) seenCloudSids.add(csid);
+            });
+
+            cleanLocal.forEach(ls => {
+              const lid = ls.id ? String(ls.id).toUpperCase().trim() : '';
+              const lsid = ls.student_id ? String(ls.student_id).toUpperCase().trim() : '';
+              if ((lid && seenCloudIds.has(lid)) || (lsid && seenCloudSids.has(lsid))) return;
+              merged.push(ls);
+              if (lid) seenCloudIds.add(lid);
+              if (lsid) seenCloudSids.add(lsid);
+              localHasUnsynced = true;
+            });
+
+            const mergedStr = JSON.stringify(merged);
+            if (cur !== mergedStr) {
+              try {
+                localStorage.setItem(r.key, mergedStr);
+              } catch {
+                const light = merged.map(s => {
+                  const { photo_url, photo, image, ...rest } = s;
+                  return rest;
+                });
+                try { localStorage.setItem(r.key, JSON.stringify(light)); } catch { }
+              }
               updatedAny = true;
               window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: r.key } }));
+              window.dispatchEvent(new CustomEvent('magra_students_updated'));
             }
-            if (cleanedStudents.length !== cloudStudents.length) {
-              pushKeyToCloud(r.key, cleanedStudents);
+            if (localHasUnsynced) {
+              pushKeyToCloud(r.key, merged);
             }
             return;
           }

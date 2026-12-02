@@ -16,6 +16,25 @@ export function isLegacyClass7SeedStudent(s) {
   return nameBn === expected.bn.normalize('NFC') || nameEn === expected.en || (!nameBn && !nameEn);
 }
 
+export function normalizeClassCode(cls, fallback = '') {
+  if (cls === undefined || cls === null || cls === '') return fallback;
+  const bnDigits = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+  const s = String(cls)
+    .split('')
+    .map(ch => (bnDigits[ch] !== undefined ? bnDigits[ch] : ch))
+    .join('')
+    .trim()
+    .toLowerCase();
+  if (!s) return fallback;
+  if (/\b10\b/.test(s) || /^10/.test(s) || s.includes('দশম') || s.includes('ten')) return '10';
+  if (/\b9\b/.test(s) || /^9/.test(s) || s.includes('নবম') || s.includes('nine')) return '9';
+  if (/\b8\b/.test(s) || /^8/.test(s) || s.includes('অষ্টম') || s.includes('eight')) return '8';
+  if (/\b7\b/.test(s) || /^7/.test(s) || s.includes('সপ্তম') || s.includes('seven')) return '7';
+  if (/\b6\b/.test(s) || /^6/.test(s) || s.includes('ষষ্ঠ') || s.includes('six')) return '6';
+  const m = s.match(/\d+/);
+  return m ? m[0] : (String(cls).trim() || fallback);
+}
+
 // High-definition dignified SVG portrait photos for school leaders and teachers (Zoomed Close-up Edge-to-Edge Portraits)
 export const PHOTO_PRESIDENT = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 8 112 112"><defs><linearGradient id="bgP" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="%23f8fafc"/><stop offset="100%" stop-color="%23e2e8f0"/></linearGradient><linearGradient id="skinP" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="%23fbd0a7"/><stop offset="100%" stop-color="%23e2a677"/></linearGradient><linearGradient id="suitP" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="%231e293b"/><stop offset="100%" stop-color="%230f172a"/></linearGradient></defs><rect width="160" height="160" fill="url(%23bgP)"/><path d="M62 76 L98 76 L98 94 L62 94 Z" fill="%23e2a677"/><path d="M4 160 C4 96 40 82 80 82 C120 82 156 96 156 160 Z" fill="url(%23suitP)"/><path d="M60 82 L80 126 L100 82 Z" fill="%23ffffff"/><polygon points="80,88 73,94 87,94" fill="%23b91c1c"/><path d="M74 94 L80 160 L86 94 Z" fill="%23991b1b"/><path d="M22 160 L58 92 L80 126 L44 160 Z" fill="%230f172a"/><path d="M138 160 L102 92 L80 126 L116 160 Z" fill="%230f172a"/><circle cx="43" cy="50" r="9" fill="%23e2a677"/><circle cx="117" cy="50" r="9" fill="%23e2a677"/><circle cx="80" cy="48" r="38" fill="url(%23skinP)"/><path d="M40 38 C40 10 120 10 120 38 C120 18 108 6 80 6 C52 6 40 18 40 38 Z" fill="%2394a3b8"/><path d="M56 38 Q66 34 74 38" stroke="%2364748b" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M86 38 Q94 34 104 38" stroke="%2364748b" stroke-width="2.5" fill="none" stroke-linecap="round"/><ellipse cx="68" cy="45" rx="4" ry="2.5" fill="%231e293b"/><ellipse cx="92" cy="45" rx="4" ry="2.5" fill="%231e293b"/><rect x="56" y="37" width="22" height="16" rx="4" fill="none" stroke="%23d97706" stroke-width="2"/><rect x="82" y="37" width="22" height="16" rx="4" fill="none" stroke="%23d97706" stroke-width="2"/><line x1="78" y1="44" x2="82" y2="44" stroke="%23d97706" stroke-width="2"/><line x1="43" y1="44" x2="56" y2="44" stroke="%23d97706" stroke-width="1.8"/><line x1="104" y1="44" x2="117" y2="44" stroke="%23d97706" stroke-width="1.8"/><path d="M77 54 Q80 58 83 54" stroke="%23b45309" stroke-width="1.8" fill="none"/><path d="M72 66 Q80 73 88 66" stroke="%23991b1b" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`;
 
