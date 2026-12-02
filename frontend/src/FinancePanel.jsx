@@ -2975,8 +2975,11 @@ export function FinancePanel({ sub }) {
     w.document.close();
   };
 
-  const handlePrintBudget = () => {
-    const w = window.open('', '_blank', 'width=1150,height=900');
+  const handlePrintBudget = (modeArg = 'full') => {
+    const mode = (modeArg === 'income' || modeArg === 'expense') ? modeArg : 'full';
+    const isSingle = mode !== 'full';
+    const isIncomeOnly = mode === 'income';
+    const w = window.open('', '_blank', isSingle ? 'width=980,height=900' : 'width=1150,height=900');
     if (!w) {
       alert('পপআপ ব্লক রয়েছে। অনুগ্রহ করে ব্রাউজারের পপআপ অনুমতি দিন।');
       return;
@@ -2985,15 +2988,93 @@ export function FinancePanel({ sub }) {
     const incHeads = activeYearBudget.incomeHeads || [];
     const expHeads = activeYearBudget.expenseHeads || [];
     const maxRows = Math.max(incHeads.length, expHeads.length);
+    const singleHeads = isIncomeOnly ? incHeads : expHeads;
+    const singleTotal = isIncomeOnly ? totalBudgetIncome : totalBudgetExpense;
+    const accentHex = mode === 'expense' ? '#b91c1c' : '#047857';
+    const accentSoft = mode === 'expense' ? '#fef2f2' : '#f0fdf4';
+    const accentBorder = mode === 'expense' ? '#dc2626' : '#059669';
+    const reportTitleText = mode === 'income'
+      ? `${toBnDigits(selectedBudgetYear)} শিক্ষাবর্ষের অনুমোদিত প্রস্তাবিত রাজস্ব ও প্রাতিষ্ঠানিক আয় খাতসমূহ`
+      : mode === 'expense'
+        ? `${toBnDigits(selectedBudgetYear)} শিক্ষাবর্ষের অনুমোদিত প্রস্তাবিত রাজস্ব ও পরিচালন ব্যয় খাতসমূহ`
+        : `${toBnDigits(selectedBudgetYear)} শিক্ষাবর্ষের অনুমোদিত পূর্ণাঙ্গ বার্ষিক প্রস্তাবিত আয়-ব্যয় বাজেট বিবরণী ও আর্থিক কর্মপরিকল্পনা`;
+    const docTitleText = mode === 'income'
+      ? `প্রস্তাবিত আয় বাজেট খাত - ${selectedBudgetYear} - ${school.nameBn}`
+      : mode === 'expense'
+        ? `প্রস্তাবিত ব্যয় বাজেট খাত - ${selectedBudgetYear} - ${school.nameBn}`
+        : `পূর্ণাঙ্গ বার্ষিক প্রস্তাবিত বাজেট বিবরণী - ${selectedBudgetYear} - ${school.nameBn}`;
+
+    const singleSectionHtml = isSingle ? `
+        <div class="kpi-row">
+          <div class="kpi-box" style="border-left: 4px solid ${accentBorder}; background: ${accentSoft};">
+            <span>${isIncomeOnly ? 'মোট প্রস্তাবিত রাজস্ব ও প্রাতিষ্ঠানিক আয়' : 'মোট প্রস্তাবিত রাজস্ব ও পরিচালন ব্যয়'}</span>
+            <b style="color: ${accentHex};">${formatMoney(singleTotal)}</b>
+          </div>
+          <div class="kpi-box" style="border-left: 4px solid #0284c7;">
+            <span>মোট অনুমোদিত ${isIncomeOnly ? 'আয়' : 'ব্যয়'} খাত</span>
+            <b style="color: #0369a1;">${toBnDigits(singleHeads.length)} টি</b>
+          </div>
+          <div class="kpi-box" style="border-left: 4px solid #6366f1;">
+            <span>অনুমোদন অধিবেশন ও কার্যকর মেয়াদ</span>
+            <b style="color: #4338ca;">০১ জানুয়ারি ${toBnDigits(selectedBudgetYear)} হতে ৩১ ডিসেম্বর ${toBnDigits(selectedBudgetYear)}</b>
+          </div>
+        </div>
+
+        <table class="dual-table">
+          <thead>
+            <tr>
+              <th colspan="5" class="${isIncomeOnly ? 'head-inc' : 'head-exp'}" style="text-align: center;">
+                ${isIncomeOnly ? '📥 প্রস্তাবিত রাজস্ব ও প্রাতিষ্ঠানিক আয় খাতসমূহ (Estimated Income)' : '📤 প্রস্তাবিত রাজস্ব ও পরিচালন ব্যয় খাতসমূহ (Estimated Expenditure)'}
+              </th>
+            </tr>
+            <tr>
+              <th style="width: 34px; text-align: center;">ক্র.</th>
+              <th>${isIncomeOnly ? 'প্রস্তাবিত আয়ের খাত' : 'প্রস্তাবিত ব্যয়ের খাত'}</th>
+              <th>বিবরণ / নোট</th>
+              <th style="width: 70px; text-align: right;">অনুপাত (%)</th>
+              <th style="width: 120px; text-align: right;">প্রস্তাবিত টাকা</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${singleHeads.length ? singleHeads.map((h, idx) => {
+              const amt = Number(h.budgeted_amount) || 0;
+              const pct = singleTotal > 0 ? ((amt / singleTotal) * 100).toFixed(1) : '0.0';
+              return `
+                <tr>
+                  <td style="text-align: center; color: #64748b;">${toBnDigits(idx + 1)}</td>
+                  <td><b>${h.category}</b></td>
+                  <td style="color: #475569;">${h.note || '—'}</td>
+                  <td style="text-align: right; font-weight: 700; color: #334155;">${toBnDigits(pct)}%</td>
+                  <td class="amt ${isIncomeOnly ? 'amt-inc' : 'amt-exp'}">${formatMoney(amt)}</td>
+                </tr>
+              `;
+            }).join('') : `
+              <tr><td colspan="5" style="text-align: center; padding: 14px; color: #64748b;">কোনো খাত পাওয়া যায়নি।</td></tr>
+            `}
+          </tbody>
+          <tfoot>
+            <tr class="tot-row">
+              <td colspan="3" style="text-align: right;">${isIncomeOnly ? 'সর্বমোট প্রস্তাবিত রাজস্ব ও প্রাতিষ্ঠানিক আয়:' : 'সর্বমোট প্রস্তাবিত রাজস্ব ও পরিচালন ব্যয়:'}</td>
+              <td style="text-align: right;">১০০%</td>
+              <td class="amt ${isIncomeOnly ? 'amt-inc' : 'amt-exp'}">${formatMoney(singleTotal)}</td>
+            </tr>
+            <tr style="background: #f8fafc; font-weight: 800; font-size: 11px;">
+              <td colspan="5" style="text-align: left; padding: 6px 8px;">
+                <b>কথায়:</b> ${numberToWordsBn(singleTotal)} মাত্র।
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+    ` : '';
 
     w.document.write(`
       <!DOCTYPE html>
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>পূর্ণাঙ্গ বার্ষিক প্রস্তাবিত বাজেট বিবরণী - ${selectedBudgetYear} - ${school.nameBn}</title>
+        <title>${docTitleText}</title>
         <style>
-          @page { size: A4 landscape; margin: 8mm 10mm; }
+          @page { size: ${isSingle ? 'A4 portrait' : 'A4 landscape'}; margin: ${isSingle ? '10mm 10mm' : '8mm 10mm'}; }
           * { box-sizing: border-box; }
           body {
             font-family: 'SolaimanLipi', 'Nikosh', 'Kalpurush', Arial, sans-serif;
@@ -3001,18 +3082,18 @@ export function FinancePanel({ sub }) {
             -webkit-print-color-adjust: exact; print-color-adjust: exact;
           }
           .no-print {
-            background: #f0fdf4; border: 1.5px solid #059669; border-radius: 8px;
+            background: ${accentSoft}; border: 1.5px solid ${accentBorder}; border-radius: 8px;
             padding: 10px 16px; margin-bottom: 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.06);
             display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
           }
-          .toolbar-info { font-size: 13px; color: #065f46; font-weight: 700; }
+          .toolbar-info { font-size: 13px; color: ${accentHex}; font-weight: 700; }
           .toolbar-hint { font-size: 11px; color: #64748b; font-weight: normal; margin-top: 2px; }
           .btn-group { display: flex; gap: 8px; }
           .btn {
             padding: 6px 15px; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer; border: none;
             display: inline-flex; align-items: center; gap: 5px;
           }
-          .btn-print { background: #047857; color: #fff; }
+          .btn-print { background: ${accentHex}; color: #fff; }
           .btn-pdf { background: #0284c7; color: #fff; }
           .btn-close { background: #e2e8f0; color: #334155; }
 
@@ -3021,14 +3102,14 @@ export function FinancePanel({ sub }) {
             body { padding: 0; }
           }
 
-          .header { text-align: center; border-bottom: 2.5px solid #047857; padding-bottom: 6px; margin-bottom: 8px; }
-          .header h1 { margin: 0; font-size: 21px; color: #047857; font-weight: 900; }
+          .header { text-align: center; border-bottom: 2.5px solid ${accentHex}; padding-bottom: 6px; margin-bottom: 8px; }
+          .header h1 { margin: 0; font-size: 21px; color: ${accentHex}; font-weight: 900; }
           .header p { margin: 2px 0; font-size: 10.5px; color: #334155; }
           .title-banner {
-            background: #f0fdf4; border: 1.5px solid #059669; border-radius: 6px;
+            background: ${accentSoft}; border: 1.5px solid ${accentBorder}; border-radius: 6px;
             padding: 5px 12px; margin: 6px auto; display: inline-block; text-align: center;
           }
-          .title-banner h2 { margin: 0; font-size: 14px; color: #047857; font-weight: 800; }
+          .title-banner h2 { margin: 0; font-size: 14px; color: ${accentHex}; font-weight: 800; }
           .kpi-row { display: flex; gap: 10px; margin-bottom: 10px; }
           .kpi-box { flex: 1; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; text-align: center; background: #f8fafc; }
           .kpi-box span { font-size: 10px; color: #475569; display: block; font-weight: 600; }
@@ -3056,8 +3137,8 @@ export function FinancePanel({ sub }) {
       <body>
         <div class="no-print">
           <div>
-            <div class="toolbar-info">📑 পূর্ণাঙ্গ বার্ষিক প্রস্তাবিত বাজেট বিবরণী — প্রিন্ট ও PDF প্রিভিউ</div>
-            <div class="toolbar-hint">📌 A4 ল্যান্ডস্কেপ মোডে প্রিন্ট অথবা PDF সংরক্ষণ করতে 'Save as PDF' অপশন নির্বাচন করুন।</div>
+            <div class="toolbar-info">📑 ${mode === 'income' ? 'প্রস্তাবিত রাজস্ব ও প্রাতিষ্ঠানিক আয় খাত — প্রিন্ট ও PDF প্রিভিউ' : mode === 'expense' ? 'প্রস্তাবিত রাজস্ব ও পরিচালন ব্যয় খাত — প্রিন্ট ও PDF প্রিভিউ' : 'পূর্ণাঙ্গ বার্ষিক প্রস্তাবিত বাজেট বিবরণী — প্রিন্ট ও PDF প্রিভিউ'}</div>
+            <div class="toolbar-hint">📌 ${isSingle ? 'A4 পোর্ট্রেট' : 'A4 ল্যান্ডস্কেপ'} মোডে প্রিন্ট অথবা PDF সংরক্ষণ করতে 'Save as PDF' অপশন নির্বাচন করুন।</div>
           </div>
           <div class="btn-group">
             <button onclick="window.print()" class="btn btn-print">🖨️ প্রিন্ট করুন</button>
@@ -3071,10 +3152,11 @@ export function FinancePanel({ sub }) {
           <h1>${school.nameBn}</h1>
           <p>${school.address} • EIIN: ${school.eiin} • স্থাপিত: ১৯৪৬ খ্রি.</p>
           <div class="title-banner">
-            <h2>${toBnDigits(selectedBudgetYear)} শিক্ষাবর্ষের অনুমোদিত পূর্ণাঙ্গ বার্ষিক প্রস্তাবিত আয়-ব্যয় বাজেট বিবরণী ও আর্থিক কর্মপরিকল্পনা</h2>
+            <h2>${reportTitleText}</h2>
           </div>
         </div>
 
+        ${isSingle ? singleSectionHtml : `
         <div class="kpi-row">
           <div class="kpi-box" style="border-left: 4px solid #059669;">
             <span>মোট প্রস্তাবিত রাজস্ব ও প্রাতিষ্ঠানিক আয়</span>
@@ -3144,6 +3226,7 @@ export function FinancePanel({ sub }) {
             </tr>
           </tfoot>
         </table>
+        `}
 
         <div class="guidelines">
           <b>📌 বাজেট বাস্তবায়ন ও আর্থিক পর্যবেক্ষণ নির্দেশনাসমূহ:</b><br/>
@@ -8374,16 +8457,42 @@ export function FinancePanel({ sub }) {
 
               <button
                 type="button"
-                onClick={handlePrintBudget}
+                onClick={() => handlePrintBudget('full')}
                 style={{
                   background: 'linear-gradient(135deg, #047857 0%, #065f46 100%)',
-                  color: '#fff', border: 'none', padding: '8px 18px', borderRadius: '7px',
-                  fontWeight: 700, fontSize: '13px', cursor: 'pointer', display: 'flex',
+                  color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '7px',
+                  fontWeight: 700, fontSize: '12.5px', cursor: 'pointer', display: 'flex',
                   alignItems: 'center', gap: '6px', boxShadow: '0 2px 6px rgba(4,120,87,0.2)'
                 }}
                 title="পূর্ণাঙ্গ বার্ষিক বাজেট বিবরণী ও আর্থিক কর্মপরিকল্পনা প্রিন্ট বা PDF ডাউনলোড করুন"
               >
                 🖨️ পূর্ণাঙ্গ বাজেট প্রিন্ট / 📥 PDF ডাউনলোড
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handlePrintBudget('income')}
+                style={{
+                  background: '#ecfdf5', color: '#047857', border: '1.5px solid #059669',
+                  padding: '7px 12px', borderRadius: '7px', fontWeight: 700, fontSize: '12px',
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'
+                }}
+                title="প্রস্তাবিত রাজস্ব ও প্রাতিষ্ঠানিক আয় খাতসমূহ প্রিন্ট বা PDF করুন"
+              >
+                📥 প্রস্তাবিত আয় প্রিন্ট / PDF
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handlePrintBudget('expense')}
+                style={{
+                  background: '#fef2f2', color: '#b91c1c', border: '1.5px solid #dc2626',
+                  padding: '7px 12px', borderRadius: '7px', fontWeight: 700, fontSize: '12px',
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px'
+                }}
+                title="প্রস্তাবিত রাজস্ব ও পরিচালন ব্যয় খাতসমূহ প্রিন্ট বা PDF করুন"
+              >
+                📤 প্রস্তাবিত ব্যয় প্রিন্ট / PDF
               </button>
 
               <button
@@ -8497,7 +8606,18 @@ export function FinancePanel({ sub }) {
                   </h3>
                   <small style={{ color: '#64748b' }}>{toBnDigits(selectedBudgetYear)} শিক্ষাবর্ষের সকল সম্ভাব্য প্রাপ্তি খাত</small>
                 </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => handlePrintBudget('income')}
+                    style={{
+                      background: '#047857', color: '#fff', border: 'none',
+                      padding: '5px 11px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer'
+                    }}
+                    title="প্রস্তাবিত রাজস্ব ও প্রাতিষ্ঠানিক আয় খাত প্রিন্ট / PDF"
+                  >
+                    🖨️ আয় খাত প্রিন্ট / PDF
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
@@ -8652,7 +8772,18 @@ export function FinancePanel({ sub }) {
                   </h3>
                   <small style={{ color: '#64748b' }}>{toBnDigits(selectedBudgetYear)} শিক্ষাবর্ষের সকল সম্ভাব্য পরিচালন ব্যয়</small>
                 </div>
-                <div style={{ display: 'flex', gap: '6px' }}>
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => handlePrintBudget('expense')}
+                    style={{
+                      background: '#dc2626', color: '#fff', border: 'none',
+                      padding: '5px 11px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer'
+                    }}
+                    title="প্রস্তাবিত রাজস্ব ও পরিচালন ব্যয় খাত প্রিন্ট / PDF"
+                  >
+                    🖨️ ব্যয় খাত প্রিন্ট / PDF
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
