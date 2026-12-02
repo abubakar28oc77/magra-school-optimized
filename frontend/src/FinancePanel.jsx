@@ -3638,35 +3638,25 @@ export function FinancePanel({ sub }) {
   };
 
   // Print Cash Receipt Function (Dual-Slip A4 Landscape Setup)
-  const handlePrintReceipt = (r1, r2 = null) => {
-    if (!r1) return;
-    const w = window.open('', '_blank', 'width=1150,height=800');
-    if (!w) {
-      alert('পপআপ ব্লক রয়েছে। অনুগ্রহ করে ব্রাউজারের পপআপ অনুমতি দিন।');
-      return;
-    }
+  const buildReceiptSlipHtml = (r, school) => {
+    if (!r) return '';
+    const inWords = numberToWordsBn(r.paid_amount);
+    const alloc = allocateReceiptHeadDiscounts(r);
+    const items = alloc.items;
+    const slipTeacher = getClassTeacher(r.class_name, r.group, classTeachers);
+    const teacherName = r.class_teacher_name || slipTeacher?.teacher_name || r.received_by || 'শ্রেণি শিক্ষক';
+    const classOrd = getClassBnOrdinal(r.class_name);
+    const teacherTitle = r.class_teacher_designation || `শ্রেণি শিক্ষক (${slipTeacher?.class_name || `${classOrd} শ্রেণি`})`;
 
-    const school = MOCK_SCHOOL;
+    const isSSC = ['9', '10'].includes(String(normalizeClass(r.class_name)));
+    const studentDept = isSSC ? (r.group || (getStudentDepartment ? getStudentDepartment(r) : 'বিজ্ঞান বিভাগ')) : 'সাধারণ';
+    const formattedGroup = isSSC
+      ? (studentDept.includes('বিভাগ') || studentDept.includes('শাখা') ? studentDept : `${studentDept} বিভাগ`)
+      : (r.section ? `${r.section} শাখা` : 'সাধারণ');
 
-    const renderSlip = (r) => {
-      if (!r) return '';
-      const inWords = numberToWordsBn(r.paid_amount);
-      const alloc = allocateReceiptHeadDiscounts(r);
-      const items = alloc.items;
-      const slipTeacher = getClassTeacher(r.class_name, r.group, classTeachers);
-      const teacherName = r.class_teacher_name || slipTeacher?.teacher_name || r.received_by || 'শ্রেণি শিক্ষক';
-      const teacherTitle = r.class_teacher_designation || `শ্রেণি শিক্ষক (${slipTeacher?.class_name || `${toBnDigits(r.class_name)}ম শ্রেণি`})`;
-
-      const isSSC = ['9', '10'].includes(String(r.class_name));
-      const studentDept = isSSC ? (r.group || (getStudentDepartment ? getStudentDepartment(r) : 'বিজ্ঞান বিভাগ')) : 'সাধারণ';
-      const formattedGroup = isSSC
-        ? (studentDept.includes('বিভাগ') || studentDept.includes('শাখা') ? studentDept : `${studentDept} বিভাগ`)
-        : (r.section ? `${r.section} শাখা` : 'সাধারণ');
-
-      return `
+    return `
         <div class="receipt-slip">
           <div class="slip-content-top">
-            <!-- Header: School Name, Monogram & Address -->
             <div class="slip-header">
               <img src="${schoolLogo}" class="slip-logo" alt="Logo" />
               <div class="slip-header-titles">
@@ -3678,12 +3668,10 @@ export function FinancePanel({ sub }) {
 
             <div class="slip-green-line"></div>
 
-            <!-- Title Pill Banner: একটু স্পেস দিয়ে মানি রিসিট -->
             <div class="slip-title-pill">
               <span>ফি আদায়ের মানি রিসিট (MONEY RECEIPT)</span>
             </div>
 
-            <!-- Metadata Box: তার নিচে একটু স্পেস দিয়ে শিক্ষার্থীর তিনলাইনের পরিচয় -->
             <div class="slip-meta-card">
               <div class="meta-row">
                 <div class="meta-left"><b>রশিদ নম্বর:</b> <span class="meta-mono">${r.receipt_no}</span></div>
@@ -3694,12 +3682,11 @@ export function FinancePanel({ sub }) {
                 <div class="meta-right"><b>Student ID:</b> <span class="meta-mono">${r.student_id}</span></div>
               </div>
               <div class="meta-row">
-                <div class="meta-left"><b>শ্রেণি:</b> ${toBnDigits(r.class_name)}ম • <b>শাখা/বিভাগ:</b> ${formattedGroup}</div>
+                <div class="meta-left"><b>শ্রেণি:</b> ${classOrd} • <b>শাখা/বিভাগ:</b> ${formattedGroup}</div>
                 <div class="meta-right"><b>রোল নম্বর:</b> <span class="meta-roll">${toBnDigits(r.roll_no)}</span></div>
               </div>
             </div>
 
-            <!-- Fee Table: তার নিচে একটু স্পেস দিয়ে ফি এর বিবরণ লেখার ব্যবস্থা -->
             <table class="slip-table">
               <thead>
                 <tr>
@@ -3760,13 +3747,11 @@ export function FinancePanel({ sub }) {
               </tfoot>
             </table>
 
-            <!-- In Words -->
             <div class="slip-in-words">
               কথায় (In Words): ${inWords}
             </div>
           </div>
 
-          <!-- Signatures Section -->
           <div class="slip-signatures">
             <div class="sig-col">
               <div class="sig-line"></div>
@@ -3777,14 +3762,36 @@ export function FinancePanel({ sub }) {
           </div>
         </div>
       `;
-    };
+  };
+
+  const openReceiptPrintWindow = ({ docTitle, bannerTitle, bannerHint, pages }) => {
+    const w = window.open('', '_blank', 'width=1180,height=840');
+    if (!w) {
+      alert('পপআপ ব্লক রয়েছে। অনুগ্রহ করে ব্রাউজারের পপআপ অনুমতি দিন।');
+      return;
+    }
+    const school = MOCK_SCHOOL;
+    const pagesHtml = pages.map((pair, pageIdx) => {
+      const isLast = pageIdx === pages.length - 1;
+      const leftHtml = buildReceiptSlipHtml(pair[0], school);
+      const rightHtml = pair[1]
+        ? buildReceiptSlipHtml(pair[1], school)
+        : '<div class="receipt-slip receipt-slip-empty"></div>';
+      return `
+        <div class="dual-container${isLast ? '' : ' page-break'}">
+          ${leftHtml}
+          <div class="center-cut-guide${pair[1] ? '' : ' guide-hidden'}"></div>
+          ${rightHtml}
+        </div>
+      `;
+    }).join('');
 
     w.document.write(`
       <!DOCTYPE html>
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>মানি রিসিট (MONEY RECEIPT) - ${r1.student_name}${r2 ? ` ও ${r2.student_name}` : ''}</title>
+        <title>${docTitle}</title>
         <style>
           @page {
             size: A4 landscape;
@@ -3805,6 +3812,38 @@ export function FinancePanel({ sub }) {
             font-size: 11.5px;
             -webkit-font-smoothing: antialiased;
           }
+          .no-print {
+            position: sticky;
+            top: 0;
+            z-index: 9999;
+            background: #ecfdf5;
+            border-bottom: 2px solid #059669;
+            padding: 10px 18px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+          }
+          .toolbar-title { font-size: 13.5px; font-weight: 800; color: #065f46; }
+          .toolbar-hint { font-size: 11px; color: #475569; margin-top: 2px; display: block; }
+          .toolbar-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+          .tb-btn {
+            padding: 7px 15px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+          }
+          .tb-btn-print { background: #047857; color: #fff; }
+          .tb-btn-pdf { background: #0284c7; color: #fff; }
+          .tb-btn-close { background: #e2e8f0; color: #334155; }
           .dual-container {
             width: 100%;
             display: flex;
@@ -3813,6 +3852,13 @@ export function FinancePanel({ sub }) {
             align-items: stretch;
             gap: 16px;
             position: relative;
+            margin-bottom: 16px;
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          .dual-container.page-break {
+            page-break-after: always;
+            break-after: page;
           }
           .receipt-slip {
             flex: 1;
@@ -3824,8 +3870,15 @@ export function FinancePanel({ sub }) {
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            min-height: 188mm;
-            max-height: 194mm;
+            min-height: 186mm;
+            max-height: 193mm;
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          .receipt-slip-empty {
+            visibility: hidden;
+            border-color: transparent;
+            background: transparent;
           }
           .slip-content-top {
             flex: 1;
@@ -4008,6 +4061,9 @@ export function FinancePanel({ sub }) {
             border-left: 1px dashed #94a3b8;
             margin: 0 -8px;
           }
+          .center-cut-guide.guide-hidden {
+            visibility: hidden;
+          }
           @media print {
             body {
               padding: 0;
@@ -4015,24 +4071,62 @@ export function FinancePanel({ sub }) {
             .no-print {
               display: none !important;
             }
+            .dual-container {
+              margin-bottom: 0;
+            }
           }
         </style>
       </head>
       <body>
-        <div class="dual-container">
-          ${renderSlip(r1)}
-          <div class="center-cut-guide"></div>
-          ${renderSlip(r2 || r1)}
+        <div class="no-print">
+          <div>
+            <div class="toolbar-title">🧾 ${bannerTitle}</div>
+            <span class="toolbar-hint">${bannerHint}</span>
+          </div>
+          <div class="toolbar-btns">
+            <button onclick="window.print()" class="tb-btn tb-btn-print">🖨️ প্রিন্ট করুন</button>
+            <button onclick="window.print()" class="tb-btn tb-btn-pdf">📥 PDF হিসেবে সংরক্ষণ</button>
+            <button onclick="window.close()" class="tb-btn tb-btn-close">✕ বন্ধ করুন</button>
+          </div>
         </div>
+        ${pagesHtml}
         <script>
           window.onload = function() {
-            window.print();
+            setTimeout(function() { window.print(); }, 350);
           };
         </script>
       </body>
       </html>
     `);
     w.document.close();
+  };
+
+  const handlePrintReceipt = (r1, r2 = null) => {
+    if (!r1) return;
+    openReceiptPrintWindow({
+      docTitle: `মানি রিসিট (MONEY RECEIPT) - ${r1.student_name}${r2 ? ` ও ${r2.student_name}` : ''}`,
+      bannerTitle: `মানি রিসিট প্রিন্ট / PDF — ${r1.student_name}${r2 ? ` ও ${r2.student_name}` : ' (১ পাতায় ২ কপি)'}`,
+      bannerHint: '📌 A4 Landscape মোডে প্রিন্ট বা Save as PDF নির্বাচন করুন।',
+      pages: [[r1, r2 || r1]]
+    });
+  };
+
+  const handlePrintReceiptsBulk = (recordsList, labelBn = 'সকল শ্রেণির মানি রিসিট') => {
+    const list = Array.isArray(recordsList) ? recordsList.filter(Boolean) : [];
+    if (list.length === 0) {
+      alert(`${labelBn}-এ প্রিন্ট করার মতো কোনো রশিদ পাওয়া যায়নি।`);
+      return;
+    }
+    const pages = [];
+    for (let i = 0; i < list.length; i += 2) {
+      pages.push([list[i], list[i + 1] || null]);
+    }
+    openReceiptPrintWindow({
+      docTitle: `${labelBn} - ${MOCK_SCHOOL.nameBn}`,
+      bannerTitle: `${labelBn} (${toBnDigits(list.length)} টি রশিদ • ${toBnDigits(pages.length)} টি A4 Landscape পাতা)`,
+      bannerHint: '📌 প্রতি পাতায় ২টি করে রশিদ সাজানো রয়েছে — সরাসরি প্রিন্ট দিন অথবা "Save as PDF" হিসেবে সংরক্ষণ করুন।',
+      pages
+    });
   };
 
   // Print Cash Book Statement Function (Institutional or Class-wise)
@@ -5933,7 +6027,7 @@ export function FinancePanel({ sub }) {
                   <option value="">-- ১ম শিক্ষার্থী নির্বাচন করুন --</option>
                   {displayedFeeRecords.map(r => (
                     <option key={'p1-' + r.id} value={r.id}>
-                      রোল {toBnDigits(r.roll_no)} - {r.student_name} ({toBnDigits(r.class_name)}ম, {r.receipt_no})
+                      রোল {toBnDigits(r.roll_no)} - {r.student_name} ({getClassBnOrdinal(r.class_name)}, {r.receipt_no})
                     </option>
                   ))}
                 </select>
@@ -5951,7 +6045,7 @@ export function FinancePanel({ sub }) {
                   <option value="">-- ২য় শিক্ষার্থী নির্বাচন করুন --</option>
                   {displayedFeeRecords.map(r => (
                     <option key={'p2-' + r.id} value={r.id}>
-                      রোল {toBnDigits(r.roll_no)} - {r.student_name} ({toBnDigits(r.class_name)}ম, {r.receipt_no})
+                      রোল {toBnDigits(r.roll_no)} - {r.student_name} ({getClassBnOrdinal(r.class_name)}, {r.receipt_no})
                     </option>
                   ))}
                 </select>
@@ -6054,6 +6148,133 @@ export function FinancePanel({ sub }) {
               </div>
             )}
           </div>
+
+          {/* Class-wise Bulk Print & PDF Bar */}
+          {(() => {
+            const availableClasses = assignedClass ? [assignedClass] : ['6', '7', '8', '9', '10'];
+            const getClassOrderedReceipts = (clsCode) => {
+              let subset = clsCode === 'all'
+                ? [...displayedFeeRecords]
+                : displayedFeeRecords.filter(r => normalizeClass(r.class_name) === clsCode);
+              const classRank = { '6': 6, '7': 7, '8': 8, '9': 9, '10': 10 };
+              return subset.sort((a, b) => {
+                if (clsCode === 'all') {
+                  const ca = classRank[normalizeClass(a.class_name)] || 99;
+                  const cb = classRank[normalizeClass(b.class_name)] || 99;
+                  if (ca !== cb) return ca - cb;
+                }
+                const sA = parseReceiptSequence(a.receipt_no || a.receiptNo);
+                const sB = parseReceiptSequence(b.receipt_no || b.receiptNo);
+                return receiptSortOrder === 'desc' ? (sB - sA) : (sA - sB);
+              });
+            };
+            const activeClassList = getClassOrderedReceipts(receiptFilterClass);
+            const activeClassLabel = receiptFilterClass === 'all'
+              ? 'সকল শ্রেণির সকল মানি রিসিট'
+              : `${getClassBnOrdinal(receiptFilterClass)} শ্রেণির সকল মানি রিসিট`;
+
+            return (
+              <div style={{
+                background: 'linear-gradient(135deg, #eff6ff 0%, #f0f9ff 100%)',
+                border: '1.5px solid #0284c7',
+                borderRadius: '10px',
+                padding: '12px 16px',
+                marginBottom: '16px',
+                boxShadow: '0 2px 6px rgba(2,132,199,0.08)'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                  <div style={{ fontWeight: 800, fontSize: '13px', color: '#0369a1', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <span>📚</span> শ্রেণিভিত্তিক সকল মানি রিসিট প্রিন্ট / PDF (A4 Landscape — প্রতি পাতায় ২টি করে):
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="print-class-receipts-btn"
+                    disabled={activeClassList.length === 0}
+                    onClick={() => handlePrintReceiptsBulk(activeClassList, activeClassLabel)}
+                    style={{
+                      background: activeClassList.length > 0 ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)' : '#94a3b8',
+                      color: '#fff',
+                      border: 'none',
+                      padding: '7px 14px',
+                      borderRadius: '6px',
+                      fontSize: '12px',
+                      fontWeight: 800,
+                      cursor: activeClassList.length > 0 ? 'pointer' : 'not-allowed',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      boxShadow: activeClassList.length > 0 ? '0 2px 6px rgba(2,132,199,0.28)' : 'none'
+                    }}
+                    title="নির্বাচিত শ্রেণির সকল রশিদ একত্রে প্রিন্ট বা PDF ডাউনলোড করুন"
+                  >
+                    🖨️ {receiptFilterClass === 'all' ? 'সকল শ্রেণির রশিদ' : `${getClassBnOrdinal(receiptFilterClass)} শ্রেণির রশিদ`} প্রিন্ট / 📥 PDF ({toBnDigits(activeClassList.length)} টি)
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '7px', alignItems: 'center' }}>
+                  <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#475569', marginRight: '2px' }}>
+                    এক-ক্লিকে শ্রেণি অনুযায়ী প্রিন্ট / PDF:
+                  </span>
+                  {availableClasses.map(cls => {
+                    const clsList = getClassOrderedReceipts(cls);
+                    const isActive = receiptFilterClass === cls;
+                    const clsBn = getClassBnOrdinal(cls);
+                    return (
+                      <button
+                        key={'bulk-cls-' + cls}
+                        type="button"
+                        data-testid={`bulk-print-class-${cls}`}
+                        disabled={clsList.length === 0}
+                        onClick={() => {
+                          setReceiptFilterClass(cls);
+                          handlePrintReceiptsBulk(clsList, `${clsBn} শ্রেণির সকল মানি রিসিট`);
+                        }}
+                        style={{
+                          background: clsList.length === 0 ? '#f1f5f9' : (isActive ? '#0369a1' : '#fff'),
+                          color: clsList.length === 0 ? '#94a3b8' : (isActive ? '#fff' : '#0369a1'),
+                          border: clsList.length === 0 ? '1px solid #e2e8f0' : '1.5px solid #0284c7',
+                          padding: '5px 11px',
+                          borderRadius: '6px',
+                          fontSize: '11.5px',
+                          fontWeight: 800,
+                          cursor: clsList.length > 0 ? 'pointer' : 'not-allowed',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px'
+                        }}
+                        title={clsList.length > 0 ? `${clsBn} শ্রেণির সকল ${toBnDigits(clsList.length)}টি রশিদ একসাথে প্রিন্ট / PDF করুন` : `${clsBn} শ্রেণিতে কোনো রশিদ নেই`}
+                      >
+                        🖨️ {clsBn} ({toBnDigits(clsList.length)})
+                      </button>
+                    );
+                  })}
+                  {!assignedClass && (
+                    <button
+                      type="button"
+                      data-testid="bulk-print-class-all"
+                      disabled={displayedFeeRecords.length === 0}
+                      onClick={() => {
+                        setReceiptFilterClass('all');
+                        handlePrintReceiptsBulk(getClassOrderedReceipts('all'), 'সকল শ্রেণির সকল মানি রিসিট');
+                      }}
+                      style={{
+                        background: receiptFilterClass === 'all' ? '#0f766e' : '#f0fdfa',
+                        color: receiptFilterClass === 'all' ? '#fff' : '#0f766e',
+                        border: '1.5px solid #0d9488',
+                        padding: '5px 11px',
+                        borderRadius: '6px',
+                        fontSize: '11.5px',
+                        fontWeight: 800,
+                        cursor: displayedFeeRecords.length > 0 ? 'pointer' : 'not-allowed'
+                      }}
+                    >
+                      📥 সকল শ্রেণি একসাথে ({toBnDigits(displayedFeeRecords.length)})
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Search, Filter & Management Bar */}
           <div style={{
