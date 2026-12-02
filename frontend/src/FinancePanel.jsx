@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { MOCK_SCHOOL, MOCK_STUDENTS, MOCK_TEACHERS, MOCK_STAFF, getStudentPhoto, MOCK_FEES, AUTHENTIC_FEE_DEPOSITS, AUTHENTIC_INCOMES } from './mockData';
+import { MOCK_SCHOOL, MOCK_STUDENTS, MOCK_TEACHERS, MOCK_STAFF, getStudentPhoto, MOCK_FEES, AUTHENTIC_FEE_DEPOSITS, AUTHENTIC_INCOMES, normalizeClassCode } from './mockData';
 import schoolLogo from '../public/school-logo.png';
-import { pushKeyToCloud } from './supabaseClient';
+import { pushKeyToCloud, recordStoreDeletions, clearStoreDeletions, isStoreRecordDeleted } from './supabaseClient';
 
 // Bengali Digits & Helpers
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -891,9 +891,11 @@ export function FinancePanel({ sub }) {
       const saved = localStorage.getItem('magra_finance_deposits');
       let records = saved ? JSON.parse(saved) : null;
       if (Array.isArray(records) && records.length > 0) {
-        records = records.filter(d => d && d.id !== 'DEP-1732104500000' && d.id !== 'DEP-1795846752608');
+        const origLen = records.length;
+        records = records.filter(d => d && d.id !== 'DEP-1732104500000' && d.id !== 'DEP-1795846752608' && !isStoreRecordDeleted('magra_finance_deposits', d, 0));
         let hasAll = true;
         (AUTHENTIC_FEE_DEPOSITS || []).forEach(ad => {
+          if (isStoreRecordDeleted('magra_finance_deposits', ad, 0)) return;
           const idx = records.findIndex(d => d.id === ad.id || d.deposit_no === ad.deposit_no);
           if (idx === -1) {
             records.push(ad);
@@ -906,15 +908,16 @@ export function FinancePanel({ sub }) {
             }
           }
         });
-        if (!hasAll || records.length !== (saved ? JSON.parse(saved).length : 0)) {
+        if (!hasAll || records.length !== origLen) {
           try { localStorage.setItem('magra_finance_deposits', JSON.stringify(records)); } catch { }
         }
         return records;
       }
-      try { localStorage.setItem('magra_finance_deposits', JSON.stringify(AUTHENTIC_FEE_DEPOSITS)); } catch { }
-      return AUTHENTIC_FEE_DEPOSITS || [];
+      const seededDeposits = (AUTHENTIC_FEE_DEPOSITS || []).filter(ad => !isStoreRecordDeleted('magra_finance_deposits', ad, 0));
+      try { localStorage.setItem('magra_finance_deposits', JSON.stringify(seededDeposits)); } catch { }
+      return seededDeposits;
     } catch {
-      return AUTHENTIC_FEE_DEPOSITS || [];
+      return (AUTHENTIC_FEE_DEPOSITS || []).filter(ad => !isStoreRecordDeleted('magra_finance_deposits', ad, 0));
     }
   });
 
@@ -923,23 +926,33 @@ export function FinancePanel({ sub }) {
       const saved = localStorage.getItem('magra_finance_incomes');
       let records = saved ? JSON.parse(saved) : null;
       if (Array.isArray(records) && records.length > 0) {
-        records = records.filter(r => r && r.id !== 'INC-DEP-DEP-1732104500000' && r.id !== 'INC-DEP-DEP-1795846752608' && r.deposit_id !== 'DEP-1732104500000' && r.deposit_id !== 'DEP-1795846752608');
+        const origLen = records.length;
+        records = records.filter(r =>
+          r &&
+          r.id !== 'INC-DEP-DEP-1732104500000' &&
+          r.id !== 'INC-DEP-DEP-1795846752608' &&
+          r.deposit_id !== 'DEP-1732104500000' &&
+          r.deposit_id !== 'DEP-1795846752608' &&
+          !isStoreRecordDeleted('magra_finance_incomes', r, 0)
+        );
         let hasAll = true;
         (AUTHENTIC_INCOMES || []).forEach(ai => {
+          if (isStoreRecordDeleted('magra_finance_incomes', ai, 0) || isStoreRecordDeleted('magra_finance_deposits', { id: ai.deposit_id }, 0)) return;
           if (!records.some(r => r.id === ai.id || (r.deposit_id && r.deposit_id === ai.deposit_id))) {
             records.push(ai);
             hasAll = false;
           }
         });
-        if (!hasAll || records.length !== (saved ? JSON.parse(saved).length : 0)) {
+        if (!hasAll || records.length !== origLen) {
           try { localStorage.setItem('magra_finance_incomes', JSON.stringify(records)); } catch { }
         }
         return records;
       }
-      try { localStorage.setItem('magra_finance_incomes', JSON.stringify(AUTHENTIC_INCOMES)); } catch { }
-      return AUTHENTIC_INCOMES || [];
+      const seededIncomes = (AUTHENTIC_INCOMES || []).filter(ai => !isStoreRecordDeleted('magra_finance_incomes', ai, 0) && !isStoreRecordDeleted('magra_finance_deposits', { id: ai.deposit_id }, 0));
+      try { localStorage.setItem('magra_finance_incomes', JSON.stringify(seededIncomes)); } catch { }
+      return seededIncomes;
     } catch {
-      return AUTHENTIC_INCOMES || [];
+      return (AUTHENTIC_INCOMES || []).filter(ai => !isStoreRecordDeleted('magra_finance_incomes', ai, 0) && !isStoreRecordDeleted('magra_finance_deposits', { id: ai.deposit_id }, 0));
     }
   });
 
@@ -1057,7 +1070,12 @@ export function FinancePanel({ sub }) {
       } else if (k === 'magra_finance_deposits') {
         try {
           const saved = localStorage.getItem('magra_finance_deposits');
-          if (saved) setFeeDeposits(JSON.parse(saved));
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) {
+              setFeeDeposits(parsed.filter(d => d && !isStoreRecordDeleted('magra_finance_deposits', d, 0)));
+            }
+          }
         } catch { }
       } else if (k === 'magra_finance_incomes') {
         try {
@@ -1065,7 +1083,9 @@ export function FinancePanel({ sub }) {
           if (saved) {
             let parsed = JSON.parse(saved);
             if (Array.isArray(parsed)) {
+              parsed = parsed.filter(inc => inc && !isStoreRecordDeleted('magra_finance_incomes', inc, 0));
               (AUTHENTIC_INCOMES || []).forEach(ai => {
+                if (isStoreRecordDeleted('magra_finance_incomes', ai, 0) || isStoreRecordDeleted('magra_finance_deposits', { id: ai.deposit_id }, 0)) return;
                 if (!parsed.some(inc => inc.id === ai.id || (inc.deposit_id && inc.deposit_id === ai.deposit_id))) {
                   parsed.push(ai);
                 }
@@ -1084,10 +1104,11 @@ export function FinancePanel({ sub }) {
   useEffect(() => {
     setIncomes(prevIncomes => {
       let changed = false;
-      let updated = Array.isArray(prevIncomes) ? [...prevIncomes] : [];
+      let updated = Array.isArray(prevIncomes) ? prevIncomes.filter(inc => inc && !isStoreRecordDeleted('magra_finance_incomes', inc, 0)) : [];
 
-      // Ensure authentic incomes are always preserved
+      // Ensure authentic incomes are preserved unless explicitly deleted
       (AUTHENTIC_INCOMES || []).forEach(ai => {
+        if (isStoreRecordDeleted('magra_finance_incomes', ai, 0) || isStoreRecordDeleted('magra_finance_deposits', { id: ai.deposit_id }, 0)) return;
         if (!updated.some(inc => inc.id === ai.id || (inc.deposit_id && inc.deposit_id === ai.deposit_id))) {
           updated.push(ai);
           changed = true;
@@ -1095,6 +1116,10 @@ export function FinancePanel({ sub }) {
       });
 
       feeDeposits.forEach((dep) => {
+        if (!dep || isStoreRecordDeleted('magra_finance_deposits', dep, 0)) return;
+        const syntheticInc = { id: `INC-DEP-${dep.id}`, deposit_id: dep.id, voucher_no: `আয়-ভাউচার-${dep.deposit_no}` };
+        if (isStoreRecordDeleted('magra_finance_incomes', syntheticInc, 0)) return;
+
         const existingIdx = updated.findIndex(inc => inc.deposit_id === dep.id);
         const autoIncomeItem = {
           id: `INC-DEP-${dep.id}`,
@@ -1129,11 +1154,12 @@ export function FinancePanel({ sub }) {
         }
       });
 
-      // Clean up any orphan auto-deposit incomes whose deposit was deleted, preserving authentic
+      // Clean up any orphan auto-deposit incomes whose deposit was deleted
       const activeDepIds = new Set(feeDeposits.map(d => d.id));
       const filtered = updated.filter(inc => {
+        if (isStoreRecordDeleted('magra_finance_incomes', inc, 0)) return false;
         if (!inc.is_auto_deposit || !inc.deposit_id) return true;
-        if ((AUTHENTIC_INCOMES || []).some(ai => ai.id === inc.id || ai.deposit_id === inc.deposit_id)) return true;
+        if (!isStoreRecordDeleted('magra_finance_deposits', { id: inc.deposit_id }, 0) && (AUTHENTIC_INCOMES || []).some(ai => ai.id === inc.id || ai.deposit_id === inc.deposit_id)) return true;
         return activeDepIds.has(inc.deposit_id);
       });
       if (filtered.length !== updated.length) {
@@ -1772,16 +1798,26 @@ export function FinancePanel({ sub }) {
   // Institutional Income Display Memo: guaranteed union of user incomes, authentic vouchers and deposit batches
   const displayIncomes = useMemo(() => {
     let list = Array.isArray(incomes) ? [...incomes] : [];
-    // Strictly filter out any obsolete duplicate income vouchers and deposit references
-    list = list.filter(inc => inc && inc.id !== 'INC-DEP-DEP-1732104500000' && inc.id !== 'INC-DEP-DEP-1795846752608' && inc.deposit_id !== 'DEP-1732104500000' && inc.deposit_id !== 'DEP-1795846752608');
-    // 1. Ensure authentic vouchers (চালান ০০১ ও ০০২) are always included
+    // Strictly filter out obsolete duplicate or user-deleted income vouchers and deposit references
+    list = list.filter(inc =>
+      inc &&
+      inc.id !== 'INC-DEP-DEP-1732104500000' &&
+      inc.id !== 'INC-DEP-DEP-1795846752608' &&
+      inc.deposit_id !== 'DEP-1732104500000' &&
+      inc.deposit_id !== 'DEP-1795846752608' &&
+      !isStoreRecordDeleted('magra_finance_incomes', inc, 0)
+    );
+    // 1. Ensure authentic vouchers are included unless deleted by user
     (AUTHENTIC_INCOMES || []).forEach(ai => {
+      if (isStoreRecordDeleted('magra_finance_incomes', ai, 0) || isStoreRecordDeleted('magra_finance_deposits', { id: ai.deposit_id }, 0)) return;
       if (!list.some(inc => inc.id === ai.id || (inc.deposit_id && inc.deposit_id === ai.deposit_id))) {
         list.push(ai);
       }
     });
-    // 2. Ensure every deposit in feeDeposits has a corresponding voucher
-    (feeDeposits || []).filter(dep => dep && dep.id !== 'DEP-1732104500000' && dep.id !== 'DEP-1795846752608').forEach(dep => {
+    // 2. Ensure every active deposit in feeDeposits has a corresponding voucher
+    (feeDeposits || []).filter(dep => dep && dep.id !== 'DEP-1732104500000' && dep.id !== 'DEP-1795846752608' && !isStoreRecordDeleted('magra_finance_deposits', dep, 0)).forEach(dep => {
+      const candidate = { id: `INC-DEP-${dep.id}`, deposit_id: dep.id, voucher_no: `আয়-ভাউচার-${dep.deposit_no}` };
+      if (isStoreRecordDeleted('magra_finance_incomes', candidate, 0)) return;
       if (!list.some(inc => inc.deposit_id === dep.id)) {
         list.push({
           id: `INC-DEP-${dep.id}`,
@@ -1800,6 +1836,42 @@ export function FinancePanel({ sub }) {
     });
     return list;
   }, [incomes, feeDeposits]);
+
+  const [incomeClassFilter, setIncomeClassFilter] = useState('all');
+
+  const resolveIncomeClassCode = (inc) => {
+    if (!inc) return '';
+    const depId = inc.deposit_id || (String(inc.id || '').startsWith('INC-DEP-') ? String(inc.id).replace(/^INC-DEP-/, '') : '');
+    const dep = depId ? feeDeposits.find(d => d.id === depId) : null;
+    if (dep) {
+      if (dep.class_name) {
+        const norm = normalizeClassCode(dep.class_name);
+        if (['6', '7', '8', '9', '10'].includes(norm)) return norm;
+      }
+      const matchedRec = feeRecords.find(r => (dep.receipt_ids || []).includes(r.id) || (r.deposit_id && r.deposit_id === dep.id));
+      if (matchedRec?.class_name) {
+        const norm = normalizeClassCode(matchedRec.class_name);
+        if (['6', '7', '8', '9', '10'].includes(norm)) return norm;
+      }
+    }
+    const textToCheck = [inc.voucher_no, inc.title, inc.note, inc.payer_name, dep?.deposit_no, dep?.remarks].filter(Boolean).join(' ');
+    if (/(\/৬ষ্ঠ\/|\/৬\/|৬ষ্ঠ\s*শ্রেণি|class\s*6\b)/i.test(textToCheck)) return '6';
+    if (/(\/৭ম\/|\/৭\/|৭ম\s*শ্রেণি|class\s*7\b)/i.test(textToCheck)) return '7';
+    if (/(\/৮ম\/|\/৮\/|৮ম\s*শ্রেণি|class\s*8\b)/i.test(textToCheck)) return '8';
+    if (/(\/৯ম\/|\/৯\/|৯ম\s*শ্রেণি|class\s*9\b)/i.test(textToCheck)) return '9';
+    if (/(\/১০ম\/|\/১০\/|১০ম\s*শ্রেণি|class\s*10\b)/i.test(textToCheck)) return '10';
+    return '';
+  };
+
+  const filteredDisplayIncomes = useMemo(() => {
+    if (!incomeClassFilter || incomeClassFilter === 'all') return displayIncomes;
+    const target = normalizeClassCode(incomeClassFilter);
+    return displayIncomes.filter(inc => resolveIncomeClassCode(inc) === target);
+  }, [displayIncomes, incomeClassFilter, feeDeposits, feeRecords]);
+
+  const filteredIncomeTotal = useMemo(() => {
+    return filteredDisplayIncomes.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+  }, [filteredDisplayIncomes]);
 
   const totalOtherIncome = useMemo(() => {
     return displayIncomes.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
@@ -1966,30 +2038,54 @@ export function FinancePanel({ sub }) {
   // ==========================================
   const handleDeleteIncome = (id, voucher) => {
     const inc = displayIncomes.find(x => x.id === id);
-    if (inc && (inc.is_auto_deposit || inc.deposit_id)) {
+    const derivedDepId = inc?.deposit_id || (String(id || '').startsWith('INC-DEP-') ? String(id).replace(/^INC-DEP-/, '') : '');
+    const linkedDep = derivedDepId
+      ? feeDeposits.find(d => d.id === derivedDepId)
+      : (inc?.voucher_no ? feeDeposits.find(d => d.deposit_no && inc.voucher_no.includes(d.deposit_no)) : null);
+
+    if (inc && (inc.is_auto_deposit || inc.deposit_id || linkedDep)) {
       if (window.confirm(`মনোযোগ দিন: এই আয় ভাউচারটি ফি জমার চালান (${inc.title}) থেকে স্বয়ংক্রিয়ভাবে তৈরি হয়েছে।\n\nএটি মুছে ফেললে "ফি জমার হিসাব ও ইতিহাস" থেকে সংশ্লিষ্ট চালানটিও মুছে যাবে এবং শিক্ষার্থীদের কালেকশন আবার অজমাকৃত তালিকায় ফেরত যাবে।\n\nআপনি কি নিশ্চিত যে এটি মুছে ফেলতে চান?`)) {
-        setIncomes(prev => prev.filter(x => x.id !== id));
-        if (inc.deposit_id) {
-          const linkedDep = feeDeposits.find(d => d.id === inc.deposit_id);
-          if (linkedDep) {
-            setFeeDeposits(prev => prev.filter(d => d.id !== linkedDep.id));
-            setFeeRecords(prev => prev.map(r => {
-              if (r.deposit_id === linkedDep.id || (linkedDep.receipt_ids && linkedDep.receipt_ids.includes(r.id))) {
-                return { ...r, deposit_id: null, deposited_at: null };
-              }
-              return r;
-            }));
-          }
+        const nowIso = new Date().toISOString();
+        const delDepId = linkedDep?.id || derivedDepId;
+        recordStoreDeletions('magra_finance_incomes', [inc, id, delDepId, inc.voucher_no, linkedDep?.deposit_no].filter(Boolean));
+        if (delDepId || linkedDep) {
+          recordStoreDeletions('magra_finance_deposits', [linkedDep || delDepId, delDepId, linkedDep?.deposit_no].filter(Boolean));
         }
-        setIncomeMsg('ফি জমার চালান ভাউচারটি সফলভাবে মোছা হয়েছে এবং শিক্ষার্থীদের কালেকশন অজমাকৃত তালিকায় ফেরত দেওয়া হয়েছে।');
+
+        const nextIncomes = incomes.filter(x => x.id !== id && (!delDepId || x.deposit_id !== delDepId));
+        const nextDeposits = delDepId ? feeDeposits.filter(d => d.id !== delDepId) : feeDeposits;
+        const nextFees = delDepId ? feeRecords.map(r => {
+          if (r.deposit_id === delDepId || (linkedDep?.receipt_ids && linkedDep.receipt_ids.includes(r.id))) {
+            return { ...r, deposit_id: null, deposited_at: null, updated_at: nowIso };
+          }
+          return r;
+        }) : feeRecords;
+
+        try { localStorage.setItem('magra_finance_incomes', JSON.stringify(nextIncomes)); } catch { }
+        try { localStorage.setItem('magra_finance_deposits', JSON.stringify(nextDeposits)); } catch { }
+        try { localStorage.setItem('magra_finance_fees', JSON.stringify(nextFees)); } catch { }
+        pushKeyToCloud('magra_finance_incomes', nextIncomes);
+        pushKeyToCloud('magra_finance_deposits', nextDeposits);
+        pushKeyToCloud('magra_finance_fees', nextFees);
+
+        setIncomes(nextIncomes);
+        if (delDepId) {
+          setFeeDeposits(nextDeposits);
+          setFeeRecords(nextFees);
+        }
+        setIncomeMsg('ফি জমার চালান ভাউচারটি স্থায়ীভাবে মোছা হয়েছে এবং শিক্ষার্থীদের কালেকশন অজমাকৃত তালিকায় ফেরত দেওয়া হয়েছে।');
         setTimeout(() => setIncomeMsg(''), 3500);
       }
       return;
     }
 
     if (!window.confirm(`আপনি কি নিশ্চিত যে ভাউচার নং "${voucher || 'চিহ্নিত'}" আয়ের রেকর্ডটি মুছে ফেলতে চান?`)) return;
-    setIncomes(prev => prev.filter(x => x.id !== id));
-    setIncomeMsg('আয়ের রেকর্ড সফলভাবে মুছে ফেলা হয়েছে।');
+    recordStoreDeletions('magra_finance_incomes', [inc || id, id, voucher].filter(Boolean));
+    const nextIncomes = incomes.filter(x => x.id !== id);
+    try { localStorage.setItem('magra_finance_incomes', JSON.stringify(nextIncomes)); } catch { }
+    pushKeyToCloud('magra_finance_incomes', nextIncomes);
+    setIncomes(nextIncomes);
+    setIncomeMsg('আয়ের রেকর্ড স্থায়ীভাবে মুছে ফেলা হয়েছে।');
     setTimeout(() => setIncomeMsg(''), 3500);
   };
 
@@ -2122,7 +2218,7 @@ export function FinancePanel({ sub }) {
     });
     setBudgetSuccessMsg('বাজেট খাত সফলভাবে মুছে ফেলা হয়েছে।');
     setTimeout(() => setBudgetSuccessMsg(''), 3500);
-  };  const handleResetBudgetToDefault = () => {
+  }; const handleResetBudgetToDefault = () => {
     if (!window.confirm(`আপনি কি নিশ্চিত যে ${toBnDigits(selectedBudgetYear)} শিক্ষাবর্ষের বাজেট খালি করতে চান?`)) return;
     setBudgetMap(prev => ({
       ...prev,
@@ -2139,7 +2235,17 @@ export function FinancePanel({ sub }) {
   // 3. Comprehensive Annual Budget Statement & Financial Plan
   // 4. Approved Category List Schedule
   // =========================================================
-  const handlePrintIncomeStatement = () => {
+  const handlePrintIncomeStatement = (targetClass = incomeClassFilter) => {
+    const selectedCls = (typeof targetClass === 'string' && targetClass) ? targetClass : 'all';
+    const isClassFiltered = selectedCls !== 'all';
+    const normTargetClass = isClassFiltered ? normalizeClassCode(selectedCls) : 'all';
+    const classBnLabel = isClassFiltered ? `${getClassBnOrdinal(normTargetClass)} শ্রেণি` : 'সকল শ্রেণি';
+
+    const reportIncomes = isClassFiltered
+      ? displayIncomes.filter(inc => resolveIncomeClassCode(inc) === normTargetClass)
+      : displayIncomes;
+    const reportTotalAmount = reportIncomes.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+
     const w = window.open('', '_blank', 'width=1150,height=900');
     if (!w) {
       alert('পপআপ ব্লক রয়েছে। অনুগ্রহ করে ব্রাউজারের পপআপ অনুমতি দিন।');
@@ -2167,7 +2273,7 @@ export function FinancePanel({ sub }) {
       return b;
     };
 
-    const linkedDepositsList = displayIncomes
+    const linkedDepositsList = reportIncomes
       .map(inc => inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null)
       .filter(Boolean);
 
@@ -2180,7 +2286,7 @@ export function FinancePanel({ sub }) {
     };
     const manualOtherIncomes = [];
 
-    displayIncomes.forEach(inc => {
+    reportIncomes.forEach(inc => {
       const dep = inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null;
       if (dep) {
         const b = getDepositHeadBreakdown(dep);
@@ -2206,7 +2312,7 @@ export function FinancePanel({ sub }) {
           category: label,
           count: linkedDepositsList.length,
           total,
-          pct: totalOtherIncome > 0 ? ((total / totalOtherIncome) * 100).toFixed(1) : '০'
+          pct: reportTotalAmount > 0 ? ((total / reportTotalAmount) * 100).toFixed(1) : '০'
         });
       }
     });
@@ -2220,7 +2326,7 @@ export function FinancePanel({ sub }) {
           category: cat,
           count: items.length,
           total,
-          pct: totalOtherIncome > 0 ? ((total / totalOtherIncome) * 100).toFixed(1) : '০'
+          pct: reportTotalAmount > 0 ? ((total / reportTotalAmount) * 100).toFixed(1) : '০'
         });
       });
     }
@@ -2241,14 +2347,19 @@ export function FinancePanel({ sub }) {
 
     // Derive representative Office Assistant & Class Teacher for signature block
     const officeSigName = liveOfficePerson?.name || 'অফিস সহকারী';
-    const linkedDeposits = displayIncomes
+    const linkedDeposits = reportIncomes
       .map(inc => inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null)
       .filter(Boolean);
     const uniqueDepositors = Array.from(new Set(
       linkedDeposits.map(d => String(d.deposited_by || '').replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean)
     ));
-    const classTeacherSigName = uniqueDepositors.length === 1 ? uniqueDepositors[0] : 'শ্রেণি শিক্ষক';
-    const classTeacherSigSub = uniqueDepositors.length === 1 ? 'শ্রেণি শিক্ষক' : 'আদায়কারী শ্রেণি শিক্ষক';
+    const configuredClassTeacher = isClassFiltered ? getClassTeacher(normTargetClass, 'সাধারণ', classTeachers) : null;
+    const classTeacherSigName = isClassFiltered
+      ? (configuredClassTeacher?.teacher_name || configuredClassTeacher?.name_bn || (uniqueDepositors.length === 1 ? uniqueDepositors[0] : 'শ্রেণি শিক্ষক'))
+      : (uniqueDepositors.length === 1 ? uniqueDepositors[0] : 'শ্রেণি শিক্ষক');
+    const classTeacherSigSub = isClassFiltered
+      ? `শ্রেণি শিক্ষক (${classBnLabel})`
+      : (uniqueDepositors.length === 1 ? 'শ্রেণি শিক্ষক' : 'আদায়কারী শ্রেণি শিক্ষক');
 
     const getIncomeDescriptionHtml = (inc) => {
       const dep = inc.deposit_id ? feeDeposits.find(d => d.id === inc.deposit_id) : null;
@@ -2378,24 +2489,24 @@ export function FinancePanel({ sub }) {
           <div class="school-meta">${school.nameEn} • EIIN: ${school.eiin} • স্থাপিত: ১৯৪৬ খ্রি.</div>
           <div class="school-meta">ডাকঘর: মগড়া, উপজেলা: কালিহাতি, জেলা: টাঙ্গাইল</div>
           <div class="title-box">
-            <h2>প্রাতিষ্ঠানিক আয় বিবরণী ও রেজিস্টার (Institutional Income Register)</h2>
+            <h2>${isClassFiltered ? `শ্রেণিভিত্তিক আয় বিবরণী ও রেজিস্টার (${classBnLabel})` : 'প্রাতিষ্ঠানিক আয় বিবরণী ও রেজিস্টার (Institutional Income Register)'}</h2>
           </div>
         </div>
 
         <div class="meta-bar">
           <span><b>প্রতিবেদন তৈরির তারিখ:</b> ${formatDateBn(today)} খ্রি.</span>
-          <span><b>আয় খাতসমূহ:</b> সাধারণ ও উন্নয়ন তহবিল</span>
-          <span><b>মোট ভাউচার সংখ্যা:</b> ${toBnDigits(displayIncomes.length)} টি</span>
+          <span><b>${isClassFiltered ? 'শ্রেণি ও খাত:' : 'আয় খাতসমূহ:'}</b> ${isClassFiltered ? `${classBnLabel} • শিক্ষার্থী ফি আদায় তহবিল` : 'সাধারণ ও উন্নয়ন তহবিল'}</span>
+          <span><b>মোট ভাউচার সংখ্যা:</b> ${toBnDigits(reportIncomes.length)} টি</span>
         </div>
 
         <div class="kpi-grid">
           <div class="kpi-card">
-            <span class="kpi-label">মোট প্রাতিষ্ঠানিক আয়</span>
-            <span class="kpi-val">${formatMoney(totalOtherIncome)}</span>
+            <span class="kpi-label">${isClassFiltered ? `মোট আয় (${classBnLabel})` : 'মোট প্রাতিষ্ঠানিক আয়'}</span>
+            <span class="kpi-val">${formatMoney(reportTotalAmount)}</span>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">মোট আয় ভাউচার</span>
-            <span class="kpi-val">${toBnDigits(displayIncomes.length)} টি</span>
+            <span class="kpi-val">${toBnDigits(reportIncomes.length)} টি</span>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">অনুমোদিত আয়ের খাত</span>
@@ -2434,15 +2545,15 @@ export function FinancePanel({ sub }) {
           </tbody>
           <tfoot>
             <tr class="tot-row">
-              <td colspan="3" class="text-right">সকল খাত মিলে সর্বমোট প্রাতিষ্ঠানিক আয়:</td>
-              <td class="amt">${formatMoney(totalOtherIncome)}</td>
+              <td colspan="3" class="text-right">${isClassFiltered ? `${classBnLabel} সকল খাত মিলে সর্বমোট আয়:` : 'সকল খাত মিলে সর্বমোট প্রাতিষ্ঠানিক আয়:'}</td>
+              <td class="amt">${formatMoney(reportTotalAmount)}</td>
               <td class="text-right">১০০%</td>
             </tr>
           </tfoot>
         </table>
 
         <!-- Detailed Ledger Table -->
-        <div class="section-title">📋 বিস্তারিত প্রাতিষ্ঠানিক আয় রেজিস্টার (Itemized Voucher Ledger)</div>
+        <div class="section-title">📋 ${isClassFiltered ? `${classBnLabel} বিস্তারিত আয় রেজিস্টার (Class-wise Voucher Ledger)` : 'বিস্তারিত প্রাতিষ্ঠানিক আয় রেজিস্টার (Itemized Voucher Ledger)'}</div>
         <table>
           <thead>
             <tr>
@@ -2456,7 +2567,7 @@ export function FinancePanel({ sub }) {
             </tr>
           </thead>
           <tbody>
-            ${displayIncomes.map((inc, idx) => `
+            ${reportIncomes.map((inc, idx) => `
               <tr>
                 <td class="text-center" style="color:#64748b">${toBnDigits(idx + 1)}</td>
                 <td class="text-center" style="white-space:nowrap;font-size:9.5px">${formatDateBn(inc.date)}</td>
@@ -2467,19 +2578,19 @@ export function FinancePanel({ sub }) {
                 <td style="color:#334155;font-size:9px;line-height:1.3">${getIncomeRemarks(inc)}</td>
               </tr>
             `).join('')}
-            ${!displayIncomes.length ? `
+            ${!reportIncomes.length ? `
               <tr><td colspan="7" class="text-center" style="padding:15px;color:#64748b">কোনো আয়ের এন্ট্রি রেকর্ড নেই।</td></tr>
             ` : ''}
           </tbody>
           <tfoot>
             <tr class="tot-row">
-              <td colspan="5" class="text-right">সর্বমোট প্রাতিষ্ঠানিক আয়:</td>
-              <td class="amt">${formatMoney(totalOtherIncome)}</td>
+              <td colspan="5" class="text-right">${isClassFiltered ? `${classBnLabel} সর্বমোট আয়:` : 'সর্বমোট প্রাতিষ্ঠানিক আয়:'}</td>
+              <td class="amt">${formatMoney(reportTotalAmount)}</td>
               <td></td>
             </tr>
             <tr class="words-row">
               <td colspan="7">
-                <b>কথায়:</b> ${numberToWordsBn(totalOtherIncome)} মাত্র।
+                <b>কথায়:</b> ${numberToWordsBn(reportTotalAmount)} মাত্র।
               </td>
             </tr>
           </tfoot>
@@ -3154,6 +3265,7 @@ export function FinancePanel({ sub }) {
       method: newIncome.method,
       note: newIncome.note
     };
+    clearStoreDeletions('magra_finance_incomes', [item]);
     setIncomes(prev => [item, ...prev]);
     setIncomeMsg('প্রাতিষ্ঠানিক আয় সফলভাবে ক্যাশ বুকে যুক্ত হয়েছে।');
     setNewIncome({
@@ -4065,21 +4177,37 @@ export function FinancePanel({ sub }) {
   const handleDeleteDepositBatch = (dep) => {
     if (!dep) return;
     if (window.confirm(`আপনি কি নিশ্চিত যে চালান নং "${dep.deposit_no}" এর জমার খতিয়ানটি সম্পূর্ণ মুছে ফেলতে চান?\n\nএটি মুছে ফেললে:\n১. অন্তর্ভুক্ত ${toBnDigits(dep.student_count)} জন শিক্ষার্থীর ফি কালেকশন আবার অবমুক্ত হয়ে "অজমাকৃত তালিকা"-তে ফিরে আসবে।\n২. "📥 প্রাতিষ্ঠানিক আয় খাতা" থেকে এই চালানের সমপরিমাণ আয়ের ভাউচারটিও স্বয়ংক্রিয়ভাবে মুছে যাবে।`)) {
-      setFeeDeposits(prev => prev.filter(d => d.id !== dep.id));
-      setIncomes(prev => prev.filter(inc => inc.deposit_id !== dep.id));
+      const nowIso = new Date().toISOString();
+      const matchedIncs = incomes.filter(inc => inc.deposit_id === dep.id || inc.id === `INC-DEP-${dep.id}`);
+      recordStoreDeletions('magra_finance_deposits', [dep, dep.id, dep.deposit_no].filter(Boolean));
+      recordStoreDeletions('magra_finance_incomes', [...matchedIncs, dep.id, `INC-DEP-${dep.id}`, dep.deposit_no].filter(Boolean));
 
-      setFeeRecords(prev => prev.map(r => {
+      const nextDeposits = feeDeposits.filter(d => d.id !== dep.id);
+      const nextIncomes = incomes.filter(inc => inc.deposit_id !== dep.id && inc.id !== `INC-DEP-${dep.id}`);
+      const nextFees = feeRecords.map(r => {
         if (r.deposit_id === dep.id || (dep.receipt_ids && dep.receipt_ids.includes(r.id))) {
           return {
             ...r,
             deposit_id: null,
-            deposited_at: null
+            deposited_at: null,
+            updated_at: nowIso
           };
         }
         return r;
-      }));
+      });
 
-      setDepositSuccessMsg(`✓ চালান নং ${dep.deposit_no} সফলভাবে মোছা হয়েছে, শিক্ষার্থীদের কালেকশন অজমাকৃত তালিকায় ফেরত দেওয়া হয়েছে এবং প্রাতিষ্ঠানিক আয় খাতা থেকে ভাউচারটি অপসারিত হয়েছে।`);
+      try { localStorage.setItem('magra_finance_deposits', JSON.stringify(nextDeposits)); } catch { }
+      try { localStorage.setItem('magra_finance_incomes', JSON.stringify(nextIncomes)); } catch { }
+      try { localStorage.setItem('magra_finance_fees', JSON.stringify(nextFees)); } catch { }
+      pushKeyToCloud('magra_finance_deposits', nextDeposits);
+      pushKeyToCloud('magra_finance_incomes', nextIncomes);
+      pushKeyToCloud('magra_finance_fees', nextFees);
+
+      setFeeDeposits(nextDeposits);
+      setIncomes(nextIncomes);
+      setFeeRecords(nextFees);
+
+      setDepositSuccessMsg(`✓ চালান নং ${dep.deposit_no} স্থায়ীভাবে মোছা হয়েছে, শিক্ষার্থীদের কালেকশন অজমাকৃত তালিকায় ফেরত দেওয়া হয়েছে এবং প্রাতিষ্ঠানিক আয় খাতা থেকে ভাউচারটি অপসারিত হয়েছে।`);
       setTimeout(() => setDepositSuccessMsg(''), 4000);
     }
   };
@@ -4099,8 +4227,8 @@ export function FinancePanel({ sub }) {
   // Helper to retrieve and sort all student records belonging to a deposit batch
   const getDepositRecords = (dep) => {
     if (!dep) return [];
-    let recs = feeRecords.filter(r => 
-      (dep.receipt_ids || []).includes(r.id) || 
+    let recs = feeRecords.filter(r =>
+      (dep.receipt_ids || []).includes(r.id) ||
       (r.deposit_id && r.deposit_id === dep.id)
     );
 
@@ -7628,21 +7756,62 @@ export function FinancePanel({ sub }) {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '5px 12px', borderRadius: '15px', fontWeight: 700, fontSize: '12px' }}>
-                  মোট প্রাতিষ্ঠানিক আয়: {formatMoney(totalOtherIncome)}
+                  {incomeClassFilter === 'all'
+                    ? `মোট প্রাতিষ্ঠানিক আয়: ${formatMoney(totalOtherIncome)}`
+                    : `${getClassBnOrdinal(incomeClassFilter)} শ্রেণির মোট আয়: ${formatMoney(filteredIncomeTotal)}`}
                 </span>
+                <select
+                  aria-label="শ্রেণি নির্বাচন (আয় বিবরণী)"
+                  value={incomeClassFilter}
+                  onChange={(e) => setIncomeClassFilter(e.target.value)}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: '7px',
+                    border: '1.5px solid #0284c7',
+                    background: '#f0f9ff',
+                    color: '#0369a1',
+                    fontWeight: 700,
+                    fontSize: '12px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <option value="all">🏫 সকল শ্রেণি (প্রাতিষ্ঠানিক)</option>
+                  <option value="6">📘 ৬ষ্ঠ শ্রেণি</option>
+                  <option value="7">📗 ৭ম শ্রেণি</option>
+                  <option value="8">📙 ৮ম শ্রেণি</option>
+                  <option value="9">📕 ৯ম শ্রেণি</option>
+                  <option value="10">📒 ১০ম শ্রেণি</option>
+                </select>
                 <button
                   type="button"
-                  onClick={handlePrintIncomeStatement}
+                  onClick={() => handlePrintIncomeStatement(incomeClassFilter)}
                   style={{
                     background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
                     color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '7px',
                     fontWeight: 700, fontSize: '12px', cursor: 'pointer', display: 'flex',
                     alignItems: 'center', gap: '5px', boxShadow: '0 2px 6px rgba(2,132,199,0.25)'
                   }}
-                  title="প্রাতিষ্ঠানিক আয় বিবরণী ও রেজিস্টার প্রিন্ট অথবা PDF সংরক্ষণ করুন"
+                  title={incomeClassFilter === 'all' ? 'প্রাতিষ্ঠানিক আয় বিবরণী ও রেজিস্টার প্রিন্ট অথবা PDF সংরক্ষণ করুন' : `${getClassBnOrdinal(incomeClassFilter)} শ্রেণির আয় বিবরণী প্রিন্ট অথবা PDF সংরক্ষণ করুন`}
                 >
-                  🖨️ আয় বিবরণী প্রিন্ট / 📥 PDF
+                  {incomeClassFilter === 'all'
+                    ? '🖨️ আয় বিবরণী প্রিন্ট / 📥 PDF'
+                    : `🖨️ ${getClassBnOrdinal(incomeClassFilter)} শ্রেণির প্রিন্ট / 📥 PDF`}
                 </button>
+                {incomeClassFilter !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => handlePrintIncomeStatement('all')}
+                    style={{
+                      background: '#f8fafc',
+                      color: '#0369a1', border: '1px solid #bae6fd', padding: '6px 10px', borderRadius: '7px',
+                      fontWeight: 700, fontSize: '11.5px', cursor: 'pointer', display: 'flex',
+                      alignItems: 'center', gap: '4px'
+                    }}
+                    title="সকল শ্রেণি মিলে সম্পূর্ণ প্রাতিষ্ঠানিক আয় বিবরণী প্রিন্ট করুন"
+                  >
+                    🏫 সম্পূর্ণ প্রাতিষ্ঠানিক প্রিন্ট
+                  </button>
+                )}
               </div>
             </div>
 
@@ -7661,7 +7830,7 @@ export function FinancePanel({ sub }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {displayIncomes.map((inc, idx) => (
+                  {filteredDisplayIncomes.map((inc, idx) => (
                     <tr key={inc.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ textAlign: 'center', padding: '8px 4px', color: '#64748b' }}>{toBnDigits(idx + 1)}</td>
                       <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontWeight: 700, color: '#0284c7' }}>{inc.voucher_no}</td>
@@ -7742,10 +7911,10 @@ export function FinancePanel({ sub }) {
                       </td>
                     </tr>
                   ))}
-                  {!displayIncomes.length && (
+                  {!filteredDisplayIncomes.length && (
                     <tr>
                       <td colSpan="8" style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
-                        কোনো আয়ের এন্ট্রি নেই।
+                        {incomeClassFilter === 'all' ? 'কোনো আয়ের এন্ট্রি নেই।' : `${getClassBnOrdinal(incomeClassFilter)} শ্রেণির কোনো আয়ের এন্ট্রি নেই।`}
                       </td>
                     </tr>
                   )}
@@ -8856,860 +9025,4 @@ export function FinancePanel({ sub }) {
                         <span style={{ fontWeight: 600 }}>{toBnDigits(assigned.phone || matchedTeacher?.phone || '—')}</span>
                       </div>
 
-                      <div style={{ borderTop: '1px dashed #cbd5e1', paddingTop: '8px', marginTop: '4px', background: '#f0fdf4', padding: '8px', borderRadius: '6px' }}>
-                        <span style={{ fontSize: '10.5px', color: '#166534', display: 'block', fontWeight: 700, marginBottom: '2px' }}>
-                          🧾 মানি রসিদে যেভাবে মুদ্রিত হবে:
-                        </span>
-                        <div style={{ textAlign: 'center', fontSize: '11px', marginTop: '4px' }}>
-                          <b style={{ display: 'block', color: '#0f172a' }}>{assigned.teacher_name || matchedTeacher?.name_bn || 'শ্রেণি শিক্ষকের নাম'}</b>
-                          <span style={{ color: '#047857', fontWeight: 700 }}>শ্রেণি শিক্ষক ({clsItem.name})</span>
-                          <small style={{ display: 'block', color: '#64748b' }}>শ্রেণি শিক্ষকের স্বাক্ষর</small>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'auto' }}>
-                      <button
-                        type="button"
-                        onClick={() => handleSaveSingleClassTeacher(clsItem.key)}
-                        style={{
-                          background: '#047857', color: '#ffffff', border: 'none',
-                          padding: '6px 14px', borderRadius: '6px', fontSize: '12px',
-                          fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px'
-                        }}
-                      >
-                        ✓ সংরক্ষণ করুন
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* MODAL: CASH RECEIPT VOUCHER PREVIEW & PRINT               */}
-      {/* ========================================================= */}
-      {activeReceipt && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(15,23,42,0.75)', backdropFilter: 'blur(5px)',
-          display: 'flex', justifyContent: 'center', alignItems: 'center',
-          zIndex: 9999, padding: '16px'
-        }}>
-          <div style={{
-            background: '#ffffff', borderRadius: '16px', width: '100%', maxWidth: '750px',
-            maxHeight: '92vh', display: 'flex', flexDirection: 'column',
-            boxShadow: '0 25px 50px -12px rgba(0,0,0,0.35)', overflow: 'hidden'
-          }}>
-            {/* Modal Header */}
-            <div style={{
-              background: 'linear-gradient(135deg, #064e3b 0%, #047857 100%)',
-              color: '#ffffff', padding: '14px 20px', display: 'flex',
-              justifyContent: 'space-between', alignItems: 'center'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ fontSize: '20px' }}>🧾</span>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>ফি আদায়ের মানি রিসিট (Cash Receipt)</h3>
-                  <small style={{ opacity: 0.9 }}>রশিদ নং: {activeReceipt.receipt_no}</small>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                <button
-                  type="button"
-                  onClick={() => handlePrintReceipt(activeReceipt)}
-                  style={{
-                    background: '#ffffff', color: '#047857', border: 'none',
-                    padding: '6px 14px', borderRadius: '6px', fontWeight: 800,
-                    fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px'
-                  }}
-                >
-                  🖨️ প্রিন্ট করুন
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveReceipt(null)}
-                  style={{
-                    background: 'rgba(255,255,255,0.2)', color: '#fff', border: 'none',
-                    width: '32px', height: '32px', borderRadius: '50%', cursor: 'pointer',
-                    fontSize: '16px', fontWeight: 'bold'
-                  }}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            {/* Modal Body: Receipt Preview */}
-            <div style={{ padding: '20px', overflowY: 'auto', flex: 1 }}>
-              <div style={{ border: '2px solid #047857', borderRadius: '10px', padding: '16px', background: '#fff' }}>
-                {/* Header */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '6px' }}>
-                  <img src={schoolLogo} alt="Logo" style={{ width: '54px', height: '54px', objectFit: 'contain' }} />
-                  <div style={{ flex: 1, textAlign: 'center' }}>
-                    <h2 style={{ margin: 0, fontSize: '19px', color: '#047857', fontWeight: 800 }}>{MOCK_SCHOOL.nameBn}</h2>
-                    <h4 style={{ margin: '2px 0 0', fontSize: '11.5px', color: '#1e293b', fontWeight: 700 }}>{MOCK_SCHOOL.nameEn} • EIIN: {MOCK_SCHOOL.eiin}</h4>
-                    <p style={{ margin: '2px 0 0', fontSize: '10.5px', color: '#b91c1c', fontWeight: 600 }}>ডাকঘরঃ মগড়া, উপজেলাঃ কালিহাতি, জেলাঃ টাঙ্গাইল - স্থাপিত: ১৯৪৬</p>
-                  </div>
-                </div>
-
-                <div style={{ borderBottom: '2.5px solid #059669', margin: '8px 0 14px' }}></div>
-
-                <div style={{ textAlign: 'center', background: '#f0fdf4', padding: '6px 0', borderRadius: '8px', border: '1.5px solid #059669', marginBottom: '14px' }}>
-                  <span style={{ margin: 0, fontSize: '12.5px', color: '#047857', fontWeight: 800, letterSpacing: '0.4px' }}>ফি আদায়ের মানি রিসিট (MONEY RECEIPT)</span>
-                </div>
-
-                {/* 3-Line Student Identity Card */}
-                <div style={{
-                  display: 'flex', flexDirection: 'column', gap: '8px',
-                  fontSize: '12px', background: '#f8fafc', padding: '12px 16px',
-                  borderRadius: '8px', marginBottom: '16px', border: '1.2px solid #cbd5e1'
-                }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div><b>রশিদ নম্বর:</b> <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0369a1' }}>{activeReceipt.receipt_no}</span></div>
-                    <div><b>তারিখ:</b> {formatDateBn(activeReceipt.date)} খ্রি.</div>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div><b>শিক্ষার্থীর নাম:</b> <strong style={{ color: '#0f172a', fontSize: '13px' }}>{activeReceipt.student_name}</strong></div>
-                    <div><b>Student ID:</b> <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0369a1' }}>{activeReceipt.student_id}</span></div>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <b>শ্রেণি:</b> {toBnDigits(activeReceipt.class_name)}ম • <b>শাখা/বিভাগ:</b> {
-                        ['9', '10'].includes(String(activeReceipt.class_name))
-                          ? (activeReceipt.group ? (activeReceipt.group.includes('বিভাগ') || activeReceipt.group.includes('শাখা') ? activeReceipt.group : `${activeReceipt.group} বিভাগ`) : 'বিজ্ঞান বিভাগ')
-                          : (activeReceipt.section ? `${activeReceipt.section} শাখা` : 'সাধারণ')
-                      }
-                    </div>
-                    <div><b>রোল নম্বর:</b> <strong style={{ color: '#0f172a', fontSize: '13px' }}>{toBnDigits(activeReceipt.roll_no)}</strong></div>
-                  </div>
-                </div>
-
-                {/* Stipend Banner if applicable */}
-                {(activeReceipt.is_stipend || activeReceipt.is_scholarship) && (
-                  <div style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', padding: '8px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: 700, marginBottom: '14px', textAlign: 'center' }}>
-                    🎉 অত্র শিক্ষার্থী {activeReceipt.is_stipend ? 'উপবৃত্তি' : 'মেধাবৃত্তি'} সুবিধাভোগী বিধায় মাসিক বেতন ১০০% মওকুফ।
-                  </div>
-                )}
-
-                {/* Items Table */}
-                {(() => {
-                  const alloc = allocateReceiptHeadDiscounts(activeReceipt);
-                  return (
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', marginBottom: '16px' }}>
-                      <thead>
-                        <tr style={{ background: '#f0fdf4' }}>
-                          <th style={{ border: '1px solid #cbd5e1', padding: '7px 10px', width: '35px', textAlign: 'center', color: '#047857' }}>ক্র.</th>
-                          <th style={{ border: '1px solid #cbd5e1', padding: '7px 10px', textAlign: 'left', color: '#047857' }}>ফি-এর বিবরণ / খাত</th>
-                          <th style={{ border: '1px solid #cbd5e1', padding: '7px 10px', textAlign: 'right', width: '120px', color: '#047857' }}>পরিমাণ</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {alloc.items.map((it, idx) => (
-                          <tr key={idx}>
-                            <td style={{ border: '1px solid #cbd5e1', textAlign: 'center', padding: '6px' }}>{toBnDigits(idx + 1)}</td>
-                            <td style={{ border: '1px solid #cbd5e1', padding: '6px' }}>
-                              <b>{it.name}</b>
-                              {it.discount_amount > 0 && (
-                                <div style={{ fontSize: '10.5px', color: '#b45309', marginTop: '2px' }}>
-                                  নির্ধারিত: {formatMoney(it.original_amount)} &nbsp;|&nbsp;
-                                  <span style={{ color: '#dc2626', fontWeight: 700 }}>মওকুফ: -{formatMoney(it.discount_amount)}</span>
-                                </div>
-                              )}
-                              {it.note && <small style={{ display: 'block', color: '#64748b', fontSize: '10.5px' }}>{it.note}</small>}
-                            </td>
-                            <td style={{ border: '1px solid #cbd5e1', textAlign: 'right', padding: '6px', fontWeight: 700 }}>
-                              {it.discount_amount > 0 ? (
-                                <div>
-                                  <span style={{ color: '#047857', fontWeight: 800 }}>{formatMoney(it.net_amount)}</span>
-                                  <small style={{ display: 'block', color: '#94a3b8', textDecoration: 'line-through', fontSize: '10px' }}>{formatMoney(it.original_amount)}</small>
-                                </div>
-                              ) : (
-                                <span>{formatMoney(it.net_amount)}</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                      <tfoot>
-                        <tr>
-                          <td colSpan="2" style={{ border: '1px solid #cbd5e1', textAlign: 'right', padding: '6px' }}><b>মোট নির্ধারিত পাওনা:</b></td>
-                          <td style={{ border: '1px solid #cbd5e1', textAlign: 'right', padding: '6px', fontWeight: 800 }}>{formatMoney(activeReceipt.gross_total)}</td>
-                        </tr>
-                        {activeReceipt.discount > 0 && (
-                          <tr style={{ color: '#b45309' }}>
-                            <td colSpan="2" style={{ border: '1px solid #cbd5e1', textAlign: 'right', padding: '6px' }}>
-                              মওকুফ / ছাড় (প্রধান শিক্ষক কর্তৃক):
-                              {alloc.summaryText && <div style={{ fontSize: '10px', color: '#b45309', fontWeight: 'normal', marginTop: '1px' }}>({alloc.summaryText})</div>}
-                            </td>
-                            <td style={{ border: '1px solid #cbd5e1', textAlign: 'right', padding: '6px', fontWeight: 700, color: '#dc2626' }}>- {formatMoney(activeReceipt.discount)}</td>
-                          </tr>
-                        )}
-                        <tr style={{ background: '#f0fdf4', fontSize: '13px' }}>
-                          <td colSpan="2" style={{ border: '1px solid #cbd5e1', textAlign: 'right', padding: '6px', color: '#047857' }}><b>সর্বমোট গৃহীত টাকা:</b></td>
-                          <td style={{ border: '1px solid #cbd5e1', textAlign: 'right', padding: '6px', color: '#047857', fontWeight: 900 }}>{formatMoney(activeReceipt.paid_amount)}</td>
-                        </tr>
-                        {activeReceipt.due_amount > 0 && (
-                          <tr style={{ color: '#dc2626' }}>
-                            <td colSpan="2" style={{ border: '1px solid #cbd5e1', textAlign: 'right', padding: '6px' }}>অবশিষ্ট বকেয়া:</td>
-                            <td style={{ border: '1px solid #cbd5e1', textAlign: 'right', padding: '6px', fontWeight: 800 }}>{formatMoney(activeReceipt.due_amount)}</td>
-                          </tr>
-                        )}
-                      </tfoot>
-                    </table>
-                  );
-                })()}
-
-                <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', padding: '6px 12px', borderRadius: '6px', fontSize: '11.5px', marginBottom: '20px' }}>
-                  <b>কথায় (In Words):</b> {numberToWordsBn(activeReceipt.paid_amount)}
-                </div>
-
-                {/* Signatures */}
-                {(() => {
-                  const modalTeacher = getClassTeacher(activeReceipt.class_name, activeReceipt.group, classTeachers);
-                  const teacherName = activeReceipt.class_teacher_name || modalTeacher?.teacher_name || activeReceipt.received_by || 'শ্রেণি শিক্ষক';
-                  const teacherTitle = activeReceipt.class_teacher_designation || `শ্রেণি শিক্ষক (${modalTeacher?.class_name || `${toBnDigits(activeReceipt.class_name)}ম শ্রেণি`})`;
-                  return (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '30px', padding: '0 15px' }}>
-                      <div style={{ textAlign: 'center', width: '165px', fontSize: '11px' }}>
-                        <div style={{ borderTop: '1px dashed #334155', marginBottom: '4px' }}></div>
-                        <span style={{ fontWeight: 800, color: '#0f172a' }}>{teacherName}</span>
-                        <small style={{ display: 'block', color: '#047857', fontWeight: 700 }}>{teacherTitle}</small>
-                        <small style={{ display: 'block', color: '#64748b' }}>শ্রেণি শিক্ষকের স্বাক্ষর</small>
-                      </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* MODAL 1: CATEGORY MANAGER (খাত ব্যবস্থাপনা)                */}
-      {/* ========================================================= */}
-      {categoryModal.isOpen && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(3px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 9999, padding: '16px'
-        }}>
-          <div style={{
-            background: '#ffffff', borderRadius: '14px', width: '100%', maxWidth: '540px',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', border: '1px solid #cbd5e1',
-            maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden'
-          }}>
-            <div style={{
-              background: categoryModal.type === 'income' ? '#0284c7' : '#dc2626',
-              color: '#fff', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-            }}>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>
-                {categoryModal.type === 'income' ? '📥 আয়ের খাতসমূহ পরিচালনা' : '📤 ব্যয়ের খাতসমূহ পরিচালনা'}
-              </h3>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <button
-                  type="button"
-                  onClick={() => handlePrintCategoryList(categoryModal.type)}
-                  style={{
-                    background: 'rgba(255,255,255,0.22)', color: '#fff', border: '1px solid rgba(255,255,255,0.4)',
-                    borderRadius: '6px', padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer'
-                  }}
-                  title="অনুমোদিত খাতসমূহের তালিকা প্রিন্ট বা PDF ডাউনলোড করুন"
-                >
-                  🖨️ খাতের তালিকা প্রিন্ট / PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setCategoryModal({ isOpen: false, type: 'income' }); setEditingCategoryItem(null); }}
-                  style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 'bold' }}
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            <div style={{ padding: '18px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {/* Add New Category form */}
-              <form onSubmit={handleAddCategoryFromModal} style={{ display: 'flex', gap: '8px' }}>
-                <input
-                  type="text"
-                  placeholder={categoryModal.type === 'income' ? 'যেমন: ওয়াইফাই ফি / বিশেষ অনুদান' : 'যেমন: জেনারেটর জ্বালানি / ক্রীড়া সামগ্রী'}
-                  value={newCategoryInput}
-                  onChange={e => setNewCategoryInput(e.target.value)}
-                  style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                />
-                <button
-                  type="submit"
-                  style={{
-                    background: categoryModal.type === 'income' ? '#0284c7' : '#dc2626',
-                    color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '6px',
-                    fontWeight: 700, fontSize: '13px', cursor: 'pointer', whiteSpace: 'nowrap'
-                  }}
-                >
-                  ➕ খাত যোগ
-                </button>
-              </form>
-
-              {/* List of categories */}
-              <div>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', display: 'block', marginBottom: '6px' }}>
-                  বিদ্যমান খাতসমূহ (মোট: {toBnDigits((categoryModal.type === 'income' ? incomeCategories : expenseCategories).length)} টি):
-                </span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '340px', overflowY: 'auto' }}>
-                  {(categoryModal.type === 'income' ? incomeCategories : expenseCategories).map((cat, idx) => {
-                    const isEditingThis = editingCategoryItem && editingCategoryItem.oldName === cat && editingCategoryItem.type === categoryModal.type;
-                    return (
-                      <div
-                        key={idx}
-                        style={{
-                          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                          padding: '7px 10px', borderRadius: '6px', background: '#f8fafc',
-                          border: '1px solid #e2e8f0', fontSize: '12.5px'
-                        }}
-                      >
-                        {isEditingThis ? (
-                          <div style={{ display: 'flex', gap: '6px', flex: 1, marginRight: '8px' }}>
-                            <input
-                              type="text"
-                              value={editingCategoryItem.newName}
-                              onChange={e => setEditingCategoryItem({ ...editingCategoryItem, newName: e.target.value })}
-                              style={{ flex: 1, padding: '4px 8px', borderRadius: '4px', border: '1px solid #0284c7', fontSize: '12px' }}
-                              autoFocus
-                            />
-                            <button
-                              type="button"
-                              onClick={handleSaveRenameCategory}
-                              style={{ background: '#059669', color: '#fff', border: 'none', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
-                            >
-                              সংরক্ষণ
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingCategoryItem(null)}
-                              style={{ background: '#e2e8f0', color: '#475569', border: 'none', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', cursor: 'pointer' }}
-                            >
-                              বাতিল
-                            </button>
-                          </div>
-                        ) : (
-                          <>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
-                              <span style={{ color: '#94a3b8', fontSize: '11px', width: '20px' }}>{toBnDigits(idx + 1)}.</span>
-                              <strong style={{ color: '#0f172a' }}>{cat}</strong>
-                            </div>
-                            <div style={{ display: 'flex', gap: '4px' }}>
-                              <button
-                                type="button"
-                                onClick={() => setEditingCategoryItem({ oldName: cat, newName: cat, type: categoryModal.type })}
-                                style={{ background: '#e0f2fe', color: '#0284c7', border: '1px solid #bae6fd', padding: '2px 6px', borderRadius: '4px', fontSize: '11px', cursor: 'pointer' }}
-                                title="খাতের নাম পরিবর্তন করুন"
-                              >
-                                ✏️ এডিট
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteCategory(categoryModal.type, cat)}
-                                style={{ background: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca', padding: '2px 6px', borderRadius: '4px', fontSize: '11px', cursor: 'pointer' }}
-                                title="মুছে ফেলুন"
-                              >
-                                🗑️
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <div style={{ padding: '12px 18px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', textAlign: 'right' }}>
-              <button
-                type="button"
-                onClick={() => { setCategoryModal({ isOpen: false, type: 'income' }); setEditingCategoryItem(null); }}
-                style={{ background: '#475569', color: '#fff', border: 'none', padding: '7px 18px', borderRadius: '6px', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
-              >
-                বন্ধ করুন
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* MODAL 2: EDIT INCOME RECORD (আয়ের এন্ট্রি সম্পাদনা)         */}
-      {/* ========================================================= */}
-      {editingIncome && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(3px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 9999, padding: '16px'
-        }}>
-          <div style={{
-            background: '#ffffff', borderRadius: '14px', width: '100%', maxWidth: '520px',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', border: '1px solid #cbd5e1',
-            maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden'
-          }}>
-            <div style={{ background: '#0284c7', color: '#fff', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>✏️ প্রাতিষ্ঠানিক আয় ভাউচার সম্পাদনা</h3>
-              <button
-                type="button"
-                onClick={() => setEditingIncome(null)}
-                style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 'bold' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEditIncome} style={{ padding: '18px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>ভাউচার নম্বর</label>
-                  <input
-                    type="text"
-                    value={editingIncome.voucher_no || ''}
-                    onChange={e => setEditingIncome({ ...editingIncome, voucher_no: e.target.value })}
-                    style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', fontFamily: 'monospace', fontWeight: 700 }}
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>তারিখ</label>
-                  <input
-                    type="date"
-                    value={editingIncome.date || ''}
-                    onChange={e => setEditingIncome({ ...editingIncome, date: e.target.value })}
-                    style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>আয়ের খাত</label>
-                <select
-                  value={editingIncome.category || ''}
-                  onChange={e => setEditingIncome({ ...editingIncome, category: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 600 }}
-                  required
-                >
-                  {incomeCategories.map(h => (
-                    <option key={h} value={h}>{h}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>আয়ের শিরোনাম / বিবরণ *</label>
-                <input
-                  type="text"
-                  value={editingIncome.title || ''}
-                  onChange={e => setEditingIncome({ ...editingIncome, title: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
-                  required
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>টাকার পরিমাণ *</label>
-                  <input
-                    type="number"
-                    value={editingIncome.amount || ''}
-                    onChange={e => setEditingIncome({ ...editingIncome, amount: e.target.value })}
-                    style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 700, color: '#0369a1' }}
-                    required
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>গ্রহণের মাধ্যম</label>
-                  <select
-                    value={editingIncome.method || 'cash'}
-                    onChange={e => setEditingIncome({ ...editingIncome, method: e.target.value })}
-                    style={{ width: '100%', padding: '7px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-                  >
-                    <option value="cash">নগদ ক্যাশ</option>
-                    <option value="bank">ব্যাংক একাউন্ট</option>
-                    <option value="bkash">বিকাশ</option>
-                    <option value="check">ব্যাংক চেক / ড্রাফট</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>প্রদানকারীর নাম / উৎস</label>
-                <input
-                  type="text"
-                  value={editingIncome.payer_name || ''}
-                  onChange={e => setEditingIncome({ ...editingIncome, payer_name: e.target.value })}
-                  style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>মন্তব্য</label>
-                <input
-                  type="text"
-                  value={editingIncome.note || ''}
-                  onChange={e => setEditingIncome({ ...editingIncome, note: e.target.value })}
-                  style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setEditingIncome(null)}
-                  style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
-                >
-                  বাতিল
-                </button>
-                <button
-                  type="submit"
-                  style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '8px 18px', borderRadius: '6px', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
-                >
-                  সংরক্ষণ করুন
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* MODAL 3: EDIT EXPENSE RECORD (ব্যয়ের এন্ট্রি সম্পাদনা)         */}
-      {/* ========================================================= */}
-      {editingExpense && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(3px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 9999, padding: '16px'
-        }}>
-          <div style={{
-            background: '#ffffff', borderRadius: '14px', width: '100%', maxWidth: '520px',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', border: '1px solid #cbd5e1',
-            maxHeight: '90vh', display: 'flex', flexDirection: 'column', overflow: 'hidden'
-          }}>
-            <div style={{ background: '#dc2626', color: '#fff', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>✏️ প্রাতিষ্ঠানিক ব্যয় ভাউচার সম্পাদনা</h3>
-              <button
-                type="button"
-                onClick={() => setEditingExpense(null)}
-                style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 'bold' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEditExpense} style={{ padding: '18px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>ভাউচার নম্বর</label>
-                  <input
-                    type="text"
-                    value={editingExpense.voucher_no || ''}
-                    onChange={e => setEditingExpense({ ...editingExpense, voucher_no: e.target.value })}
-                    style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', fontFamily: 'monospace', fontWeight: 700 }}
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>তারিখ</label>
-                  <input
-                    type="date"
-                    value={editingExpense.date || ''}
-                    onChange={e => setEditingExpense({ ...editingExpense, date: e.target.value })}
-                    style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>ব্যয়ের খাত</label>
-                <select
-                  value={editingExpense.category || ''}
-                  onChange={e => setEditingExpense({ ...editingExpense, category: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 600 }}
-                  required
-                >
-                  {expenseCategories.map(h => (
-                    <option key={h} value={h}>{h}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>ব্যয়ের শিরোনাম / বিবরণ *</label>
-                <input
-                  type="text"
-                  value={editingExpense.title || ''}
-                  onChange={e => setEditingExpense({ ...editingExpense, title: e.target.value })}
-                  style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
-                  required
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>টাকার পরিমাণ *</label>
-                  <input
-                    type="number"
-                    value={editingExpense.amount || ''}
-                    onChange={e => setEditingExpense({ ...editingExpense, amount: e.target.value })}
-                    style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 700, color: '#dc2626' }}
-                    required
-                  />
-                </div>
-                <div>
-                  <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>পরিশোধ মাধ্যম</label>
-                  <select
-                    value={editingExpense.method || 'cash'}
-                    onChange={e => setEditingExpense({ ...editingExpense, method: e.target.value })}
-                    style={{ width: '100%', padding: '7px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-                  >
-                    <option value="cash">নগদ ক্যাশ</option>
-                    <option value="bank">ব্যাংক একাউন্ট</option>
-                    <option value="check">ব্যাংক চেক</option>
-                    <option value="bkash">বিকাশ</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>গ্রহীতার নাম / ভেন্ডর</label>
-                <input
-                  type="text"
-                  value={editingExpense.payee_name || ''}
-                  onChange={e => setEditingExpense({ ...editingExpense, payee_name: e.target.value })}
-                  style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>অনুমোদনকারী কর্মকর্তা</label>
-                <input
-                  type="text"
-                  value={editingExpense.approved_by || ''}
-                  onChange={e => setEditingExpense({ ...editingExpense, approved_by: e.target.value })}
-                  style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setEditingExpense(null)}
-                  style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
-                >
-                  বাতিল
-                </button>
-                <button
-                  type="submit"
-                  style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '8px 18px', borderRadius: '6px', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
-                >
-                  সংরক্ষণ করুন
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ========================================================= */}
-      {/* MODAL 4: EDIT / ADD BUDGET HEAD (বাজেট খাত এডিট / যোগ)     */}
-      {/* ========================================================= */}
-      {editingBudgetHead && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(3px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 9999, padding: '16px'
-        }}>
-          <div style={{
-            background: '#ffffff', borderRadius: '14px', width: '100%', maxWidth: '480px',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', border: '1px solid #cbd5e1',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              background: editingBudgetHead.type === 'income' ? '#047857' : '#b91c1c',
-              color: '#fff', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-            }}>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>
-                ✏️ {editingBudgetHead.type === 'income' ? 'আয়ের বাজেট খাত ও বরাদ্দ সম্পাদনা' : 'ব্যয়ের বাজেট খাত ও বরাদ্দ সম্পাদনা'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingBudgetHead(null)}
-                style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 'bold' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEditBudgetHead} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>খাতের নাম *</label>
-                <input
-                  type="text"
-                  value={editingBudgetHead.head.category || ''}
-                  onChange={e => setEditingBudgetHead({
-                    ...editingBudgetHead,
-                    head: { ...editingBudgetHead.head, category: e.target.value }
-                  })}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 700 }}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>প্রস্তাবিত বাজেট টাকা *</label>
-                <input
-                  type="number"
-                  value={editingBudgetHead.head.budgeted_amount || ''}
-                  onChange={e => setEditingBudgetHead({
-                    ...editingBudgetHead,
-                    head: { ...editingBudgetHead.head, budgeted_amount: e.target.value }
-                  })}
-                  style={{
-                    width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1',
-                    fontSize: '14px', fontWeight: 800, color: editingBudgetHead.type === 'income' ? '#047857' : '#b91c1c'
-                  }}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>বিবরণ / নোট</label>
-                <input
-                  type="text"
-                  placeholder="যেমন: শ্রেণি ৬-১০ / বাৎসরিক প্রকল্প"
-                  value={editingBudgetHead.head.note || ''}
-                  onChange={e => setEditingBudgetHead({
-                    ...editingBudgetHead,
-                    head: { ...editingBudgetHead.head, note: e.target.value }
-                  })}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setEditingBudgetHead(null)}
-                  style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
-                >
-                  বাতিল
-                </button>
-                <button
-                  type="submit"
-                  style={{
-                    background: editingBudgetHead.type === 'income' ? '#047857' : '#b91c1c',
-                    color: '#fff', border: 'none', padding: '8px 18px', borderRadius: '6px', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer'
-                  }}
-                >
-                  সংরক্ষণ করুন
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 5: ADD NEW BUDGET HEAD */}
-      {newBudgetModalType && (
-        <div style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(3px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          zIndex: 9999, padding: '16px'
-        }}>
-          <div style={{
-            background: '#ffffff', borderRadius: '14px', width: '100%', maxWidth: '480px',
-            boxShadow: '0 20px 25px -5px rgba(0,0,0,0.2)', border: '1px solid #cbd5e1',
-            overflow: 'hidden'
-          }}>
-            <div style={{
-              background: newBudgetModalType === 'income' ? '#047857' : '#b91c1c',
-              color: '#fff', padding: '14px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
-            }}>
-              <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800 }}>
-                ➕ নতুন {newBudgetModalType === 'income' ? 'আয়ের বাজেট খাত' : 'ব্যয়ের বাজেট খাত'} যোগ
-              </h3>
-              <button
-                type="button"
-                onClick={() => setNewBudgetModalType(null)}
-                style={{ background: 'rgba(255,255,255,0.2)', color: '#fff', border: 'none', borderRadius: '50%', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 'bold' }}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={e => { e.preventDefault(); handleAddBudgetHead(newBudgetModalType, newBudgetHeadForm); }} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>খাতের নাম *</label>
-                <input
-                  type="text"
-                  placeholder="খাতের নাম লিখুন"
-                  value={newBudgetHeadForm.category}
-                  onChange={e => setNewBudgetHeadForm({ ...newBudgetHeadForm, category: e.target.value })}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 600 }}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>প্রস্তাবিত বাজেট টাকা *</label>
-                <input
-                  type="number"
-                  placeholder="যেমন: ১২০০০০"
-                  value={newBudgetHeadForm.amount}
-                  onChange={e => setNewBudgetHeadForm({ ...newBudgetHeadForm, amount: e.target.value })}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', fontWeight: 700 }}
-                  required
-                />
-              </div>
-
-              <div>
-                <label style={{ fontSize: '11px', fontWeight: 700, color: '#475569', display: 'block', marginBottom: '3px' }}>বিবরণ / নোট</label>
-                <input
-                  type="text"
-                  placeholder="সংক্ষিপ্ত মন্তব্য"
-                  value={newBudgetHeadForm.note}
-                  onChange={e => setNewBudgetHeadForm({ ...newBudgetHeadForm, note: e.target.value })}
-                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
-                <button
-                  type="button"
-                  onClick={() => setNewBudgetModalType(null)}
-                  style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer' }}
-                >
-                  বাতিল
-                </button>
-                <button
-                  type="submit"
-                  style={{
-                    background: newBudgetModalType === 'income' ? '#047857' : '#b91c1c',
-                    color: '#fff', border: 'none', padding: '8px 18px', borderRadius: '6px', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer'
-                  }}
-                >
-                  যুক্ত করুন
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-    </div>
-  );
-}
+                      ... [truncated for diff preview]
