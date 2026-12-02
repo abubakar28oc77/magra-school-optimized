@@ -1,4 +1,21 @@
 import { AUTHENTIC_TEST_MARKS } from './authenticTestMarks.js';
+
+const LEGACY_CLASS7_SEED_STUDENTS = {
+  'STU-07-01': { bn: 'মাহির ফয়সাল', en: 'MAHIR FAYSAL' },
+  'STU-07-02': { bn: 'নাদিয়া সুলতানা', en: 'NADIA SULTANA' },
+  'STU-07-03': { bn: 'তানজিম আহমেদ', en: 'TANZIM AHMED' },
+};
+
+export function isLegacyClass7SeedStudent(s) {
+  if (!s || typeof s !== 'object') return false;
+  const sid = String(s.student_id || s.id || '').toUpperCase().trim();
+  const expected = LEGACY_CLASS7_SEED_STUDENTS[sid];
+  if (!expected) return false;
+  const nameBn = String(s.name_bn || '').normalize('NFC').trim();
+  const nameEn = String(s.name_en || '').toUpperCase().trim();
+  return nameBn === expected.bn.normalize('NFC') || nameEn === expected.en || (!nameBn && !nameEn);
+}
+
 // High-definition dignified SVG portrait photos for school leaders and teachers (Zoomed Close-up Edge-to-Edge Portraits)
 export const PHOTO_PRESIDENT = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 8 112 112"><defs><linearGradient id="bgP" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="%23f8fafc"/><stop offset="100%" stop-color="%23e2e8f0"/></linearGradient><linearGradient id="skinP" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="%23fbd0a7"/><stop offset="100%" stop-color="%23e2a677"/></linearGradient><linearGradient id="suitP" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="%231e293b"/><stop offset="100%" stop-color="%230f172a"/></linearGradient></defs><rect width="160" height="160" fill="url(%23bgP)"/><path d="M62 76 L98 76 L98 94 L62 94 Z" fill="%23e2a677"/><path d="M4 160 C4 96 40 82 80 82 C120 82 156 96 156 160 Z" fill="url(%23suitP)"/><path d="M60 82 L80 126 L100 82 Z" fill="%23ffffff"/><polygon points="80,88 73,94 87,94" fill="%23b91c1c"/><path d="M74 94 L80 160 L86 94 Z" fill="%23991b1b"/><path d="M22 160 L58 92 L80 126 L44 160 Z" fill="%230f172a"/><path d="M138 160 L102 92 L80 126 L116 160 Z" fill="%230f172a"/><circle cx="43" cy="50" r="9" fill="%23e2a677"/><circle cx="117" cy="50" r="9" fill="%23e2a677"/><circle cx="80" cy="48" r="38" fill="url(%23skinP)"/><path d="M40 38 C40 10 120 10 120 38 C120 18 108 6 80 6 C52 6 40 18 40 38 Z" fill="%2394a3b8"/><path d="M56 38 Q66 34 74 38" stroke="%2364748b" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M86 38 Q94 34 104 38" stroke="%2364748b" stroke-width="2.5" fill="none" stroke-linecap="round"/><ellipse cx="68" cy="45" rx="4" ry="2.5" fill="%231e293b"/><ellipse cx="92" cy="45" rx="4" ry="2.5" fill="%231e293b"/><rect x="56" y="37" width="22" height="16" rx="4" fill="none" stroke="%23d97706" stroke-width="2"/><rect x="82" y="37" width="22" height="16" rx="4" fill="none" stroke="%23d97706" stroke-width="2"/><line x1="78" y1="44" x2="82" y2="44" stroke="%23d97706" stroke-width="2"/><line x1="43" y1="44" x2="56" y2="44" stroke="%23d97706" stroke-width="1.8"/><line x1="104" y1="44" x2="117" y2="44" stroke="%23d97706" stroke-width="1.8"/><path d="M77 54 Q80 58 83 54" stroke="%23b45309" stroke-width="1.8" fill="none"/><path d="M72 66 Q80 73 88 66" stroke="%23991b1b" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`;
 
@@ -7664,78 +7681,6 @@ export const MOCK_STUDENTS = [
     "admission_class": "10",
     "admission_date": "2026-01-01",
     "emergency_phone": "",
-    "status": "active"
-  },
-  {
-    "id": "stu-07-01",
-    "student_id": "STU-07-01",
-    "roll_no": 1,
-    "name_bn": "মাহির ফয়সাল",
-    "name_en": "MAHIR FAYSAL",
-    "class_name": "7",
-    "department": "সাধারণ",
-    "group_name": "সাধারণ বিভাগ",
-    "group": "সাধারণ বিভাগ",
-    "section": "ক শাখা",
-    "gender": "পুরুষ",
-    "religion": "ইসলাম",
-    "date_of_birth": "2013-05-10",
-    "father_name": "মোঃ ফজলুর রহমান",
-    "father_mobile": "01711223344",
-    "mother_name": "মারুফা বেগম",
-    "guardian_name": "মোঃ ফজলুর রহমান",
-    "guardian_phone": "01711223344",
-    "address": "গ্রাম: মগড়া, ডাকঘর: মগড়া, উপজেলা: কালিহাতি, জেলা: টাঙ্গাইল",
-    "admission_class": "7",
-    "admission_date": "2026-01-01",
-    "status": "active"
-  },
-  {
-    "id": "stu-07-02",
-    "student_id": "STU-07-02",
-    "roll_no": 2,
-    "name_bn": "নাদিয়া সুলতানা",
-    "name_en": "NADIA SULTANA",
-    "class_name": "7",
-    "department": "সাধারণ",
-    "group_name": "সাধারণ বিভাগ",
-    "group": "সাধারণ বিভাগ",
-    "section": "ক শাখা",
-    "gender": "নারী",
-    "religion": "ইসলাম",
-    "date_of_birth": "2013-08-15",
-    "father_name": "নুরুল ইসলাম",
-    "father_mobile": "01722334455",
-    "mother_name": "সুলতানা রাজিয়া",
-    "guardian_name": "নুরুল ইসলাম",
-    "guardian_phone": "01722334455",
-    "address": "গ্রাম: বল্লভবাড়ি, ডাকঘর: মগড়া, উপজেলা: কালিহাতি, জেলা: টাঙ্গাইল",
-    "admission_class": "7",
-    "admission_date": "2026-01-01",
-    "status": "active"
-  },
-  {
-    "id": "stu-07-03",
-    "student_id": "STU-07-03",
-    "roll_no": 3,
-    "name_bn": "তানজিম আহমেদ",
-    "name_en": "TANZIM AHMED",
-    "class_name": "7",
-    "department": "সাধারণ",
-    "group_name": "সাধারণ বিভাগ",
-    "group": "সাধারণ বিভাগ",
-    "section": "ক শাখা",
-    "gender": "পুরুষ",
-    "religion": "ইসলাম",
-    "date_of_birth": "2013-11-20",
-    "father_name": "তৌহিদুর রহমান",
-    "father_mobile": "01733445566",
-    "mother_name": "নাজমুন নাহার",
-    "guardian_name": "তৌহিদুর রহমান",
-    "guardian_phone": "01733445566",
-    "address": "গ্রাম: টুনি মগড়া, ডাকঘর: মগড়া, উপজেলা: কালিহাতি, জেলা: টাঙ্গাইল",
-    "admission_class": "7",
-    "admission_date": "2026-01-01",
     "status": "active"
   },
   {

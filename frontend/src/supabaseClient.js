@@ -1,6 +1,6 @@
 // Supabase Client & Real-time Cloud Sync Engine for Magra School Management ERP V118
 import { saveTeacherCustomPhoto, isAssistantHeadPhoto } from './photoStorage.js';
-import { AUTHENTIC_FEE_DEPOSITS, AUTHENTIC_INCOMES } from './mockData.js';
+import { AUTHENTIC_FEE_DEPOSITS, AUTHENTIC_INCOMES, isLegacyClass7SeedStudent } from './mockData.js';
 
 const DEFAULT_URL = 'https://iyznvucpjubelabwsiba.supabase.co';
 const DEFAULT_KEY = 'sb_publishable_bIhO90sDYYb5Wi5pqlrAdg_G4TUov22';
@@ -484,6 +484,26 @@ export async function pullAllFromCloud() {
             pushKeyToCloud(r.key, merged);
           }
           return;
+        }
+
+        if (r.key === 'magra_db_students') {
+          let cloudStudents = [];
+          try {
+            cloudStudents = typeof r.value === 'string' ? JSON.parse(r.value) : (Array.isArray(r.value) ? r.value : []);
+          } catch { cloudStudents = []; }
+          if (Array.isArray(cloudStudents)) {
+            const cleanedStudents = cloudStudents.filter(s => !isLegacyClass7SeedStudent(s));
+            const cleanedStr = JSON.stringify(cleanedStudents);
+            if (cur !== cleanedStr) {
+              localStorage.setItem(r.key, cleanedStr);
+              updatedAny = true;
+              window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: r.key } }));
+            }
+            if (cleanedStudents.length !== cloudStudents.length) {
+              pushKeyToCloud(r.key, cleanedStudents);
+            }
+            return;
+          }
         }
 
         const valStr = typeof r.value === 'string' ? r.value : JSON.stringify(r.value);

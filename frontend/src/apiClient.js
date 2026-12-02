@@ -219,7 +219,8 @@ import {
   MOCK_SCHOLARSHIPS,
   MOCK_PUBLIC_CONTENT,
   MOCK_SSC_RESULTS,
-  CANONICAL_TEACHER_EDUCATION
+  CANONICAL_TEACHER_EDUCATION,
+  isLegacyClass7SeedStudent
 } from './mockData.js';
 import { saveTeacherCustomPhoto, getTeacherCustomPhoto, compressImageToDataUrl, isAssistantHeadPhoto } from './photoStorage.js';
 import { getSupabaseConfig, supabaseRequest, pushKeyToCloud } from './supabaseClient.js';
@@ -402,7 +403,7 @@ try {
         const clean = [];
 
         for (const s of parsed) {
-          if (!s) continue;
+          if (!s || isLegacyClass7SeedStudent(s)) continue;
           const sid = String(s.student_id || s.id || '').toUpperCase().trim();
           const c = String(s.class_name || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
           const r = String(s.roll_no || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
@@ -566,7 +567,10 @@ function getLocalStore(key, defaultVal = []) {
       const deduplicated = [];
 
       for (const s of parsed) {
-        if (!s) continue;
+        if (!s || isLegacyClass7SeedStudent(s)) {
+          if (s) hasDuplicates = true;
+          continue;
+        }
         const sid = String(s.student_id || s.id || '').toUpperCase().trim();
         const c = String(s.class_name || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
         const r = String(s.roll_no || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
@@ -765,8 +769,9 @@ export async function requestApi(path, opts = {}) {
         if (cls) query += `&class_name=eq.${cls}`;
         const cloudStudents = await supabaseRequest('students', { query });
         if (Array.isArray(cloudStudents) && cloudStudents.length) {
-          localStorage.setItem('magra_db_students', JSON.stringify(cloudStudents));
-          return cloudStudents;
+          const filteredCloud = cloudStudents.filter(s => !isLegacyClass7SeedStudent(s));
+          localStorage.setItem('magra_db_students', JSON.stringify(filteredCloud));
+          return filteredCloud;
         }
       } else if (cleanPath === '/staff' && method === 'GET') {
         const cloudStaff = await supabaseRequest('staff', { query: 'select=*&order=name_bn.asc' });
