@@ -33,7 +33,7 @@ export function healDhakaBoardSubjects(subjects, mockSubjects = []) {
       fromMock('102') || {
         id: `sub-${cls}-102`, class_name: cls, code: '102',
         name_bn: 'বাংলা ২য় পত্র', name_en: 'Bangla 2nd Paper', department: 'সাধারণ',
-        full_marks: 50, written_max: 35, written_pass: 12, mcq_max: 15, mcq_pass: 5,
+        full_marks: 50, written_max: 50, written_pass: 17, mcq_max: 0, mcq_pass: 0,
         practical_max: 0, practical_pass: 0, pass_marks: 17, is_optional: false, pattern: 'jsc'
       },
       fromMock('107') || {
@@ -60,7 +60,7 @@ export function healDhakaBoardSubjects(subjects, mockSubjects = []) {
     const s108 = clsSubs.find(s => String(s.code) === '108');
     if (
       !s101 || s101.name_bn === 'বাংলা' ||
-      !s102 || Number(s102.full_marks) !== 50 ||
+      !s102 || Number(s102.full_marks) !== 50 || Number(s102.written_max) !== 50 || Number(s102.mcq_max) !== 0 ||
       !s107 || s107.name_bn === 'ইংরেজি' ||
       !s108 || Number(s108.full_marks) !== 50
     ) {
@@ -265,35 +265,41 @@ export function calculateSubjectGrade(subject, markRecord = {}) {
 
   const total = wVal + mVal + pVal;
 
+  // Classes 6-8 (JSC Pattern): Pass is strictly on total marks (no separate CQ/MCQ/Practical pass)
+  const clsNormSub = normalizeClassCode(subject.class_name || '');
+  const isTotalPassOnly = ['6', '7', '8'].includes(clsNormSub) || String(subject.pattern || '').toLowerCase() === 'jsc';
+
   let passWritten = true;
   let passMcq = true;
   let passPrac = true;
   const failParts = [];
 
-  // Written / CQ check
-  if ((subject.written_max || 0) > 0) {
-    const minW = subject.written_pass !== undefined ? subject.written_pass : Math.ceil(subject.written_max * 0.33);
-    if (wVal < minW) {
-      passWritten = false;
-      failParts.push(`লিখিত/CQ (${wVal} < ${minW})`);
+  if (!isTotalPassOnly) {
+    // Written / CQ check (Classes 9-10 SSC)
+    if ((subject.written_max || 0) > 0) {
+      const minW = subject.written_pass !== undefined ? subject.written_pass : Math.ceil(subject.written_max * 0.33);
+      if (wVal < minW) {
+        passWritten = false;
+        failParts.push(`লিখিত/CQ (${wVal} < ${minW})`);
+      }
     }
-  }
 
-  // MCQ check
-  if ((subject.mcq_max || 0) > 0) {
-    const minM = subject.mcq_pass !== undefined ? subject.mcq_pass : Math.ceil(subject.mcq_max * 0.33);
-    if (mVal < minM) {
-      passMcq = false;
-      failParts.push(`MCQ (${mVal} < ${minM})`);
+    // MCQ check (Classes 9-10 SSC)
+    if ((subject.mcq_max || 0) > 0) {
+      const minM = subject.mcq_pass !== undefined ? subject.mcq_pass : Math.ceil(subject.mcq_max * 0.33);
+      if (mVal < minM) {
+        passMcq = false;
+        failParts.push(`MCQ (${mVal} < ${minM})`);
+      }
     }
-  }
 
-  // Practical check
-  if ((subject.practical_max || 0) > 0) {
-    const minP = subject.practical_pass !== undefined ? subject.practical_pass : Math.ceil(subject.practical_max * 0.33);
-    if (pVal < minP) {
-      passPrac = false;
-      failParts.push(`ব্যবহারিক (${pVal} < ${minP})`);
+    // Practical check (Classes 9-10 SSC)
+    if ((subject.practical_max || 0) > 0) {
+      const minP = subject.practical_pass !== undefined ? subject.practical_pass : Math.ceil(subject.practical_max * 0.33);
+      if (pVal < minP) {
+        passPrac = false;
+        failParts.push(`ব্যবহারিক (${pVal} < ${minP})`);
+      }
     }
   }
 
@@ -800,16 +806,18 @@ export function processClassResults(students, subjects, marksList, className, ex
 
     // Combined Bangla (101+102) & Combined English (107+108) for BOTH:
     // - Classes 9-10 (SSC): Full 200 each -> Bangla CQ>=46, MCQ>=20, Total>=66; English Total>=66
-    // - Classes 6-8 (JSC): Full 150 each (1st 100 + 2nd 50) -> Bangla CQ>=35, MCQ>=15, Total>=50; English Total>=50
+    // - Classes 6-8 (JSC): Full 150 each (1st 100 + 2nd 50 Written, 0 MCQ) -> Total>=50 ONLY (no separate CQ/MCQ pass)
     const rules = isSSC
       ? {
+          separateCqMcqPass: true,
           banglaFull: 200, banglaCQPass: 46, banglaMCQPass: 20, banglaTotalPass: 66,
           p2Full: 100, p2WrittenMax: 70, p2McqMax: 30, deptDefault: 'আবশ্যিক',
           englishFull: 200, englishTotalPass: 66, eng2Full: 100, eng2WrittenMax: 100
         }
       : {
-          banglaFull: 150, banglaCQPass: 35, banglaMCQPass: 15, banglaTotalPass: 50,
-          p2Full: 50, p2WrittenMax: 35, p2McqMax: 15, deptDefault: 'সাধারণ',
+          separateCqMcqPass: false,
+          banglaFull: 150, banglaCQPass: 0, banglaMCQPass: 0, banglaTotalPass: 50,
+          p2Full: 50, p2WrittenMax: 50, p2McqMax: 0, deptDefault: 'সাধারণ',
           englishFull: 150, englishTotalPass: 50, eng2Full: 50, eng2WrittenMax: 50
         };
 
@@ -831,15 +839,15 @@ export function processClassResults(students, subjects, marksList, className, ex
     const t1 = w1 + m1;
 
     const w2 = is102Absent ? 0 : (rec102?.written !== '' && rec102?.written !== null && rec102?.written !== undefined ? Number(rec102.written) : 0);
-    const m2 = is102Absent ? 0 : (rec102?.mcq !== '' && rec102?.mcq !== null && rec102?.mcq !== undefined ? Number(rec102.mcq) : 0);
+    const m2 = (!isSSC || is102Absent) ? 0 : (rec102?.mcq !== '' && rec102?.mcq !== null && rec102?.mcq !== undefined ? Number(rec102.mcq) : 0);
     const t2 = w2 + m2;
 
     const banglaCombinedCQ = w1 + w2;
     const banglaCombinedMCQ = m1 + m2;
     const banglaCombinedTotal = banglaCombinedCQ + banglaCombinedMCQ;
 
-    const passBanglaCQ = banglaCombinedCQ >= rules.banglaCQPass;
-    const passBanglaMCQ = banglaCombinedMCQ >= rules.banglaMCQPass;
+    const passBanglaCQ = !rules.separateCqMcqPass || (banglaCombinedCQ >= rules.banglaCQPass);
+    const passBanglaMCQ = !rules.separateCqMcqPass || (banglaCombinedMCQ >= rules.banglaMCQPass);
     const passBanglaTotal = banglaCombinedTotal >= rules.banglaTotalPass;
 
     const isBanglaPass = !anyBanglaAbsent && passBanglaCQ && passBanglaMCQ && passBanglaTotal;

@@ -3294,7 +3294,7 @@ export function ResultPanel({ sub, userRole }) {
             <td><b>101</b></td>
             <td class="text-left"><b>BANGLA-I</b></td>
             <td>${sub.absent ? 'অনুপস্থিত' : (sub.written !== '' && sub.written !== null && sub.written !== undefined ? sub.written : 0)}</td>
-            <td>${sub.absent ? 'অনুপস্থিত' : (sub.mcq !== '' && sub.mcq !== null && sub.mcq !== undefined ? sub.mcq : 0)}</td>
+            <td>${sub.mcq_max > 0 ? (sub.absent ? 'অনুপস্থিত' : (sub.mcq !== '' && sub.mcq !== null && sub.mcq !== undefined ? sub.mcq : 0)) : '—'}</td>
             <td rowspan="${hasBp ? 2 : 1}">—</td>
             <td rowspan="${hasBp ? 2 : 1}"><b>${hasBp ? bComb : (sub.absent ? 0 : sub.total)}</b></td>
             <td rowspan="${hasBp ? 2 : 1}" class="transcript-grade-cell">
@@ -3311,7 +3311,7 @@ export function ResultPanel({ sub, userRole }) {
             <td><b>102</b></td>
             <td class="text-left"><b>BANGLA-II</b></td>
             <td>${sub.absent ? 'অনুপস্থিত' : (sub.written !== '' && sub.written !== null && sub.written !== undefined ? sub.written : 0)}</td>
-            <td>${sub.absent ? 'অনুপস্থিত' : (sub.mcq !== '' && sub.mcq !== null && sub.mcq !== undefined ? sub.mcq : 0)}</td>
+            <td>${sub.mcq_max > 0 ? (sub.absent ? 'অনুপস্থিত' : (sub.mcq !== '' && sub.mcq !== null && sub.mcq !== undefined ? sub.mcq : 0)) : '—'}</td>
             ${!hasBp ? `
               <td>—</td>
               <td><b>${sub.absent ? 0 : sub.total}</b></td>
@@ -4671,8 +4671,8 @@ export function ResultPanel({ sub, userRole }) {
               </span>
               <p className="pattern-desc">
                 {isSSC
-                  ? '৯ম ও ১০ম শ্রেণি: আবশ্যিক বিষয়সমূহ + বিজ্ঞান, মানবিক, ব্যবসায় শিক্ষা বিভাগভিত্তিক ৩টি মূল বিষয় + ৪র্থ বিষয় (ঐচ্ছিক)। পূর্ণমান ১৩০০।'
-                  : '৬ষ্ঠ থেকে ৮ম শ্রেণি: বাংলা (১ম ১০০ + ২য় ৫০ = ১৫০), ইংরেজি (১ম ১০০ + ২য় ৫০ = ১৫০), গণিত, বিজ্ঞান, বাবিপ, ধর্ম, আইসিটি ও সহায়ক ৪র্থ বিষয়। বাংলা ও ইংরেজি উভয় পত্র মিলিয়ে ১৫০ নম্বরে সম্মিলিত পাস (৫০) ও গ্রেড নির্ধারিত।'}
+                  ? '৯ম ও ১০ম শ্রেণি: আবশ্যিক বিষয়সমূহ + বিজ্ঞান, মানবিক, ব্যবসায় শিক্ষা বিভাগভিত্তিক ৩টি মূল বিষয় + ৪র্থ বিষয় (ঐচ্ছিক)। পূর্ণমান ১৩০০। CQ, MCQ ও ব্যবহারিকে পৃথক পাস প্রযোজ্য।'
+                  : '৬ষ্ঠ থেকে ৮ম শ্রেণি: বাংলা (১ম ১০০ + ২য় ৫০ রচনামূলক [MCQ নেই] = ১৫০), ইংরেজি (১ম ১০০ + ২য় ৫০ = ১৫০), গণিত, বিজ্ঞান, বাবিপ, ধর্ম, আইসিটি ও সহায়ক ৪র্থ বিষয়। CQ ও MCQ-তে আলাদা পাস নয় — ১০০ নম্বরে মোট ৩৩ এবং বাংলা/ইংরেজিতে ১৫০ নম্বরে মোট ৫০ পেলেই পাস।'}
               </p>
             </div>
             <button
@@ -4704,10 +4704,10 @@ export function ResultPanel({ sub, userRole }) {
                   <th>বিষয়ের নাম</th>
                   <th>বিভাগ / ধরন</th>
                   <th>পূর্ণমান</th>
-                  <th>লিখিত / CQ (পাস)</th>
-                  <th>MCQ (পাস)</th>
-                  <th>ব্যবহারিক (পাস)</th>
-                  <th>সর্বমোট পাস</th>
+                  <th>{isSSC ? 'লিখিত / CQ (পাস)' : 'লিখিত / CQ'}</th>
+                  <th>{isSSC ? 'MCQ (পাস)' : 'MCQ'}</th>
+                  <th>{isSSC ? 'ব্যবহারিক (পাস)' : 'ব্যবহারিক'}</th>
+                  <th>{isSSC ? 'সর্বমোট পাস' : 'সর্বমোট পাস (৩৩%)'}</th>
                   <th>৪র্থ বিষয় (ঐচ্ছিক)</th>
                 </tr>
               </thead>
@@ -4732,21 +4732,30 @@ export function ResultPanel({ sub, userRole }) {
                     <td><b>{toBnDigits(s.full_marks || 100)}</b></td>
                     <td>
                       {s.written_max > 0 ? (
-                        <span>{toBnDigits(s.written_max)} <small className="text-muted">({toBnDigits(s.written_pass || 23)})</small></span>
+                        isSSC
+                          ? <span>{toBnDigits(s.written_max)} <small className="text-muted">({toBnDigits(s.written_pass || 23)})</small></span>
+                          : <span>{toBnDigits(s.written_max)}</span>
                       ) : '—'}
                     </td>
                     <td>
                       {s.mcq_max > 0 ? (
-                        <span>{toBnDigits(s.mcq_max)} <small className="text-muted">({toBnDigits(s.mcq_pass || 10)})</small></span>
+                        isSSC
+                          ? <span>{toBnDigits(s.mcq_max)} <small className="text-muted">({toBnDigits(s.mcq_pass || 10)})</small></span>
+                          : <span>{toBnDigits(s.mcq_max)}</span>
                       ) : '—'}
                     </td>
                     <td>
                       {s.practical_max > 0 ? (
-                        <span>{toBnDigits(s.practical_max)} <small className="text-muted">({toBnDigits(s.practical_pass || 8)})</small></span>
+                        isSSC
+                          ? <span>{toBnDigits(s.practical_max)} <small className="text-muted">({toBnDigits(s.practical_pass || 8)})</small></span>
+                          : <span>{toBnDigits(s.practical_max)}</span>
                       ) : '—'}
                     </td>
                     <td>
                       <b className="tab-pass-cell">{toBnDigits(s.pass_marks || 33)}</b>
+                      {!isSSC && ['101', '102', '107', '108'].includes(String(s.code)) && (
+                        <small style={{ display: 'block', fontSize: '10px', color: '#0369a1', fontWeight: 600 }}>(১ম+২য় মিলিয়ে ১৫০-তে ৫০)</small>
+                      )}
                     </td>
                     <td>
                       {s.is_optional ? (
@@ -4823,17 +4832,29 @@ export function ResultPanel({ sub, userRole }) {
 
           {currentSubjectObj && (
             <div className="subject-meta-strip">
-              <span><b>পূর্ণমান:</b> {currentSubjectObj.full_marks}</span>
+              <span><b>পূর্ণমান:</b> {toBnDigits(currentSubjectObj.full_marks)}</span>
               {currentSubjectObj.written_max > 0 && (
-                <span><b>লিখিত/CQ:</b> সর্বোচ্চ {currentSubjectObj.written_max} (পাস: {currentSubjectObj.written_pass || 23})</span>
+                <span>
+                  <b>লিখিত/CQ:</b> সর্বোচ্চ {toBnDigits(currentSubjectObj.written_max)}
+                  {isSSC ? ` (পাস: ${toBnDigits(currentSubjectObj.written_pass || 23)})` : ''}
+                </span>
               )}
               {currentSubjectObj.mcq_max > 0 && (
-                <span><b>MCQ:</b> সর্বোচ্চ {currentSubjectObj.mcq_max} (পাস: {currentSubjectObj.mcq_pass || 10})</span>
+                <span>
+                  <b>MCQ:</b> সর্বোচ্চ {toBnDigits(currentSubjectObj.mcq_max)}
+                  {isSSC ? ` (পাস: ${toBnDigits(currentSubjectObj.mcq_pass || 10)})` : ''}
+                </span>
               )}
               {currentSubjectObj.practical_max > 0 && (
-                <span><b>ব্যবহারিক:</b> সর্বোচ্চ {currentSubjectObj.practical_max} (পাস: {currentSubjectObj.practical_pass || 8})</span>
+                <span>
+                  <b>ব্যবহারিক:</b> সর্বোচ্চ {toBnDigits(currentSubjectObj.practical_max)}
+                  {isSSC ? ` (পাস: ${toBnDigits(currentSubjectObj.practical_pass || 8)})` : ''}
+                </span>
               )}
-              <span><b>মোট পাস:</b> {currentSubjectObj.pass_marks || 33}</span>
+              <span>
+                <b>মোট পাস:</b> {toBnDigits(currentSubjectObj.pass_marks || 33)}
+                {!isSSC ? ' (৬ষ্ঠ–৮মে CQ ও MCQ-তে আলাদা পাস নেই)' : ''}
+              </span>
             </div>
           )}
 
@@ -5063,9 +5084,9 @@ export function ResultPanel({ sub, userRole }) {
             <div className="grading-policy-card">
               <h4>📋 মূল্যায়ন নীতি (৬ষ্ঠ - ৮ম শ্রেণি)</h4>
               <ul className="policy-list">
-                <li><b>বাংলা (১৫০ নম্বর — ১ম ১০০ + ২য় ৫০):</b> উভয় পত্র মিলিয়ে ১৫০ নম্বরে CQ পাস ৩৫, MCQ পাস ১৫ এবং মোট পাস ৫০ নম্বর; ১৫০ নম্বরের শতাংশ অনুযায়ী সম্মিলিত গ্রেড ও GP নির্ধারিত।</li>
-                <li><b>ইংরেজি (১৫০ নম্বর — ১ম ১০০ + ২য় ৫০):</b> উভয় পত্র মিলিয়ে ১৫০ নম্বরে সর্বমোট পাস ৫০ নম্বর; ১৫০ নম্বরের শতাংশ অনুযায়ী সম্মিলিত গ্রেড ও GP নির্ধারিত।</li>
-                <li><b>সকল মূল বিষয়ে পাস:</b> বাংলা (সম্মিলিত), ইংরেজি (সম্মিলিত) ও অন্যান্য আবশ্যিক বিষয়ে পৃথকভাবে ন্যূনতম ৩৩% নম্বর (CQ, MCQ, Practical) পেয়ে পাস বাধ্যতামূলক।</li>
+                <li><b>বাংলা (১৫০ নম্বর — ১ম ১০০ [৭০+৩০] + ২য় ৫০ রচনামূলক [MCQ নেই]):</b> উভয় পত্র মিলিয়ে ১৫০ নম্বরে মোট <b>৫০</b> পেলেই পাস; আলাদা CQ/MCQ পাস প্রযোজ্য নয় এবং ১৫০ নম্বরের ভিত্তিতে সম্মিলিত গ্রেড ও GP নির্ধারিত।</li>
+                <li><b>ইংরেজি (১৫০ নম্বর — ১ম ১০০ + ২য় ৫০):</b> উভয় পত্র মিলিয়ে ১৫০ নম্বরে মোট <b>৫০</b> পেলেই পাস এবং ১৫০ নম্বরের ভিত্তিতে সম্মিলিত গ্রেড ও GP নির্ধারিত।</li>
+                <li><b>মোট নম্বরে পাস (পৃথক CQ/MCQ পাস নেই):</b> ৬ষ্ঠ থেকে ৮ম শ্রেণিতে সৃজনশীল (CQ) ও বহুনির্বাচনি (MCQ)-তে আলাদা পাস নেই — ১০০ নম্বরের বিষয়ে মোট <b>৩৩</b> এবং ৫০ নম্বরের আইসিটিতে মোট <b>১৭</b> পেলেই পাস।</li>
                 <li><b>৪র্থ বিষয় (কৃষি / গার্হস্থ্য):</b> ঐচ্ছিক বিষয়ে জিপিএ ২.০০ এর অতিরিক্ত পয়েন্ট মূল জিপিএ-তে যোগ হবে এবং ঐচ্ছিক বিষয়ে ফেল সামগ্রিক ফলে প্রভাব ফেলবে না।</li>
               </ul>
             </div>
@@ -5572,7 +5593,7 @@ export function ResultPanel({ sub, userRole }) {
             {isSSC ? (
               <span>📌 <b>৯ম ও ১০ম শ্রেণি বোর্ড গ্রেডিং নিয়ম:</b> বাংলা (১ম ও ২য় পত্র মিলিয়ে ২০০ নম্বরে CQ পাস ৪৬, MCQ পাস ২০, মোট পাস ৬৬) এবং ইংরেজি (১ম ও ২য় পত্র মিলিয়ে ২০০ নম্বরে মোট পাস ৬৬)। উভয় পত্রের সমন্বিত নম্বরের ভিত্তিতে গ্রেড ও জিপিএ নির্ধারিত।</span>
             ) : (
-              <span>📌 <b>৬ষ্ঠ - ৮ম শ্রেণি বোর্ড গ্রেডিং নিয়ম:</b> বাংলা (১ম ১০০ + ২য় ৫০ = ১৫০ নম্বরে CQ পাস ৩৫, MCQ পাস ১৫, মোট পাস ৫০) এবং ইংরেজি (১ম ১০০ + ২য় ৫০ = ১৫০ নম্বরে মোট পাস ৫০)। উভয় পত্রের সমন্বিত ১৫০ নম্বরের শতাংশের ভিত্তিতে গ্রেড ও জিপিএ নির্ধারিত।</span>
+              <span>📌 <b>৬ষ্ঠ - ৮ম শ্রেণি বোর্ড গ্রেডিং নিয়ম:</b> ৬ষ্ঠ থেকে ৮ম শ্রেণিতে CQ ও MCQ-তে আলাদা পাস নেই — ১০০ নম্বরের বিষয়ে মোট ৩৩ এবং বাংলা (১ম ১০০ + ২য় ৫০ রচনামূলক [MCQ নেই] = ১৫০) ও ইংরেজি (১ম ১০০ + ২য় ৫০ = ১৫০) বিষয়ে উভয় পত্র মিলিয়ে মোট ৫০ পেলেই পাস।</span>
             )}
           </div>
 
@@ -6095,7 +6116,7 @@ export function ResultPanel({ sub, userRole }) {
                             <b>BANGLA-I</b>
                           </td>
                           <td>{sub.absent ? 'অনুপস্থিত' : (sub.written !== '' && sub.written !== null && sub.written !== undefined ? sub.written : 0)}</td>
-                          <td>{sub.absent ? 'অনুপস্থিত' : (sub.mcq !== '' && sub.mcq !== null && sub.mcq !== undefined ? sub.mcq : 0)}</td>
+                          <td>{sub.mcq_max > 0 ? (sub.absent ? 'অনুপস্থিত' : (sub.mcq !== '' && sub.mcq !== null && sub.mcq !== undefined ? sub.mcq : 0)) : '—'}</td>
                           <td rowSpan={hasBanglaPair ? 2 : 1}>—</td>
                           <td rowSpan={hasBanglaPair ? 2 : 1}><b>{hasBanglaPair ? banglaCombinedTotal : (sub.absent ? 0 : sub.total)}</b></td>
                           <td rowSpan={hasBanglaPair ? 2 : 1} className="transcript-grade-cell">
@@ -6114,7 +6135,7 @@ export function ResultPanel({ sub, userRole }) {
                             <b>BANGLA-II</b>
                           </td>
                           <td>{sub.absent ? 'অনুপস্থিত' : (sub.written !== '' && sub.written !== null && sub.written !== undefined ? sub.written : 0)}</td>
-                          <td>{sub.absent ? 'অনুপস্থিত' : (sub.mcq !== '' && sub.mcq !== null && sub.mcq !== undefined ? sub.mcq : 0)}</td>
+                          <td>{sub.mcq_max > 0 ? (sub.absent ? 'অনুপস্থিত' : (sub.mcq !== '' && sub.mcq !== null && sub.mcq !== undefined ? sub.mcq : 0)) : '—'}</td>
                           {/* Practical, Total, and Grade spanned from row 101 when hasBanglaPair */}
                           {!hasBanglaPair && (
                             <>
