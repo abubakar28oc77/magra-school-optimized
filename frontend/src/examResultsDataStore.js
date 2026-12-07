@@ -5,7 +5,7 @@
 // - প্রাক-নির্বাচনী পরীক্ষা: ১০ম শ্রেণি (এসএসসি প্রস্তুতি)
 // - নির্বাচনী পরীক্ষা: ১০ম শ্রেণি (এসএসসি টেস্ট পরীক্ষা)
 
-import { processClassResults, toBnDigits } from './boardExamEngine.js';
+import { processClassResults, toBnDigits, healDhakaBoardSubjects } from './boardExamEngine.js';
 import { MOCK_STUDENTS, MOCK_SUBJECTS, MOCK_MARKS } from './mockData.js';
 
 const CLASS_BN_MAP = {
@@ -241,8 +241,7 @@ export function getLivePreTestClassResults() {
       const rawStudents = localStorage.getItem('magra_db_students');
       const students = rawStudents ? JSON.parse(rawStudents) : MOCK_STUDENTS;
       const rawSubjects = localStorage.getItem('magra_db_subjects');
-      let subjects = rawSubjects ? JSON.parse(rawSubjects) : MOCK_SUBJECTS;
-      if (!Array.isArray(subjects) || subjects.length < 20) subjects = MOCK_SUBJECTS;
+      let subjects = healDhakaBoardSubjects(rawSubjects ? JSON.parse(rawSubjects) : MOCK_SUBJECTS, MOCK_SUBJECTS);
 
       processed = processClassResults(students, subjects, marksList, '10', examId);
       if (processed && processed.length) {
@@ -387,8 +386,7 @@ export function getLiveTestClassResults() {
       const rawStudents = localStorage.getItem('magra_db_students');
       const students = rawStudents ? JSON.parse(rawStudents) : MOCK_STUDENTS;
       const rawSubjects = localStorage.getItem('magra_db_subjects');
-      let subjects = rawSubjects ? JSON.parse(rawSubjects) : MOCK_SUBJECTS;
-      if (!Array.isArray(subjects) || subjects.length < 20) subjects = MOCK_SUBJECTS;
+      let subjects = healDhakaBoardSubjects(rawSubjects ? JSON.parse(rawSubjects) : MOCK_SUBJECTS, MOCK_SUBJECTS);
 
       processed = processClassResults(students, subjects, marksList, '10', examId);
       if (processed && processed.length) {
@@ -484,8 +482,7 @@ export function getLiveHalfYearlyClassResults() {
     const rawStudents = localStorage.getItem('magra_db_students');
     const students = rawStudents ? JSON.parse(rawStudents) : MOCK_STUDENTS;
     const rawSubjects = localStorage.getItem('magra_db_subjects');
-    let subjects = rawSubjects ? JSON.parse(rawSubjects) : MOCK_SUBJECTS;
-    if (!Array.isArray(subjects) || subjects.length < 20) subjects = MOCK_SUBJECTS;
+    let subjects = healDhakaBoardSubjects(rawSubjects ? JSON.parse(rawSubjects) : MOCK_SUBJECTS, MOCK_SUBJECTS);
 
     const rawMarks = localStorage.getItem('magra_db_marks');
     const marksList = rawMarks ? JSON.parse(rawMarks) : (Array.isArray(MOCK_MARKS) ? MOCK_MARKS : []);
@@ -601,8 +598,7 @@ export function getLiveAnnualClassResults() {
     const rawStudents = localStorage.getItem('magra_db_students');
     const students = rawStudents ? JSON.parse(rawStudents) : MOCK_STUDENTS;
     const rawSubjects = localStorage.getItem('magra_db_subjects');
-    let subjects = rawSubjects ? JSON.parse(rawSubjects) : MOCK_SUBJECTS;
-    if (!Array.isArray(subjects) || subjects.length < 20) subjects = MOCK_SUBJECTS;
+    let subjects = healDhakaBoardSubjects(rawSubjects ? JSON.parse(rawSubjects) : MOCK_SUBJECTS, MOCK_SUBJECTS);
 
     const rawMarks = localStorage.getItem('magra_db_marks');
     const marksList = rawMarks ? JSON.parse(rawMarks) : (Array.isArray(MOCK_MARKS) ? MOCK_MARKS : []);

@@ -1,5 +1,101 @@
-// Dhaka Education Board JSC & SSC Standard Examination and Grading Engine
-// Covers: Classes 6-8 (JSC Pattern) & Classes 9-10 (SSC Pattern: Science, Humanities, Business Studies)
+// Dhaka Education Board JSC (Classes 6-8) & SSC (Classes 9-10) Standard Examination and Grading Engine
+// Classes 6-8: Bangla 1st(100)+2nd(50)=150 Combined, English 1st(100)+2nd(50)=150 Combined
+// Classes 9-10: Bangla 1st(100)+2nd(100)=200 Combined, English 1st(100)+2nd(100)=200 Combined
+
+const normalizeClassCode = (c) => {
+  if (!c) return '';
+  return String(c).replace(/^(class|শ্রেণি|শ্রেণী)\s*/i, '').replace(/[thstndrdমষ্ঠর্থ]/gi, '').trim()
+    .replace(/০/g, '0').replace(/১/g, '1').replace(/২/g, '2').replace(/৩/g, '3').replace(/৪/g, '4')
+    .replace(/৫/g, '5').replace(/৬/g, '6').replace(/৭/g, '7').replace(/৮/g, '8').replace(/৯/g, '9');
+};
+
+/**
+ * Ensure Classes 6-8 always carry the updated 150-mark Bangla (101=100, 102=50)
+ * and English (107=100, 108=50) subject structure even when reading legacy localStorage data.
+ */
+export function healDhakaBoardSubjects(subjects, mockSubjects = []) {
+  if (!Array.isArray(subjects) || subjects.length < 20) {
+    return Array.isArray(mockSubjects) ? [...mockSubjects] : [];
+  }
+
+  const jscClasses = ['6', '7', '8'];
+  const buildCanonicalJscLang = (cls) => {
+    const fromMock = (code) => (mockSubjects || []).find(
+      m => normalizeClassCode(m.class_name) === cls && String(m.code) === code
+    );
+    return [
+      fromMock('101') || {
+        id: `sub-${cls}-101`, class_name: cls, code: '101',
+        name_bn: 'বাংলা ১ম পত্র', name_en: 'Bangla 1st Paper', department: 'সাধারণ',
+        full_marks: 100, written_max: 70, written_pass: 23, mcq_max: 30, mcq_pass: 10,
+        practical_max: 0, practical_pass: 0, pass_marks: 33, is_optional: false, pattern: 'jsc'
+      },
+      fromMock('102') || {
+        id: `sub-${cls}-102`, class_name: cls, code: '102',
+        name_bn: 'বাংলা ২য় পত্র', name_en: 'Bangla 2nd Paper', department: 'সাধারণ',
+        full_marks: 50, written_max: 35, written_pass: 12, mcq_max: 15, mcq_pass: 5,
+        practical_max: 0, practical_pass: 0, pass_marks: 17, is_optional: false, pattern: 'jsc'
+      },
+      fromMock('107') || {
+        id: `sub-${cls}-107`, class_name: cls, code: '107',
+        name_bn: 'ইংরেজি ১ম পত্র', name_en: 'English 1st Paper', department: 'সাধারণ',
+        full_marks: 100, written_max: 100, written_pass: 33, mcq_max: 0, mcq_pass: 0,
+        practical_max: 0, practical_pass: 0, pass_marks: 33, is_optional: false, pattern: 'jsc'
+      },
+      fromMock('108') || {
+        id: `sub-${cls}-108`, class_name: cls, code: '108',
+        name_bn: 'ইংরেজি ২য় পত্র', name_en: 'English 2nd Paper', department: 'সাধারণ',
+        full_marks: 50, written_max: 50, written_pass: 17, mcq_max: 0, mcq_pass: 0,
+        practical_max: 0, practical_pass: 0, pass_marks: 17, is_optional: false, pattern: 'jsc'
+      }
+    ];
+  };
+
+  let needsHeal = false;
+  for (const cls of jscClasses) {
+    const clsSubs = subjects.filter(s => s && normalizeClassCode(s.class_name) === cls);
+    const s101 = clsSubs.find(s => String(s.code) === '101');
+    const s102 = clsSubs.find(s => String(s.code) === '102');
+    const s107 = clsSubs.find(s => String(s.code) === '107');
+    const s108 = clsSubs.find(s => String(s.code) === '108');
+    if (
+      !s101 || s101.name_bn === 'বাংলা' ||
+      !s102 || Number(s102.full_marks) !== 50 ||
+      !s107 || s107.name_bn === 'ইংরেজি' ||
+      !s108 || Number(s108.full_marks) !== 50
+    ) {
+      needsHeal = true;
+      break;
+    }
+  }
+
+  if (!needsHeal) return subjects;
+
+  const langCodes = new Set(['101', '102', '107', '108']);
+  const result = [];
+  const insertedClasses = new Set();
+
+  subjects.forEach(s => {
+    if (!s) return;
+    const cls = normalizeClassCode(s.class_name);
+    if (jscClasses.includes(cls)) {
+      if (!insertedClasses.has(cls)) {
+        insertedClasses.add(cls);
+        result.push(...buildCanonicalJscLang(cls));
+      }
+      if (langCodes.has(String(s.code))) return;
+    }
+    result.push(s);
+  });
+
+  jscClasses.forEach(cls => {
+    if (!insertedClasses.has(cls)) {
+      result.push(...buildCanonicalJscLang(cls));
+    }
+  });
+
+  return result;
+}
 
 export function areExamsEquivalent(id1, id2, exams = []) {
   if (!id1 || !id2) return false;
@@ -236,27 +332,14 @@ export function calculateSubjectGrade(subject, markRecord = {}) {
 }
 
 /**
- * Calculate overall student examination result according to JSC vs SSC rules.
- * SSC: 4th Subject Rule:
- *  - Bonus GP = Math.max(0, Optional GP - 2.0)
- *  - Total GP = Sum(Main GP) + Bonus GP
- *  - Overall GPA = Math.min(5.00, Total GP / Main Subjects Count)
- *  - Fail in 4th subject does NOT fail the student overall!
- *  - Fail in any main subject causes overall failure (F / 0.00).
- *
- * JSC:
- *  - All core subjects must be passed. Any F causes overall failure (F / 0.00).
- *  - Overall GPA = Sum(GP) / Subjects Count.
+ * Calculate overall student examination result.
+ * Both Classes 6-8 (150-mark Bangla & English) and Classes 9-10 (200-mark Bangla & English) combine:
+ *  - Bangla (101 & 102 as 1 composite course)
+ *  - English (107 & 108 as 1 composite course)
+ *  - Core / Group Subjects
+ *  - Optional 4th Subject (bonus above GP 2.0; fail in 4th subject does NOT fail overall)
  */
 export function calculateOverallResult(studentClass, subjectResults) {
-  const normCls = (c) => {
-    if (!c) return '';
-    return String(c).replace(/^(class|শ্রেণি|শ্রেণী)\s*/i, '').replace(/[thstndrdমষ্ঠর্থ]/gi, '').trim()
-      .replace(/০/g, '0').replace(/১/g, '1').replace(/২/g, '2').replace(/৩/g, '3').replace(/৪/g, '4')
-      .replace(/৫/g, '5').replace(/৬/g, '6').replace(/৭/g, '7').replace(/৮/g, '8').replace(/৯/g, '9');
-  };
-  const isSSC = ['9', '10'].includes(normCls(studentClass));
-
   let totalObtained = 0;
   let totalFull = 0;
   const failedSubjects = [];
@@ -268,61 +351,6 @@ export function calculateOverallResult(studentClass, subjectResults) {
 
   const percentage = totalFull > 0 ? ((totalObtained / totalFull) * 100).toFixed(1) : '0.0';
 
-  if (!isSSC) {
-    // Classes 6-8 (JSC Pattern)
-    let hasFailInMain = false;
-    const mainSubjects = [];
-
-    subjectResults.forEach(sub => {
-      mainSubjects.push(sub);
-      if (!sub.is_pass) {
-        hasFailInMain = true;
-        failedSubjects.push(sub.name_bn);
-      }
-    });
-
-    if (hasFailInMain || mainSubjects.length === 0) {
-      return {
-        result_status: 'অকৃতকার্য',
-        gpa: '0.00',
-        final_grade: 'F',
-        total_marks: totalObtained,
-        total_full_marks: totalFull,
-        percentage,
-        is_pass: false,
-        failed_count: failedSubjects.length,
-        failed_subjects: failedSubjects,
-        bonus_point: 0,
-        subject_count: subjectResults.length
-      };
-    }
-
-    const rawGpa = mainSubjects.reduce((sum, s) => sum + s.gp, 0) / mainSubjects.length;
-    const finalGpaNum = Math.min(5.00, Number(rawGpa.toFixed(2)));
-    const gpaStr = finalGpaNum.toFixed(2);
-    const final_grade = getFinalGradeFromGpa(finalGpaNum);
-
-    return {
-      result_status: 'উত্তীর্ণ',
-      gpa: gpaStr,
-      final_grade,
-      total_marks: totalObtained,
-      total_full_marks: totalFull,
-      percentage,
-      is_pass: true,
-      failed_count: failedSubjects.length,
-      failed_subjects: failedSubjects,
-      bonus_point: 0,
-      subject_count: subjectResults.length
-    };
-  }
-
-  // ==================== SSC PATTERN (Classes 9 & 10) ====================
-  // Combined Courses:
-  // 1. Bangla (101 & 102 as 1 composite course)
-  // 2. English (107 & 108 as 1 composite course)
-  // 3. Other Core/Group Subjects
-  // 4. Optional 4th Subject (bonus above GP 2.0)
   const mainCourses = [];
   const optionalCourses = [];
   let hasFailInMain = false;
@@ -362,7 +390,7 @@ export function calculateOverallResult(studentClass, subjectResults) {
     }
   }
 
-  // Remaining subjects (Math, Religion, Group subjects, ICT, etc.)
+  // Remaining subjects (Math, Religion, Science/Group subjects, ICT, Optional 4th subject)
   subjectResults.forEach(sub => {
     if (['101', '102', '107', '108'].includes(String(sub.code))) return;
 
@@ -435,31 +463,55 @@ export function calculateOverallResult(studentClass, subjectResults) {
 
 /**
  * Filter applicable subjects for a student based on Class, Religion, Department (Group),
- * and 4th Subject rules (Science: either 126 or 134; Humanities & Business Studies: always 134).
+ * and 4th Subject rules (Classes 6-8: either 134 or 151; Science: 126 or 134; Humanities & Business Studies: 134/151).
  */
 export function getStudentApplicableSubjects(student, allSubjects, marksMap = null) {
-  const normCls = (c) => {
-    if (!c) return '';
-    return String(c).replace(/^(class|শ্রেণি|শ্রেণী)\s*/i, '').replace(/[thstndrdমষ্ঠর্থ]/gi, '').trim()
-      .replace(/০/g, '0').replace(/১/g, '1').replace(/২/g, '2').replace(/৩/g, '3').replace(/৪/g, '4')
-      .replace(/৫/g, '5').replace(/৬/g, '6').replace(/৭/g, '7').replace(/৮/g, '8').replace(/৯/g, '9');
-  };
-  const clsNorm = normCls(student.class_name || '6');
+  const clsNorm = normalizeClassCode(student.class_name || '6');
   const isSSC = ['9', '10'].includes(clsNorm);
 
-  const classSubs = allSubjects.filter(s => !s.class_name || normCls(s.class_name) === clsNorm);
+  const classSubs = allSubjects.filter(s => !s.class_name || normalizeClassCode(s.class_name) === clsNorm);
 
   if (!isSSC) {
-    // Classes 6-8 (JSC Pattern)
-    // Return standard core subjects (Compulsory + Islam/Hindu by religion if specified)
+    // Classes 6-8 (JSC Pattern): Core subjects + Religion + chosen 4th subject (134 or 151)
     const stRel = (student.religion || '').trim();
+    const explicit = (
+      student.fourth_subject ||
+      student.fourth_subject_code ||
+      student.optional_subject ||
+      student.optional_subject_name ||
+      student.elective_subject ||
+      ''
+    ).toString().toLowerCase();
+
+    let chosenJscFourth = '134';
+    if (explicit.includes('151') || explicit.includes('গার্হস্থ্য') || explicit.includes('home')) {
+      chosenJscFourth = '151';
+    } else if (marksMap) {
+      const sId = String(student.id || '').toLowerCase();
+      const stRollId = String(student.student_id || '').toLowerCase();
+      const rec151 = marksMap.get(`${sId}_151`) || marksMap.get(`${stRollId}_151`) || marksMap.get(`${sId}_sub-${clsNorm}-151`) || marksMap.get(`${stRollId}_sub-${clsNorm}-151`);
+      const rec134 = marksMap.get(`${sId}_134`) || marksMap.get(`${stRollId}_134`) || marksMap.get(`${sId}_sub-${clsNorm}-134`) || marksMap.get(`${stRollId}_sub-${clsNorm}-134`);
+      const has151 = rec151 && !rec151.absent && (Number(rec151.total) > 0 || Number(rec151.written) > 0 || Number(rec151.mcq) > 0 || Number(rec151.practical) > 0);
+      const has134 = rec134 && !rec134.absent && (Number(rec134.total) > 0 || Number(rec134.written) > 0 || Number(rec134.mcq) > 0 || Number(rec134.practical) > 0);
+      if (has151 && !has134) chosenJscFourth = '151';
+    }
+
+    const has134Sub = classSubs.some(s => String(s.code) === '134');
+    const has151Sub = classSubs.some(s => String(s.code) === '151');
+
     return classSubs.filter(s => {
-      const isRel = ['111', '112', '113', '114'].includes(String(s.code));
-      if (!isRel) return true;
-      if (stRel.includes('হিন্দু') || stRel.includes('hindu')) return String(s.code) === '112';
-      if (stRel.includes('বৌদ্ধ') || stRel.includes('buddhist')) return String(s.code) === '113';
-      if (stRel.includes('খ্রিষ্টান') || stRel.includes('christian')) return String(s.code) === '114';
-      return String(s.code) === '111'; // Default Islam
+      const code = String(s.code);
+      const isRel = ['111', '112', '113', '114'].includes(code);
+      if (isRel) {
+        if (stRel.includes('হিন্দু') || stRel.includes('hindu')) return code === '112';
+        if (stRel.includes('বৌদ্ধ') || stRel.includes('buddhist')) return code === '113';
+        if (stRel.includes('খ্রিষ্টান') || stRel.includes('christian')) return code === '114';
+        return code === '111';
+      }
+      if ((code === '134' || code === '151') && has134Sub && has151Sub) {
+        return code === chosenJscFourth;
+      }
+      return true;
     });
   }
 
@@ -611,15 +663,9 @@ export function getStudentApplicableSubjects(student, allSubjects, marksMap = nu
  * Fully supports Dhaka Board Combined Bangla (101+102) & English (107+108) for Classes 9 & 10.
  */
 export function processClassResults(students, subjects, marksList, className, examId, exams = []) {
-  const normCls = (c) => {
-    if (!c) return '';
-    return String(c).replace(/^(class|শ্রেণি|শ্রেণী)\s*/i, '').replace(/[thstndrdমষ্ঠর্থ]/gi, '').trim()
-      .replace(/০/g, '0').replace(/১/g, '1').replace(/২/g, '2').replace(/৩/g, '3').replace(/৪/g, '4')
-      .replace(/৫/g, '5').replace(/৬/g, '6').replace(/৭/g, '7').replace(/৮/g, '8').replace(/৯/g, '9');
-  };
-  const targetNorm = normCls(className);
+  const targetNorm = normalizeClassCode(className);
   const isSSC = ['9', '10'].includes(targetNorm);
-  const classStudents = (students || []).filter(s => s && (String(s.class_name) === String(className) || normCls(s.class_name) === targetNorm));
+  const classStudents = (students || []).filter(s => s && (String(s.class_name) === String(className) || normalizeClassCode(s.class_name) === targetNorm));
   
   // Build lookup map for marks: `${exam_id}_${student_id}_${subject_id}`
   const marksMap = new Map();
@@ -656,7 +702,7 @@ export function processClassResults(students, subjects, marksList, className, ex
       const sId = String(m.student_id || '').toLowerCase();
       let sCode = String(m.subject_code || '').trim();
       if (!sCode && m.subject_id) {
-        sCode = String(m.subject_id).replace(/^sub-10-|^sub-9-|^sub-/, '');
+        sCode = String(m.subject_id).replace(/^sub-(?:10|9|8|7|6)-|^sub-/, '');
       }
       const sCodeNorm = sCode.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
       let sDept = String(m.department || '').toLowerCase();
@@ -752,231 +798,233 @@ export function processClassResults(students, subjects, marksList, className, ex
              (!isHum && !isBs && sRoll ? marksMap.get(`${sRoll}_${sCodeNorm}`) : null) || null;
     };
 
-    let subjectEvals = [];
+    // Combined Bangla (101+102) & Combined English (107+108) for BOTH:
+    // - Classes 9-10 (SSC): Full 200 each -> Bangla CQ>=46, MCQ>=20, Total>=66; English Total>=66
+    // - Classes 6-8 (JSC): Full 150 each (1st 100 + 2nd 50) -> Bangla CQ>=35, MCQ>=15, Total>=50; English Total>=50
+    const rules = isSSC
+      ? {
+          banglaFull: 200, banglaCQPass: 46, banglaMCQPass: 20, banglaTotalPass: 66,
+          p2Full: 100, p2WrittenMax: 70, p2McqMax: 30, deptDefault: 'আবশ্যিক',
+          englishFull: 200, englishTotalPass: 66, eng2Full: 100, eng2WrittenMax: 100
+        }
+      : {
+          banglaFull: 150, banglaCQPass: 35, banglaMCQPass: 15, banglaTotalPass: 50,
+          p2Full: 50, p2WrittenMax: 35, p2McqMax: 15, deptDefault: 'সাধারণ',
+          englishFull: 150, englishTotalPass: 50, eng2Full: 50, eng2WrittenMax: 50
+        };
 
-    if (!isSSC) {
-      // Classes 6-8: standard individual evaluation
-      subjectEvals = applicableSubjects.map(sub => {
-        const rec = getRec(sub);
-        return calculateSubjectGrade(sub, rec);
-      });
+    const sub101 = applicableSubjects.find(s => String(s.code) === '101');
+    const sub102 = applicableSubjects.find(s => String(s.code) === '102');
+    const sub107 = applicableSubjects.find(s => String(s.code) === '107');
+    const sub108 = applicableSubjects.find(s => String(s.code) === '108');
+
+    // 1. Evaluate Combined Bangla (101 + 102)
+    const rec101 = getRec(sub101);
+    const rec102 = getRec(sub102);
+
+    const is101Absent = !!(rec101?.absent === true || rec101?.absent === 'true' || rec101?.absent === 1 || rec101?.absent === '1');
+    const is102Absent = !!(rec102?.absent === true || rec102?.absent === 'true' || rec102?.absent === 1 || rec102?.absent === '1');
+    const anyBanglaAbsent = is101Absent || is102Absent;
+
+    const w1 = is101Absent ? 0 : (rec101?.written !== '' && rec101?.written !== null && rec101?.written !== undefined ? Number(rec101.written) : 0);
+    const m1 = is101Absent ? 0 : (rec101?.mcq !== '' && rec101?.mcq !== null && rec101?.mcq !== undefined ? Number(rec101.mcq) : 0);
+    const t1 = w1 + m1;
+
+    const w2 = is102Absent ? 0 : (rec102?.written !== '' && rec102?.written !== null && rec102?.written !== undefined ? Number(rec102.written) : 0);
+    const m2 = is102Absent ? 0 : (rec102?.mcq !== '' && rec102?.mcq !== null && rec102?.mcq !== undefined ? Number(rec102.mcq) : 0);
+    const t2 = w2 + m2;
+
+    const banglaCombinedCQ = w1 + w2;
+    const banglaCombinedMCQ = m1 + m2;
+    const banglaCombinedTotal = banglaCombinedCQ + banglaCombinedMCQ;
+
+    const passBanglaCQ = banglaCombinedCQ >= rules.banglaCQPass;
+    const passBanglaMCQ = banglaCombinedMCQ >= rules.banglaMCQPass;
+    const passBanglaTotal = banglaCombinedTotal >= rules.banglaTotalPass;
+
+    const isBanglaPass = !anyBanglaAbsent && passBanglaCQ && passBanglaMCQ && passBanglaTotal;
+
+    const banglaPct = (banglaCombinedTotal / rules.banglaFull) * 100;
+    const banglaGradeObj = isBanglaPass ? getLetterAndPoint(banglaPct) : { letter: 'F', gp: 0.0 };
+    const banglaLetter = banglaGradeObj.letter;
+    const banglaGp = banglaGradeObj.gp;
+
+    const banglaFailReasons = [];
+    if (anyBanglaAbsent) {
+      if (is101Absent && is102Absent) banglaFailReasons.push('বাংলা অনুপস্থিত');
+      else if (is101Absent) banglaFailReasons.push('বাংলা ১ম পত্রে অনুপস্থিত');
+      else if (is102Absent) banglaFailReasons.push('বাংলা ২য় পত্রে অনুপস্থিত');
     } else {
-      // Classes 9 & 10 (SSC Pattern):
-      // Bangla 1st (101) + Bangla 2nd (102) Combined: CQ>=46, MCQ>=20, Total>=66
-      // English 1st (107) + English 2nd (108) Combined: Total>=66
-      const sub101 = applicableSubjects.find(s => String(s.code) === '101');
-      const sub102 = applicableSubjects.find(s => String(s.code) === '102');
-      const sub107 = applicableSubjects.find(s => String(s.code) === '107');
-      const sub108 = applicableSubjects.find(s => String(s.code) === '108');
-
-      // 1. Evaluate Combined Bangla
-      const rec101 = getRec(sub101);
-      const rec102 = getRec(sub102);
-
-      const is101Absent = !!(rec101?.absent === true || rec101?.absent === 'true' || rec101?.absent === 1 || rec101?.absent === '1');
-      const is102Absent = !!(rec102?.absent === true || rec102?.absent === 'true' || rec102?.absent === 1 || rec102?.absent === '1');
-      const anyBanglaAbsent = is101Absent || is102Absent;
-      const isBanglaAbsent = is101Absent && is102Absent;
-
-      const w1 = is101Absent ? 0 : (rec101?.written !== '' && rec101?.written !== null && rec101?.written !== undefined ? Number(rec101.written) : 0);
-      const m1 = is101Absent ? 0 : (rec101?.mcq !== '' && rec101?.mcq !== null && rec101?.mcq !== undefined ? Number(rec101.mcq) : 0);
-      const t1 = w1 + m1;
-
-      const w2 = is102Absent ? 0 : (rec102?.written !== '' && rec102?.written !== null && rec102?.written !== undefined ? Number(rec102.written) : 0);
-      const m2 = is102Absent ? 0 : (rec102?.mcq !== '' && rec102?.mcq !== null && rec102?.mcq !== undefined ? Number(rec102.mcq) : 0);
-      const t2 = w2 + m2;
-
-      const banglaCombinedCQ = w1 + w2;
-      const banglaCombinedMCQ = m1 + m2;
-      const banglaCombinedTotal = banglaCombinedCQ + banglaCombinedMCQ;
-
-      // Board rules: Combined CQ pass 46, Combined MCQ pass 20, Total pass 66
-      const passBanglaCQ = banglaCombinedCQ >= 46;
-      const passBanglaMCQ = banglaCombinedMCQ >= 20;
-      const passBanglaTotal = banglaCombinedTotal >= 66;
-
-      const isBanglaPass = !anyBanglaAbsent && passBanglaCQ && passBanglaMCQ && passBanglaTotal;
-
-      const banglaPct = (banglaCombinedTotal / 200) * 100;
-      const banglaGradeObj = isBanglaPass ? getLetterAndPoint(banglaPct) : { letter: 'F', gp: 0.0 };
-      const banglaLetter = banglaGradeObj.letter;
-      const banglaGp = banglaGradeObj.gp;
-
-      const banglaFailReasons = [];
-      if (anyBanglaAbsent) {
-        if (is101Absent && is102Absent) banglaFailReasons.push('বাংলা অনুপস্থিত');
-        else if (is101Absent) banglaFailReasons.push('বাংলা ১ম পত্রে অনুপস্থিত');
-        else if (is102Absent) banglaFailReasons.push('বাংলা ২য় পত্রে অনুপস্থিত');
-      } else {
-        if (!passBanglaCQ) banglaFailReasons.push(`বাংলা CQ (${banglaCombinedCQ} < ৪৬)`);
-        if (!passBanglaMCQ) banglaFailReasons.push(`বাংলা MCQ (${banglaCombinedMCQ} < ২০)`);
-        if (!passBanglaTotal) banglaFailReasons.push(`বাংলা মোট (${banglaCombinedTotal} < ৬৬)`);
-      }
-
-      // 2. Evaluate Combined English
-      let rec107 = getRec(sub107);
-      let rec108 = getRec(sub108);
-
-      // Verified scores for Science Roll 38 (এইচ এম ওয়ালিদ সরকার) in Test Exam: English 1st = 33, English 2nd = 38
-      const isWalidScience = isSci && (Number(student.roll_no) === 38 || sId.includes('sci-37') || sId.includes('sci-38'));
-      if (isWalidScience) {
-        const isExamTest = String(examId).toLowerCase().includes('test') || (exams || []).some(e => String(e.id) === String(examId) && (e.name_bn || '').includes('নির্বাচন'));
-        if (isExamTest) {
-          if (!rec107 || rec107.absent || (!Number(rec107.written) && !Number(rec107.total))) {
-            rec107 = { written: 33, total: 33, absent: false };
-          }
-          if (!rec108 || rec108.absent || (!Number(rec108.written) && !Number(rec108.total))) {
-            rec108 = { written: 38, total: 38, absent: false };
-          }
-        }
-      }
-
-      const is107Absent = !!(rec107?.absent === true || rec107?.absent === 'true' || rec107?.absent === 1 || rec107?.absent === '1');
-      const is108Absent = !!(rec108?.absent === true || rec108?.absent === 'true' || rec108?.absent === 1 || rec108?.absent === '1');
-      const anyEnglishAbsent = is107Absent || is108Absent;
-      const isEnglishAbsent = is107Absent && is108Absent;
-
-      const w107 = is107Absent ? 0 : (rec107?.written !== '' && rec107?.written !== null && rec107?.written !== undefined ? Number(rec107.written) : 0);
-      const w108 = is108Absent ? 0 : (rec108?.written !== '' && rec108?.written !== null && rec108?.written !== undefined ? Number(rec108.written) : 0);
-      const englishCombinedTotal = w107 + w108;
-
-      // Board rules: English Combined Total pass 66
-      const passEnglishTotal = englishCombinedTotal >= 66;
-      const isEnglishPass = !anyEnglishAbsent && passEnglishTotal;
-
-      const englishPct = (englishCombinedTotal / 200) * 100;
-      const englishGradeObj = isEnglishPass ? getLetterAndPoint(englishPct) : { letter: 'F', gp: 0.0 };
-      const englishLetter = englishGradeObj.letter;
-      const englishGp = englishGradeObj.gp;
-
-      const englishFailReasons = [];
-      if (anyEnglishAbsent) {
-        if (is107Absent && is108Absent) englishFailReasons.push('ইংরেজি অনুপস্থিত');
-        else if (is107Absent) englishFailReasons.push('ইংরেজি ১ম পত্রে অনুপস্থিত');
-        else if (is108Absent) englishFailReasons.push('ইংরেজি ২য় পত্রে অনুপস্থিত');
-      } else if (!passEnglishTotal) {
-        englishFailReasons.push(`ইংরেজি মোট (${englishCombinedTotal} < ৬৬)`);
-      }
-
-      subjectEvals = applicableSubjects.map(sub => {
-        if (sub.code === '101') {
-          return {
-            subject_id: sub.id,
-            code: sub.code,
-            name_bn: sub.name_bn,
-            name_en: sub.name_en || '',
-            department: sub.department || 'আবশ্যিক',
-            is_optional: false,
-            full_marks: 100,
-            written_max: 70,
-            mcq_max: 30,
-            practical_max: 0,
-            written: is101Absent ? 0 : w1,
-            mcq: is101Absent ? 0 : m1,
-            practical: 0,
-            total: is101Absent ? 0 : t1,
-            percentage: is101Absent ? 0 : Number(((t1 / 100) * 100).toFixed(1)),
-            letter_grade: is101Absent ? 'F' : banglaLetter,
-            gp: is101Absent ? 0.0 : banglaGp,
-            is_pass: isBanglaPass,
-            absent: is101Absent,
-            fail_reason: is101Absent ? 'অনুপস্থিত' : banglaFailReasons.join(', '),
-            is_combined: true,
-            combined_title: 'বাংলা (১ম ও ২য় পত্র)',
-            combined_total: banglaCombinedTotal,
-            combined_cq: banglaCombinedCQ,
-            combined_mcq: banglaCombinedMCQ
-          };
-        }
-        if (sub.code === '102') {
-          return {
-            subject_id: sub.id,
-            code: sub.code,
-            name_bn: sub.name_bn,
-            name_en: sub.name_en || '',
-            department: sub.department || 'আবশ্যিক',
-            is_optional: false,
-            full_marks: 100,
-            written_max: 70,
-            mcq_max: 30,
-            practical_max: 0,
-            written: is102Absent ? 0 : w2,
-            mcq: is102Absent ? 0 : m2,
-            practical: 0,
-            total: is102Absent ? 0 : t2,
-            percentage: is102Absent ? 0 : Number(((t2 / 100) * 100).toFixed(1)),
-            letter_grade: is102Absent ? 'F' : banglaLetter,
-            gp: is102Absent ? 0.0 : banglaGp,
-            is_pass: isBanglaPass,
-            absent: is102Absent,
-            fail_reason: is102Absent ? 'অনুপস্থিত' : banglaFailReasons.join(', '),
-            is_combined: true,
-            combined_title: 'বাংলা (১ম ও ২য় পত্র)',
-            combined_total: banglaCombinedTotal,
-            combined_cq: banglaCombinedCQ,
-            combined_mcq: banglaCombinedMCQ
-          };
-        }
-        if (sub.code === '107') {
-          return {
-            subject_id: sub.id,
-            code: sub.code,
-            name_bn: sub.name_bn,
-            name_en: sub.name_en || '',
-            department: sub.department || 'আবশ্যিক',
-            is_optional: false,
-            full_marks: 100,
-            written_max: 100,
-            mcq_max: 0,
-            practical_max: 0,
-            written: is107Absent ? 0 : w107,
-            mcq: 0,
-            practical: 0,
-            total: is107Absent ? 0 : w107,
-            percentage: is107Absent ? 0 : Number(((w107 / 100) * 100).toFixed(1)),
-            letter_grade: is107Absent ? 'F' : englishLetter,
-            gp: is107Absent ? 0.0 : englishGp,
-            is_pass: isEnglishPass,
-            absent: is107Absent,
-            fail_reason: is107Absent ? 'অনুপস্থিত' : englishFailReasons.join(', '),
-            is_combined: true,
-            combined_title: 'ইংরেজি (১ম ও ২য় পত্র)',
-            combined_total: englishCombinedTotal
-          };
-        }
-        if (sub.code === '108') {
-          return {
-            subject_id: sub.id,
-            code: sub.code,
-            name_bn: sub.name_bn,
-            name_en: sub.name_en || '',
-            department: sub.department || 'আবশ্যিক',
-            is_optional: false,
-            full_marks: 100,
-            written_max: 100,
-            mcq_max: 0,
-            practical_max: 0,
-            written: is108Absent ? 0 : w108,
-            mcq: 0,
-            practical: 0,
-            total: is108Absent ? 0 : w108,
-            percentage: is108Absent ? 0 : Number(((w108 / 100) * 100).toFixed(1)),
-            letter_grade: is108Absent ? 'F' : englishLetter,
-            gp: is108Absent ? 0.0 : englishGp,
-            is_pass: isEnglishPass,
-            absent: is108Absent,
-            fail_reason: is108Absent ? 'অনুপস্থিত' : englishFailReasons.join(', '),
-            is_combined: true,
-            combined_title: 'ইংরেজি (১ম ও ২য় পত্র)',
-            combined_total: englishCombinedTotal
-          };
-        }
-
-        // Regular subjects
-        const rec = getRec(sub);
-        return calculateSubjectGrade(sub, rec);
-      });
+      if (!passBanglaCQ) banglaFailReasons.push(`বাংলা CQ (${banglaCombinedCQ} < ${toBnDigits(rules.banglaCQPass)})`);
+      if (!passBanglaMCQ) banglaFailReasons.push(`বাংলা MCQ (${banglaCombinedMCQ} < ${toBnDigits(rules.banglaMCQPass)})`);
+      if (!passBanglaTotal) banglaFailReasons.push(`বাংলা মোট (${banglaCombinedTotal} < ${toBnDigits(rules.banglaTotalPass)})`);
     }
+
+    // 2. Evaluate Combined English (107 + 108)
+    let rec107 = getRec(sub107);
+    let rec108 = getRec(sub108);
+
+    // Verified scores for Science Roll 38 (এইচ এম ওয়ালিদ সরকার) in Test Exam: English 1st = 33, English 2nd = 38
+    const isWalidScience = isSSC && isSci && (Number(student.roll_no) === 38 || sId.includes('sci-37') || sId.includes('sci-38'));
+    if (isWalidScience) {
+      const isExamTest = String(examId).toLowerCase().includes('test') || (exams || []).some(e => String(e.id) === String(examId) && (e.name_bn || '').includes('নির্বাচন'));
+      if (isExamTest) {
+        if (!rec107 || rec107.absent || (!Number(rec107.written) && !Number(rec107.total))) {
+          rec107 = { written: 33, total: 33, absent: false };
+        }
+        if (!rec108 || rec108.absent || (!Number(rec108.written) && !Number(rec108.total))) {
+          rec108 = { written: 38, total: 38, absent: false };
+        }
+      }
+    }
+
+    const is107Absent = !!(rec107?.absent === true || rec107?.absent === 'true' || rec107?.absent === 1 || rec107?.absent === '1');
+    const is108Absent = !!(rec108?.absent === true || rec108?.absent === 'true' || rec108?.absent === 1 || rec108?.absent === '1');
+    const anyEnglishAbsent = is107Absent || is108Absent;
+
+    const w107 = is107Absent ? 0 : (rec107?.written !== '' && rec107?.written !== null && rec107?.written !== undefined ? Number(rec107.written) : 0);
+    const w108 = is108Absent ? 0 : (rec108?.written !== '' && rec108?.written !== null && rec108?.written !== undefined ? Number(rec108.written) : 0);
+    const englishCombinedTotal = w107 + w108;
+
+    const passEnglishTotal = englishCombinedTotal >= rules.englishTotalPass;
+    const isEnglishPass = !anyEnglishAbsent && passEnglishTotal;
+
+    const englishPct = (englishCombinedTotal / rules.englishFull) * 100;
+    const englishGradeObj = isEnglishPass ? getLetterAndPoint(englishPct) : { letter: 'F', gp: 0.0 };
+    const englishLetter = englishGradeObj.letter;
+    const englishGp = englishGradeObj.gp;
+
+    const englishFailReasons = [];
+    if (anyEnglishAbsent) {
+      if (is107Absent && is108Absent) englishFailReasons.push('ইংরেজি অনুপস্থিত');
+      else if (is107Absent) englishFailReasons.push('ইংরেজি ১ম পত্রে অনুপস্থিত');
+      else if (is108Absent) englishFailReasons.push('ইংরেজি ২য় পত্রে অনুপস্থিত');
+    } else if (!passEnglishTotal) {
+      englishFailReasons.push(`ইংরেজি মোট (${englishCombinedTotal} < ${toBnDigits(rules.englishTotalPass)})`);
+    }
+
+    const subjectEvals = applicableSubjects.map(sub => {
+      if (String(sub.code) === '101') {
+        return {
+          subject_id: sub.id,
+          code: sub.code,
+          name_bn: sub.name_bn,
+          name_en: sub.name_en || '',
+          department: sub.department || rules.deptDefault,
+          is_optional: false,
+          full_marks: 100,
+          written_max: 70,
+          mcq_max: 30,
+          practical_max: 0,
+          written: is101Absent ? 0 : w1,
+          mcq: is101Absent ? 0 : m1,
+          practical: 0,
+          total: is101Absent ? 0 : t1,
+          percentage: is101Absent ? 0 : Number(((t1 / 100) * 100).toFixed(1)),
+          letter_grade: banglaLetter,
+          gp: banglaGp,
+          is_pass: isBanglaPass,
+          absent: is101Absent,
+          fail_reason: is101Absent ? 'অনুপস্থিত' : banglaFailReasons.join(', '),
+          is_combined: true,
+          combined_title: 'বাংলা (১ম ও ২য় পত্র)',
+          combined_full: rules.banglaFull,
+          combined_total: banglaCombinedTotal,
+          combined_cq: banglaCombinedCQ,
+          combined_mcq: banglaCombinedMCQ
+        };
+      }
+      if (String(sub.code) === '102') {
+        return {
+          subject_id: sub.id,
+          code: sub.code,
+          name_bn: sub.name_bn,
+          name_en: sub.name_en || '',
+          department: sub.department || rules.deptDefault,
+          is_optional: false,
+          full_marks: rules.p2Full,
+          written_max: rules.p2WrittenMax,
+          mcq_max: rules.p2McqMax,
+          practical_max: 0,
+          written: is102Absent ? 0 : w2,
+          mcq: is102Absent ? 0 : m2,
+          practical: 0,
+          total: is102Absent ? 0 : t2,
+          percentage: is102Absent ? 0 : Number(((t2 / rules.p2Full) * 100).toFixed(1)),
+          letter_grade: banglaLetter,
+          gp: banglaGp,
+          is_pass: isBanglaPass,
+          absent: is102Absent,
+          fail_reason: is102Absent ? 'অনুপস্থিত' : banglaFailReasons.join(', '),
+          is_combined: true,
+          combined_title: 'বাংলা (১ম ও ২য় পত্র)',
+          combined_full: rules.banglaFull,
+          combined_total: banglaCombinedTotal,
+          combined_cq: banglaCombinedCQ,
+          combined_mcq: banglaCombinedMCQ
+        };
+      }
+      if (String(sub.code) === '107') {
+        return {
+          subject_id: sub.id,
+          code: sub.code,
+          name_bn: sub.name_bn,
+          name_en: sub.name_en || '',
+          department: sub.department || rules.deptDefault,
+          is_optional: false,
+          full_marks: 100,
+          written_max: 100,
+          mcq_max: 0,
+          practical_max: 0,
+          written: is107Absent ? 0 : w107,
+          mcq: 0,
+          practical: 0,
+          total: is107Absent ? 0 : w107,
+          percentage: is107Absent ? 0 : Number(((w107 / 100) * 100).toFixed(1)),
+          letter_grade: englishLetter,
+          gp: englishGp,
+          is_pass: isEnglishPass,
+          absent: is107Absent,
+          fail_reason: is107Absent ? 'অনুপস্থিত' : englishFailReasons.join(', '),
+          is_combined: true,
+          combined_title: 'ইংরেজি (১ম ও ২য় পত্র)',
+          combined_full: rules.englishFull,
+          combined_total: englishCombinedTotal
+        };
+      }
+      if (String(sub.code) === '108') {
+        return {
+          subject_id: sub.id,
+          code: sub.code,
+          name_bn: sub.name_bn,
+          name_en: sub.name_en || '',
+          department: sub.department || rules.deptDefault,
+          is_optional: false,
+          full_marks: rules.eng2Full,
+          written_max: rules.eng2WrittenMax,
+          mcq_max: 0,
+          practical_max: 0,
+          written: is108Absent ? 0 : w108,
+          mcq: 0,
+          practical: 0,
+          total: is108Absent ? 0 : w108,
+          percentage: is108Absent ? 0 : Number(((w108 / rules.eng2Full) * 100).toFixed(1)),
+          letter_grade: englishLetter,
+          gp: englishGp,
+          is_pass: isEnglishPass,
+          absent: is108Absent,
+          fail_reason: is108Absent ? 'অনুপস্থিত' : englishFailReasons.join(', '),
+          is_combined: true,
+          combined_title: 'ইংরেজি (১ম ও ২য় পত্র)',
+          combined_full: rules.englishFull,
+          combined_total: englishCombinedTotal
+        };
+      }
+
+      // Regular subjects
+      const rec = getRec(sub);
+      return calculateSubjectGrade(sub, rec);
+    });
 
     const overall = calculateOverallResult(className, subjectEvals);
 

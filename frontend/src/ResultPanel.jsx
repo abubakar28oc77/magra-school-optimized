@@ -496,24 +496,42 @@ export function ResultPanel({ sub, userRole }) {
         return;
       }
 
-      // Science 4th subject merge (126 Higher Math & 134 Agriculture Studies)
-      if ((code === '126' || code === '134') && mergeFourthSubject) {
+      // Merge Science 4th Subject (126 & 134) OR JSC 4th Subject (134 & 151)
+      if (((code === '126' || code === '134') && mergeFourthSubject) ||
+          ((code === '134' || code === '151') && !mergeFourthSubject && has134 && subjectsForClass.some(sub => String(sub.code) === '151'))) {
         if (!processedCodes.has('fourth_merged')) {
           processedCodes.add('fourth_merged');
-          processedCodes.add('126');
-          processedCodes.add('134');
-          cols.push({
-            isMerged: true,
-            type: 'fourth_subject',
-            code: '126/134',
-            codes: ['126', '134'],
-            name_bn: 'উচ্চতর গণিত / কৃষি শিক্ষা',
-            headerTitle: '[126/134] উচ্চতর গণিত / কৃষি শিক্ষা',
-            written_max: 50,
-            mcq_max: 25,
-            practical_max: 25,
-            full_marks: 100
-          });
+          if (mergeFourthSubject) {
+            processedCodes.add('126');
+            processedCodes.add('134');
+            cols.push({
+              isMerged: true,
+              type: 'fourth_subject',
+              code: '126/134',
+              codes: ['126', '134'],
+              name_bn: 'উচ্চতর গণিত / কৃষি শিক্ষা',
+              headerTitle: '[126/134] উচ্চতর গণিত / কৃষি শিক্ষা',
+              written_max: 50,
+              mcq_max: 25,
+              practical_max: 25,
+              full_marks: 100
+            });
+          } else {
+            processedCodes.add('134');
+            processedCodes.add('151');
+            cols.push({
+              isMerged: true,
+              type: 'fourth_subject',
+              code: '134/151',
+              codes: ['134', '151'],
+              name_bn: 'কৃষি শিক্ষা / গার্হস্থ্য বিজ্ঞান',
+              headerTitle: '[134/151] কৃষি শিক্ষা / গার্হস্থ্য বিজ্ঞান',
+              written_max: 50,
+              mcq_max: 25,
+              practical_max: 25,
+              full_marks: 100
+            });
+          }
         }
         return;
       }
@@ -556,10 +574,11 @@ export function ResultPanel({ sub, userRole }) {
       }
       if (colDef.type === 'fourth_subject') {
         const found4th = st.subjects.find(s => 
-          ['126', '134'].includes(String(s.code)) ||
+          ['126', '134', '151'].includes(String(s.code)) ||
           String(s.name_bn || '').includes('উচ্চতর') ||
           String(s.name_bn || '').includes('গণিত') ||
-          String(s.name_bn || '').includes('কৃষি')
+          String(s.name_bn || '').includes('কৃষি') ||
+          String(s.name_bn || '').includes('গার্হস্থ্য')
         );
         if (found4th) return found4th;
       }
@@ -1102,6 +1121,7 @@ export function ResultPanel({ sub, userRole }) {
           else if (String(found.code) === '112') tag = '<br><span style="font-size:7px;color:#b45309;font-weight:600;">হিন্দু</span>';
           else if (String(found.code) === '126') tag = '<br><span style="font-size:7px;color:#1d4ed8;font-weight:600;">উ: গণিত</span>';
           else if (String(found.code) === '134') tag = '<br><span style="font-size:7px;color:#15803d;font-weight:600;">কৃষি</span>';
+          else if (String(found.code) === '151') tag = '<br><span style="font-size:7px;color:#be185d;font-weight:600;">গার্হস্থ্য</span>';
         }
 
         return `
@@ -2170,13 +2190,33 @@ export function ResultPanel({ sub, userRole }) {
         .replace(/[\s_\-\/\(\)\.]+/g, '');
       const cleanHeaders = rawHeaders.map(h => normBn(h));
 
+      // Bangla subject matcher helpers for Dhaka Board (101 = Bangla 1st, 102 = Bangla 2nd)
+      const isBangla2nd = (s) => {
+        if (!s) return false;
+        const n = normBn(String(s).toLowerCase());
+        if (n.includes('102') || /sub(?:6|7|8|9|10)102/.test(n)) return true;
+        const hasBan = n.includes('বাংলা') || n.includes('bangla') || n.includes('ban');
+        if (!hasBan) return false;
+        return n.includes('2nd') || n.includes('২য়') || n.includes('২') || n.includes('2') || n.includes('ii') || n.includes('second');
+      };
+
+      const isBangla1st = (s) => {
+        if (!s) return false;
+        if (isBangla2nd(s)) return false;
+        const n = normBn(String(s).toLowerCase());
+        if (n.includes('101') || /sub(?:6|7|8|9|10)101/.test(n)) return true;
+        const hasBan = n.includes('বাংলা') || n.includes('bangla') || n.includes('ban');
+        if (!hasBan) return false;
+        return n.includes('1st') || n.includes('১ম') || n.includes('১') || n.includes('1') || n.includes('i') || n.includes('first') || !n.includes('2');
+      };
+
       // English subject matcher helpers for Dhaka Board (107 = English 1st, 108 = English 2nd)
       const isEnglish2nd = (s) => {
         if (!s) return false;
         const raw = String(s).toLowerCase();
         const n = normBn(raw);
-        if (n.includes('108') || n.includes('sub10108') || n.includes('sub9108')) return true;
-        const hasEng = n.includes('ইংরেজি') || n.includes('english') || n.includes('eng');
+        if (n.includes('108') || /sub(?:6|7|8|9|10)108/.test(n)) return true;
+        const hasEng = n.includes('ইংরেজি') || n.includes('ইংরেজী') || n.includes('english') || n.includes('eng');
         if (!hasEng) return false;
         return n.includes('2nd') || n.includes('২য়') || n.includes('২') || n.includes('2') || n.includes('ii') || n.includes('second');
       };
@@ -2186,8 +2226,8 @@ export function ResultPanel({ sub, userRole }) {
         if (isEnglish2nd(s)) return false;
         const raw = String(s).toLowerCase();
         const n = normBn(raw);
-        if (n.includes('107') || n.includes('sub10107') || n.includes('sub9107')) return true;
-        const hasEng = n.includes('ইংরেজি') || n.includes('english') || n.includes('eng');
+        if (n.includes('107') || /sub(?:6|7|8|9|10)107/.test(n)) return true;
+        const hasEng = n.includes('ইংরেজি') || n.includes('ইংরেজী') || n.includes('english') || n.includes('eng');
         if (!hasEng) return false;
         return n.includes('1st') || n.includes('১ম') || n.includes('১') || n.includes('1') || n.includes('i') || n.includes('first') || !n.includes('2');
       };
@@ -2218,7 +2258,7 @@ export function ResultPanel({ sub, userRole }) {
       const isClass10InRows = matrix.slice(1, 15).some(row => {
         const id = (idIdx !== -1 && row[idIdx] ? row[idIdx] : '').toLowerCase();
         const code = row[5] ? String(row[5]).trim() : '';
-        return id.includes('-10-') || ['102', '136', '137', '138', '126', '150', '134', '140', '141', '142', '143', '146', '147', '152'].includes(code);
+        return id.includes('-10-') || ['136', '137', '138', '126', '140', '141', '142', '143', '146', '147', '152'].includes(code);
       });
       const isSscExam = String(selectedExam).toLowerCase().includes('test') ||
                         (selectedExamObj?.name_bn || '').includes('নির্বাচন') ||
@@ -2412,7 +2452,11 @@ export function ResultPanel({ sub, userRole }) {
 
         cleanHeaders.forEach((h, colIdx) => {
           let hasSubRef = false;
-          if (sub.code === '107') {
+          if (sub.code === '101') {
+            hasSubRef = isBangla1st(rawHeaders[colIdx]) || isBangla1st(h);
+          } else if (sub.code === '102') {
+            hasSubRef = isBangla2nd(rawHeaders[colIdx]) || isBangla2nd(h);
+          } else if (sub.code === '107') {
             hasSubRef = isEnglish1st(rawHeaders[colIdx]) || isEnglish1st(h);
           } else if (sub.code === '108') {
             hasSubRef = isEnglish2nd(rawHeaders[colIdx]) || isEnglish2nd(h);
@@ -2626,7 +2670,11 @@ export function ResultPanel({ sub, userRole }) {
                           subjects.find(s => (String(s.code) === rowCode || String(s.code).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)) === rowCode) && String(s.class_name) === effectiveClass);
             if (found) rowSub = found;
           } else if (rowSubName) {
-            if (isEnglish2nd(rowSubName)) {
+            if (isBangla2nd(rowSubName)) {
+              rowSub = classSubjects.find(s => String(s.code) === '102') || subjects.find(s => String(s.code) === '102' && String(s.class_name) === effectiveClass) || rowSub;
+            } else if (isBangla1st(rowSubName)) {
+              rowSub = classSubjects.find(s => String(s.code) === '101') || subjects.find(s => String(s.code) === '101' && String(s.class_name) === effectiveClass) || rowSub;
+            } else if (isEnglish2nd(rowSubName)) {
               rowSub = classSubjects.find(s => String(s.code) === '108') || subjects.find(s => String(s.code) === '108' && String(s.class_name) === effectiveClass) || rowSub;
             } else if (isEnglish1st(rowSubName)) {
               rowSub = classSubjects.find(s => String(s.code) === '107') || subjects.find(s => String(s.code) === '107' && String(s.class_name) === effectiveClass) || rowSub;
@@ -3035,16 +3083,36 @@ export function ResultPanel({ sub, userRole }) {
     if (Array.isArray(st.subjects) && st.subjects.length > 0) {
       const fails = st.subjects.filter(s => !s.is_pass || s.letter_grade === 'F');
       if (fails.length > 0) {
-        return fails.map(f => ({
-          name: f.subject_name || f.code,
-          code: f.code,
-          total: f.total !== null && f.total !== undefined ? f.total : '',
-          grade: f.letter_grade || 'F',
-          written: f.written,
-          mcq: f.mcq,
-          practical: f.practical,
-          reason: f.fail_reason || ''
-        }));
+        const seenCombined = new Set();
+        const result = [];
+        fails.forEach(f => {
+          if (f.is_combined && f.combined_title) {
+            if (seenCombined.has(f.combined_title)) return;
+            seenCombined.add(f.combined_title);
+            result.push({
+              name: f.combined_title,
+              code: f.code,
+              total: f.combined_total !== null && f.combined_total !== undefined ? f.combined_total : f.total,
+              grade: f.letter_grade || 'F',
+              written: f.written,
+              mcq: f.mcq,
+              practical: f.practical,
+              reason: f.fail_reason || ''
+            });
+          } else {
+            result.push({
+              name: f.subject_name || f.name_bn || f.code,
+              code: f.code,
+              total: f.total !== null && f.total !== undefined ? f.total : '',
+              grade: f.letter_grade || 'F',
+              written: f.written,
+              mcq: f.mcq,
+              practical: f.practical,
+              reason: f.fail_reason || ''
+            });
+          }
+        });
+        return result;
       }
     }
     if (Array.isArray(st.failed_subjects) && st.failed_subjects.length > 0) {
@@ -3186,11 +3254,11 @@ export function ResultPanel({ sub, userRole }) {
     return getStudentTranscriptSubjects(currentStudentResult);
   }, [currentStudentResult]);
 
-  const hasBanglaPair = isSSC && 
+  const hasBanglaPair = 
     transcriptSubjects.some(s => String(s.code) === '101') && 
     transcriptSubjects.some(s => String(s.code) === '102');
 
-  const hasEnglishPair = isSSC && 
+  const hasEnglishPair = 
     transcriptSubjects.some(s => String(s.code) === '107') && 
     transcriptSubjects.some(s => String(s.code) === '108');
 
@@ -3206,8 +3274,8 @@ export function ResultPanel({ sub, userRole }) {
   const generateStudentMarksheetHtml = (st) => {
     if (!st) return '';
     const subs = getStudentTranscriptSubjects(st);
-    const hasBp = isSSC && subs.some(s => String(s.code) === '101') && subs.some(s => String(s.code) === '102');
-    const hasEp = isSSC && subs.some(s => String(s.code) === '107') && subs.some(s => String(s.code) === '108');
+    const hasBp = subs.some(s => String(s.code) === '101') && subs.some(s => String(s.code) === '102');
+    const hasEp = subs.some(s => String(s.code) === '107') && subs.some(s => String(s.code) === '108');
 
     const s101 = subs.find(s => String(s.code) === '101');
     const s102 = subs.find(s => String(s.code) === '102');
@@ -4604,7 +4672,7 @@ export function ResultPanel({ sub, userRole }) {
               <p className="pattern-desc">
                 {isSSC
                   ? '৯ম ও ১০ম শ্রেণি: আবশ্যিক বিষয়সমূহ + বিজ্ঞান, মানবিক, ব্যবসায় শিক্ষা বিভাগভিত্তিক ৩টি মূল বিষয় + ৪র্থ বিষয় (ঐচ্ছিক)। পূর্ণমান ১৩০০।'
-                  : '৬ষ্ঠ থেকে ৮ম শ্রেণি: বাংলা, ইংরেজি, গণিত, বিজ্ঞান, বাবিপ, ধর্ম, আইসিটি এবং সহায়ক বিষয়। লিখিত (CQ), MCQ ও ব্যবহারিকে পৃথক পাস প্রযোজ্য।'}
+                  : '৬ষ্ঠ থেকে ৮ম শ্রেণি: বাংলা (১ম ১০০ + ২য় ৫০ = ১৫০), ইংরেজি (১ম ১০০ + ২য় ৫০ = ১৫০), গণিত, বিজ্ঞান, বাবিপ, ধর্ম, আইসিটি ও সহায়ক ৪র্থ বিষয়। বাংলা ও ইংরেজি উভয় পত্র মিলিয়ে ১৫০ নম্বরে সম্মিলিত পাস (৫০) ও গ্রেড নির্ধারিত।'}
               </p>
             </div>
             <button
@@ -4995,10 +5063,10 @@ export function ResultPanel({ sub, userRole }) {
             <div className="grading-policy-card">
               <h4>📋 মূল্যায়ন নীতি (৬ষ্ঠ - ৮ম শ্রেণি)</h4>
               <ul className="policy-list">
-                <li><b>সকল বিষয়ে পাস:</b> সকল আবশ্যিক বিষয়ে পৃথকভাবে ন্যূনতম ৩৩% নম্বর পেয়ে উত্তীর্ণ হওয়া বাধ্যতামূলক।</li>
-                <li><b>সামগ্রিক জিপিএ:</b> <code>জিপিএ = সকল বিষয়ের গ্রেড পয়েন্ট যোগফল ÷ মোট বিষয়ের সংখ্যা</code>।</li>
-                <li><b>এক বিষয়ে ফেল করলে:</b> যেকোনো একটি বিষয়ে 'F' গ্রেড পেলে শিক্ষার্থীর সামগ্রিক ফলাফল 'অকৃতকার্য' (GPA 0.00) হিসেবে গণ্য হবে।</li>
-                <li><b>পৃথক পাস নিয়ম:</b> সৃজনশীল (CQ), বহুনির্বাচনি (MCQ) এবং ব্যবহারিক (Practical) অংশে পৃথকভাবে ন্যূনতম ৩৩% নম্বর অর্জন করতে হবে।</li>
+                <li><b>বাংলা (১৫০ নম্বর — ১ম ১০০ + ২য় ৫০):</b> উভয় পত্র মিলিয়ে ১৫০ নম্বরে CQ পাস ৩৫, MCQ পাস ১৫ এবং মোট পাস ৫০ নম্বর; ১৫০ নম্বরের শতাংশ অনুযায়ী সম্মিলিত গ্রেড ও GP নির্ধারিত।</li>
+                <li><b>ইংরেজি (১৫০ নম্বর — ১ম ১০০ + ২য় ৫০):</b> উভয় পত্র মিলিয়ে ১৫০ নম্বরে সর্বমোট পাস ৫০ নম্বর; ১৫০ নম্বরের শতাংশ অনুযায়ী সম্মিলিত গ্রেড ও GP নির্ধারিত।</li>
+                <li><b>সকল মূল বিষয়ে পাস:</b> বাংলা (সম্মিলিত), ইংরেজি (সম্মিলিত) ও অন্যান্য আবশ্যিক বিষয়ে পৃথকভাবে ন্যূনতম ৩৩% নম্বর (CQ, MCQ, Practical) পেয়ে পাস বাধ্যতামূলক।</li>
+                <li><b>৪র্থ বিষয় (কৃষি / গার্হস্থ্য):</b> ঐচ্ছিক বিষয়ে জিপিএ ২.০০ এর অতিরিক্ত পয়েন্ট মূল জিপিএ-তে যোগ হবে এবং ঐচ্ছিক বিষয়ে ফেল সামগ্রিক ফলে প্রভাব ফেলবে না।</li>
               </ul>
             </div>
           </div>
@@ -5028,7 +5096,7 @@ export function ResultPanel({ sub, userRole }) {
               <b>শিক্ষাবর্ষ:</b> {toBnDigits(selectedYear)} | <b>শ্রেণি:</b> শ্রেণি {toBnDigits(className)}
             </div>
             <div className="proc-info-line">
-              <b>মূল্যায়ন নীতি:</b> {isSSC ? '৪র্থ বিষয়ের অতিরিক্ত পয়েন্ট বোনাস প্রযোজ্য' : 'সকল আবশ্যিক বিষয়ে পৃথক পাস প্রযোজ্য'}
+              <b>মূল্যায়ন নীতি:</b> {isSSC ? 'বাংলা ও ইংরেজি ২০০ নম্বরে সম্মিলিত মূল্যায়ন + ৪র্থ বিষয় বোনাস' : 'বাংলা ও ইংরেজি ১৫০ নম্বরে (১ম ১০০ + ২য় ৫০) সম্মিলিত মূল্যায়ন + ৪র্থ বিষয় বোনাস'}
             </div>
 
             <button
@@ -5500,11 +5568,13 @@ export function ResultPanel({ sub, userRole }) {
             </div>
           </div>
 
-          {isSSC && (
-            <div style={{ padding: '8px 16px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', marginBottom: '12px', fontSize: '13px', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span>📌 <b>৯ম ও ১০ম শ্রেণি বোর্ড গ্রেডিং নিয়ম:</b> বাংলা (১ম ও ২য় পত্র মিলিয়ে CQ পাস ৪৬, MCQ পাস ২০, মোট পাস ৬৬) এবং ইংরেজি (১ম ও ২য় পত্র মিলিয়ে মোট পাস ৬৬)। উভয় পত্রের সমন্বিত নম্বরের ভিত্তিতে গ্রেড ও জিপিএ নির্ধারিত।</span>
-            </div>
-          )}
+          <div style={{ padding: '8px 16px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', marginBottom: '12px', fontSize: '13px', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {isSSC ? (
+              <span>📌 <b>৯ম ও ১০ম শ্রেণি বোর্ড গ্রেডিং নিয়ম:</b> বাংলা (১ম ও ২য় পত্র মিলিয়ে ২০০ নম্বরে CQ পাস ৪৬, MCQ পাস ২০, মোট পাস ৬৬) এবং ইংরেজি (১ম ও ২য় পত্র মিলিয়ে ২০০ নম্বরে মোট পাস ৬৬)। উভয় পত্রের সমন্বিত নম্বরের ভিত্তিতে গ্রেড ও জিপিএ নির্ধারিত।</span>
+            ) : (
+              <span>📌 <b>৬ষ্ঠ - ৮ম শ্রেণি বোর্ড গ্রেডিং নিয়ম:</b> বাংলা (১ম ১০০ + ২য় ৫০ = ১৫০ নম্বরে CQ পাস ৩৫, MCQ পাস ১৫, মোট পাস ৫০) এবং ইংরেজি (১ম ১০০ + ২য় ৫০ = ১৫০ নম্বরে মোট পাস ৫০)। উভয় পত্রের সমন্বিত ১৫০ নম্বরের শতাংশের ভিত্তিতে গ্রেড ও জিপিএ নির্ধারিত।</span>
+            )}
+          </div>
 
           <div className="tabulation-matrix-container">
             <table className="tabulation-table">
@@ -5556,6 +5626,7 @@ export function ResultPanel({ sub, userRole }) {
                         else if (String(found.code) === '112') tag = <span style={{ fontSize: '9px', color: '#b45309', display: 'block', fontWeight: 600 }}>হিন্দু</span>;
                         else if (String(found.code) === '126') tag = <span style={{ fontSize: '9px', color: '#1d4ed8', display: 'block', fontWeight: 600 }}>উ: গণিত</span>;
                         else if (String(found.code) === '134') tag = <span style={{ fontSize: '9px', color: '#15803d', display: 'block', fontWeight: 600 }}>কৃষি</span>;
+                        else if (String(found.code) === '151') tag = <span style={{ fontSize: '9px', color: '#be185d', display: 'block', fontWeight: 600 }}>গার্হস্থ্য</span>;
                       }
                       return (
                         <React.Fragment key={`${st.id}-${colDef.code}`}>

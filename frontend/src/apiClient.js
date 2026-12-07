@@ -225,7 +225,7 @@ import {
 } from './mockData.js';
 import { saveTeacherCustomPhoto, getTeacherCustomPhoto, compressImageToDataUrl, isAssistantHeadPhoto } from './photoStorage.js';
 import { getSupabaseConfig, supabaseRequest, pushKeyToCloud, recordStudentDeletions, clearStudentDeletions } from './supabaseClient.js';
-import { processClassResults, generateResultAnalytics, toBnDigits, areExamsEquivalent } from './boardExamEngine.js';
+import { processClassResults, generateResultAnalytics, toBnDigits, areExamsEquivalent, healDhakaBoardSubjects } from './boardExamEngine.js';
 import { DEFAULT_CLASS_ROUTINES, DEFAULT_EXAM_ROUTINES, DEFAULT_PERIODS } from './routineData.js';
 import { SEED_BOOKS, SEED_LOANS, SEED_DAMAGED } from './libraryData.js';
 
@@ -248,6 +248,23 @@ try {
   }
 } catch { }
 
+
+const getCanonicalSubjects = () => {
+  const raw = getLocalStore('subjects', MOCK_SUBJECTS);
+  const healed = healDhakaBoardSubjects(raw, MOCK_SUBJECTS);
+  if (healed !== raw) {
+    setLocalStore('subjects', healed);
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('magra_db_results_') && (k.endsWith('_6') || k.endsWith('_7') || k.endsWith('_8'))) {
+          localStorage.removeItem(k);
+        }
+      }
+    } catch { }
+  }
+  return healed;
+};
 
 // Religion normalization helper
 export function normalizeReligion(raw) {
@@ -2528,11 +2545,7 @@ function handleMockRequest(path, opts = {}) {
   if (cleanPath === '/subjects') {
     const cls = params.get('class_name');
     const dept = params.get('department') || params.get('group');
-    let subs = getLocalStore('subjects', MOCK_SUBJECTS);
-    if (!Array.isArray(subs) || subs.length < 20) {
-      subs = MOCK_SUBJECTS;
-      setLocalStore('subjects', subs);
-    }
+    let subs = getCanonicalSubjects();
     if (cls) {
       subs = subs.filter(s => !s.class_name || String(s.class_name) === String(cls));
     }
@@ -2559,7 +2572,7 @@ function handleMockRequest(path, opts = {}) {
     }
     const stored = getLocalStore('exam_subjects_' + examId, []);
     if (stored.length) return stored;
-    return getLocalStore('subjects', MOCK_SUBJECTS);
+    return getCanonicalSubjects();
   }
 
   if (cleanPath === '/grading-schemes') {
@@ -3130,8 +3143,7 @@ function handleMockRequest(path, opts = {}) {
     }
 
     const students = getLocalStore('students', MOCK_STUDENTS);
-    let subs = getLocalStore('subjects', MOCK_SUBJECTS);
-    if (!Array.isArray(subs) || subs.length < 20) subs = MOCK_SUBJECTS;
+    let subs = getCanonicalSubjects();
     const allMarks = sanitizeAndRepairMarks(getLocalStore('marks', AUTHENTIC_TEST_MARKS), students, exams);
     setLocalStore('marks', allMarks);
     const examMarks = allMarks.filter(m => String(m.exam_id) === String(examId) || areExamsEquivalent(m.exam_id, examId, exams));
@@ -3271,8 +3283,7 @@ function handleMockRequest(path, opts = {}) {
     }
     if (!processed || !Array.isArray(processed) || !processed.length) {
       const students = getLocalStore('students', MOCK_STUDENTS);
-      let subs = getLocalStore('subjects', MOCK_SUBJECTS);
-      if (!Array.isArray(subs) || subs.length < 20) subs = MOCK_SUBJECTS;
+      let subs = getCanonicalSubjects();
       let exams = getLocalStore('exams', MOCK_EXAMS);
       const allMarks = sanitizeAndRepairMarks(getLocalStore('marks', AUTHENTIC_TEST_MARKS), students, exams);
       setLocalStore('marks', allMarks);
@@ -3301,8 +3312,7 @@ function handleMockRequest(path, opts = {}) {
     }
     if (!processed || !Array.isArray(processed) || !processed.length) {
       const students = getLocalStore('students', MOCK_STUDENTS);
-      let subs = getLocalStore('subjects', MOCK_SUBJECTS);
-      if (!Array.isArray(subs) || subs.length < 20) subs = MOCK_SUBJECTS;
+      let subs = getCanonicalSubjects();
       let exams = getLocalStore('exams', MOCK_EXAMS);
       const allMarks = sanitizeAndRepairMarks(getLocalStore('marks', AUTHENTIC_TEST_MARKS), students, exams);
       setLocalStore('marks', allMarks);
@@ -3314,7 +3324,7 @@ function handleMockRequest(path, opts = {}) {
         setLocalStore(`results_${examId}_১০ম`, processed);
       }
     }
-    let subs = getLocalStore('subjects', MOCK_SUBJECTS);
+    let subs = getCanonicalSubjects();
     return generateResultAnalytics(processed, subs);
   }
   // 10. Student Promotion and SSC Form Fill-up Endpoints
@@ -3834,7 +3844,7 @@ function handleMockRequest(path, opts = {}) {
     const cls = params.get('class_name') || '6';
     const subId = params.get('subject_id');
     const students = getLocalStore('students', MOCK_STUDENTS);
-    const subjects = getLocalStore('subjects', MOCK_SUBJECTS);
+    const subjects = getCanonicalSubjects();
     const marks = getLocalStore('marks', MOCK_MARKS);
 
     const sub = subjects.find(s => String(s.id) === String(subId) || String(s.code) === String(subId)) || subjects[0] || {
@@ -3969,7 +3979,7 @@ function handleMockRequest(path, opts = {}) {
     }
 
     if (type === 'marksheet' || type === 'progress_report') {
-      let subs = getLocalStore('subjects', MOCK_SUBJECTS);
+      let subs = getCanonicalSubjects();
       const studentClass = student?.class_name || cls;
       const classSubs = subs.filter(s => !s.class_name || String(s.class_name) === String(studentClass));
       const marks = classSubs.slice(0, 8).map((sub, i) => ({
