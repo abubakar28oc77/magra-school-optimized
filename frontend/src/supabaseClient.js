@@ -140,8 +140,13 @@ const INSTANT_SYNC_KEYS = new Set([
   'magra_finance_fees',
   'magra_finance_deposits',
   'magra_finance_incomes',
-  'magra_db_students'
+  'magra_db_students',
+  'magra_db_marks'
 ]);
+
+export function markLocalMutation(key) {
+  if (key) lastLocalMutationAt[key] = Date.now();
+}
 
 function getDeletedStorageKey(storeKey) {
   return `${storeKey}_deleted_ids`;
@@ -634,6 +639,84 @@ export async function pullAllFromCloud() {
           }
 
           if (localHasUnsynced || merged.length !== cloudArr.length) {
+            pushKeyToCloud(r.key, merged);
+          }
+          return;
+        }
+
+        // Smart timestamp & value merge for marks so uploaded CSV / manual marks NEVER get wiped by stale cloud pulls
+        if (r.key === 'magra_db_marks' && Array.isArray(r.value)) {
+          if (shouldSkipPullOverwrite(r.key, pullStartedAt)) return;
+
+          let localArr = [];
+          try {
+            if (cur) localArr = JSON.parse(cur);
+          } catch { localArr = []; }
+          if (!Array.isArray(localArr)) localArr = [];
+
+          const getMarkKey = (m) => {
+            if (!m) return '';
+            const ex = String(m.exam_id || '').trim().toLowerCase();
+            const st = String(m.student_id || m.student_code || '').trim().toLowerCase();
+            const sub = String(m.subject_code || m.subject_id || '')
+              .replace(/^sub-(?:10|9|8|7|6)-|^sub-/i, '')
+              .replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d))
+              .trim();
+            return (ex && st && sub) ? `${ex}_${st}_${sub}` : '';
+          };
+          const hasPos = (m) => Boolean(m && !m.absent && (Number(m.total) > 0 || Number(m.written) > 0 || Number(m.mcq) > 0 || Number(m.practical) > 0));
+
+          const mergedMap = new Map();
+          const cloudKeySet = new Set();
+          r.value.forEach(cm => {
+            if (!cm || cm.is_auto_seed) return;
+            const k = getMarkKey(cm);
+            if (!k) return;
+            cloudKeySet.add(k);
+            mergedMap.set(k, cm);
+          });
+
+          let localHasUnsynced = false;
+          localArr.forEach(lm => {
+            if (!lm || lm.is_auto_seed) return;
+            const k = getMarkKey(lm);
+            if (!k) return;
+            const cm = mergedMap.get(k);
+            if (!cm) {
+              mergedMap.set(k, lm);
+              localHasUnsynced = true;
+              return;
+            }
+            const lHas = hasPos(lm);
+            const cHas = hasPos(cm);
+            const lTs = lm.updated_at ? (Date.parse(lm.updated_at) || 0) : 0;
+            const cTs = cm.updated_at ? (Date.parse(cm.updated_at) || 0) : 0;
+            if ((lHas && !cHas) || (lTs > cTs && !(cHas && !lHas)) || (lTs === cTs && lHas && (Number(lm.total) || 0) >= (Number(cm.total) || 0))) {
+              mergedMap.set(k, lm);
+              if (!cloudKeySet.has(k) || lTs > cTs || (lHas && !cHas)) {
+                localHasUnsynced = true;
+              }
+            }
+          });
+
+          const merged = Array.from(mergedMap.values());
+          const mergedStr = JSON.stringify(merged);
+          if (cur !== mergedStr) {
+            try { localStorage.setItem(r.key, mergedStr); } catch { }
+            try {
+              for (let i = localStorage.length - 1; i >= 0; i--) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith('magra_db_results_')) {
+                  localStorage.removeItem(k);
+                }
+              }
+            } catch { }
+            updatedAny = true;
+            window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: r.key } }));
+            window.dispatchEvent(new CustomEvent('magra_marks_updated'));
+          }
+
+          if (localHasUnsynced) {
             pushKeyToCloud(r.key, merged);
           }
           return;

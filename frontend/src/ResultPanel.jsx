@@ -193,6 +193,7 @@ export function ResultPanel({ sub, userRole }) {
 
   // Processed Results (Merit, Tabulation, Marksheet)
   const [processedResults, setProcessedResults] = useState([]);
+  const [marksSyncTick, setMarksSyncTick] = useState(0);
   const [selectedStudentIndex, setSelectedStudentIndex] = useState(0);
   const [analysis, setAnalysis] = useState(null);
   const [showBatchPrintDrawer, setShowBatchPrintDrawer] = useState(false);
@@ -271,7 +272,7 @@ export function ResultPanel({ sub, userRole }) {
           if (reqType === 'half_yearly') {
             targetExam = cleanList.find(e => (e.name_bn && e.name_bn.includes('অর্ধ')) || (e.exam_type && e.exam_type.includes('অর্ধ')));
           } else if (reqType === 'annual') {
-            targetExam = cleanList.find(e => (e.name_bn && e.name_bn.includes('বার্ষিক')) || (e.exam_type && e.exam_type.includes('বার্ষিক')));
+            targetExam = cleanList.find(e => (e.name_bn && e.name_bn.includes('বার্ষিক') && !e.name_bn.includes('অর্ধ')) || (e.exam_type && e.exam_type.includes('বার্ষিক') && !e.exam_type.includes('অর্ধ')));
           } else if (reqType === 'pre_test') {
             targetExam = cleanList.find(e => (e.name_bn && e.name_bn.includes('প্রাক')) || (e.exam_type && e.exam_type.includes('প্রাক')));
           } else if (reqType === 'test') {
@@ -315,12 +316,18 @@ export function ResultPanel({ sub, userRole }) {
       if (!e.detail || e.detail.key === 'magra_db_exams' || e.detail.key === 'magra_db_marks') {
         loadMasterData();
       }
+      if (e.detail && e.detail.key === 'magra_db_marks') {
+        setMarksSyncTick(t => t + 1);
+      }
     };
+    const handleMarksUpdated = () => setMarksSyncTick(t => t + 1);
     window.addEventListener('magra_data_sync', handleSync);
     window.addEventListener('magra_exams_updated', loadMasterData);
+    window.addEventListener('magra_marks_updated', handleMarksUpdated);
     return () => {
       window.removeEventListener('magra_data_sync', handleSync);
       window.removeEventListener('magra_exams_updated', loadMasterData);
+      window.removeEventListener('magra_marks_updated', handleMarksUpdated);
     };
   }, []);
 
@@ -2341,11 +2348,13 @@ export function ResultPanel({ sub, userRole }) {
         }
         if (csvExamName) {
           const isPre = csvExamName.includes('প্রাক');
+          const isHalf = csvExamName.includes('অর্ধ');
           const matchedEx = exams.find(e => {
             if (!e) return false;
             const bn = e.name_bn || '';
-            if (isPre) return bn.includes('প্রাক');
-            return !bn.includes('প্রাক') && (bn === csvExamName || bn.includes(csvExamName) || csvExamName.includes(bn));
+            if (isPre !== bn.includes('প্রাক')) return false;
+            if (isHalf !== bn.includes('অর্ধ')) return false;
+            return bn === csvExamName || bn.includes(csvExamName) || csvExamName.includes(bn);
           });
           if (matchedEx) {
             effectiveExamId = matchedEx.id;
@@ -3098,7 +3107,7 @@ export function ResultPanel({ sub, userRole }) {
     if (['merit', 'failed_list', 'tabulation', 'marksheet', 'analysis', 'processing'].includes(tab) && selectedExam) {
       loadProcessedResults(true);
     }
-  }, [tab, selectedExam, className, department]);
+  }, [tab, selectedExam, className, department, marksSyncTick]);
 
   useEffect(() => {
     setSelectedStudentIndex(0);

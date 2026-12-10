@@ -125,7 +125,7 @@ export function areExamsEquivalent(id1, id2, exams = []) {
           }
         });
       }
-    } catch (_) {}
+    } catch (_) { }
   }
   STANDARD_FALLBACK_EXAMS.forEach(fe => {
     if (!allExams.some(e => e && String(e.id).toLowerCase() === String(fe.id).toLowerCase())) {
@@ -151,6 +151,7 @@ export function areExamsEquivalent(id1, id2, exams = []) {
 
   const isHalf1 = name1.includes('অর্ধ') || s1.includes('half');
   const isHalf2 = name2.includes('অর্ধ') || s2.includes('half');
+  if (isHalf1 !== isHalf2) return false;
   if (isHalf1 && isHalf2) return true;
 
   const isAnn1 = name1.includes('বার্ষিক') || s1.includes('annual');
@@ -196,14 +197,14 @@ export function getFinalGradeFromGpa(gpaNum) {
  */
 export function calculateSubjectGrade(subject, markRecord = {}) {
   const full = Number(subject.full_marks) || 100;
-  
+
   const hasMarks = Number(markRecord?.written) > 0 || Number(markRecord?.mcq) > 0 || Number(markRecord?.practical) > 0 || Number(markRecord?.total) > 0;
   const isExplicitAbsent = !hasMarks && markRecord && (
-    markRecord.absent === true || 
-    markRecord.absent === 'true' || 
-    markRecord.absent === 'yes' || 
-    markRecord.absent === 'হ্যাঁ' || 
-    markRecord.absent === 1 || 
+    markRecord.absent === true ||
+    markRecord.absent === 'true' ||
+    markRecord.absent === 'yes' ||
+    markRecord.absent === 'হ্যাঁ' ||
+    markRecord.absent === 1 ||
     markRecord.absent === '1'
   );
 
@@ -535,11 +536,11 @@ export function getStudentApplicableSubjects(student, allSubjects, marksMap = nu
 
   if (isScience) {
     const explicit = (
-      student.fourth_subject || 
-      student.fourth_subject_code || 
-      student.optional_subject || 
-      student.optional_subject_name || 
-      student.elective_subject || 
+      student.fourth_subject ||
+      student.fourth_subject_code ||
+      student.optional_subject ||
+      student.optional_subject_name ||
+      student.elective_subject ||
       ''
     ).toString().toLowerCase();
 
@@ -551,19 +552,19 @@ export function getStudentApplicableSubjects(student, allSubjects, marksMap = nu
       // Check if student has marks in 134 vs 126
       const sId = student.id;
       const stRollId = student.student_id;
-      const rec134 = (sId && marksMap.get(`${sId}_134`)) || 
-                     (stRollId && marksMap.get(`${stRollId}_134`)) ||
-                     (sId && marksMap.get(`${sId}_sub-10-134-sci`)) ||
-                     (stRollId && marksMap.get(`${stRollId}_sub-10-134-sci`)) ||
-                     (sId && marksMap.get(`${sId}_sub-9-134-sci`)) ||
-                     (stRollId && marksMap.get(`${stRollId}_sub-9-134-sci`));
+      const rec134 = (sId && marksMap.get(`${sId}_134`)) ||
+        (stRollId && marksMap.get(`${stRollId}_134`)) ||
+        (sId && marksMap.get(`${sId}_sub-10-134-sci`)) ||
+        (stRollId && marksMap.get(`${stRollId}_sub-10-134-sci`)) ||
+        (sId && marksMap.get(`${sId}_sub-9-134-sci`)) ||
+        (stRollId && marksMap.get(`${stRollId}_sub-9-134-sci`));
 
-      const rec126 = (sId && marksMap.get(`${sId}_126`)) || 
-                     (stRollId && marksMap.get(`${stRollId}_126`)) ||
-                     (sId && marksMap.get(`${sId}_sub-10-126`)) ||
-                     (stRollId && marksMap.get(`${stRollId}_sub-10-126`)) ||
-                     (sId && marksMap.get(`${sId}_sub-9-126`)) ||
-                     (stRollId && marksMap.get(`${stRollId}_sub-9-126`));
+      const rec126 = (sId && marksMap.get(`${sId}_126`)) ||
+        (stRollId && marksMap.get(`${stRollId}_126`)) ||
+        (sId && marksMap.get(`${sId}_sub-10-126`)) ||
+        (stRollId && marksMap.get(`${stRollId}_sub-10-126`)) ||
+        (sId && marksMap.get(`${sId}_sub-9-126`)) ||
+        (stRollId && marksMap.get(`${stRollId}_sub-9-126`));
 
       const has134 = rec134 && !rec134.absent && (Number(rec134.total) > 0 || Number(rec134.written) > 0 || Number(rec134.mcq) > 0 || Number(rec134.practical) > 0);
       const has126 = rec126 && !rec126.absent && (Number(rec126.total) > 0 || Number(rec126.written) > 0 || Number(rec126.mcq) > 0 || Number(rec126.practical) > 0);
@@ -582,11 +583,11 @@ export function getStudentApplicableSubjects(student, allSubjects, marksMap = nu
   let chosenHumanitiesFourthCode = '134'; // Default Agriculture Studies
   if (isHumanities) {
     const explicit = (
-      student.fourth_subject || 
-      student.fourth_subject_code || 
-      student.optional_subject || 
-      student.optional_subject_name || 
-      student.elective_subject || 
+      student.fourth_subject ||
+      student.fourth_subject_code ||
+      student.optional_subject ||
+      student.optional_subject_name ||
+      student.elective_subject ||
       ''
     ).toString().toLowerCase();
 
@@ -595,12 +596,12 @@ export function getStudentApplicableSubjects(student, allSubjects, marksMap = nu
     } else if (marksMap) {
       const sId = student.id;
       const stRollId = student.student_id;
-      const rec151 = (sId && marksMap.get(`${sId}_151`)) || 
-                     (stRollId && marksMap.get(`${stRollId}_151`)) ||
-                     (sId && marksMap.get(`${sId}_sub-10-151-hum`)) ||
-                     (stRollId && marksMap.get(`${stRollId}_sub-10-151-hum`)) ||
-                     (sId && marksMap.get(`${sId}_sub-9-151-hum`)) ||
-                     (stRollId && marksMap.get(`${stRollId}_sub-9-151-hum`));
+      const rec151 = (sId && marksMap.get(`${sId}_151`)) ||
+        (stRollId && marksMap.get(`${stRollId}_151`)) ||
+        (sId && marksMap.get(`${sId}_sub-10-151-hum`)) ||
+        (stRollId && marksMap.get(`${stRollId}_sub-10-151-hum`)) ||
+        (sId && marksMap.get(`${sId}_sub-9-151-hum`)) ||
+        (stRollId && marksMap.get(`${stRollId}_sub-9-151-hum`));
       const has151 = rec151 && !rec151.absent && (Number(rec151.total) > 0 || Number(rec151.written) > 0 || Number(rec151.mcq) > 0 || Number(rec151.practical) > 0);
       if (has151) chosenHumanitiesFourthCode = '151';
     }
@@ -637,7 +638,7 @@ export function getStudentApplicableSubjects(student, allSubjects, marksMap = nu
         const stRollId = String(student.student_id || '').toLowerCase();
         const sRoll = String(student.roll_no !== undefined && student.roll_no !== null ? student.roll_no : '');
         const rec140 = marksMap && (
-          marksMap.get(`${sId}_140`) || 
+          marksMap.get(`${sId}_140`) ||
           marksMap.get(`${stRollId}_140`) ||
           marksMap.get(`${sId}_sub-10-140`) ||
           marksMap.get(`${stRollId}_sub-10-140`) ||
@@ -672,7 +673,7 @@ export function processClassResults(students, subjects, marksList, className, ex
   const targetNorm = normalizeClassCode(className);
   const isSSC = ['9', '10'].includes(targetNorm);
   const classStudents = (students || []).filter(s => s && (String(s.class_name) === String(className) || normalizeClassCode(s.class_name) === targetNorm));
-  
+
   // Build lookup map for marks: `${exam_id}_${student_id}_${subject_id}`
   const marksMap = new Map();
   const hasValidMarks = (r) => r && !r.absent && (Number(r.total) > 0 || Number(r.written) > 0 || Number(r.mcq) > 0 || Number(r.practical) > 0);
@@ -715,8 +716,8 @@ export function processClassResults(students, subjects, marksList, className, ex
       let sRoll = String(m.roll_no !== undefined && m.roll_no !== null ? m.roll_no : '').trim();
 
       if (!sRoll || !sDept) {
-        const foundSt = classStudents.find(st => 
-          String(st.id || '').toLowerCase() === sId || 
+        const foundSt = classStudents.find(st =>
+          String(st.id || '').toLowerCase() === sId ||
           (m.student_code && String(st.student_id || '').toLowerCase() === String(m.student_code).toLowerCase())
         );
         if (foundSt) {
@@ -784,24 +785,24 @@ export function processClassResults(students, subjects, marksList, className, ex
 
       const isWalid = isSci && (sRoll === '38' || sId.includes('sci-37') || sId.includes('sci-38'));
 
-      return marksMap.get(`${sId}_${sub.id}`) || 
-             marksMap.get(`${stRollId}_${sub.id}`) ||
-             marksMap.get(`${sId}_${sCode}`) ||
-             marksMap.get(`${stRollId}_${sCode}`) ||
-             marksMap.get(`${sId}_${sCodeNorm}`) ||
-             marksMap.get(`${stRollId}_${sCodeNorm}`) ||
-             (isWalid ? marksMap.get(`stu-10-sci-38_${sub.id}`) : null) ||
-             (isWalid ? marksMap.get(`stu-10-sci-38_${sCode}`) : null) ||
-             (isWalid ? marksMap.get(`stu-10-sci-38_${sCodeNorm}`) : null) ||
-             (isWalid ? marksMap.get(`stu-10-sci-37_${sub.id}`) : null) ||
-             (isWalid ? marksMap.get(`stu-10-sci-37_${sCode}`) : null) ||
-             (isWalid ? marksMap.get(`stu-10-sci-37_${sCodeNorm}`) : null) ||
-             (deptPrefix && sRoll ? marksMap.get(`${deptPrefix}_${sRoll}_${sub.id}`) : null) ||
-             (deptPrefix && sRoll ? marksMap.get(`${deptPrefix}_${sRoll}_${sCode}`) : null) ||
-             (deptPrefix && sRoll ? marksMap.get(`${deptPrefix}_${sRoll}_${sCodeNorm}`) : null) ||
-             (!isHum && !isBs && sRoll ? marksMap.get(`${sRoll}_${sub.id}`) : null) ||
-             (!isHum && !isBs && sRoll ? marksMap.get(`${sRoll}_${sCode}`) : null) ||
-             (!isHum && !isBs && sRoll ? marksMap.get(`${sRoll}_${sCodeNorm}`) : null) || null;
+      return marksMap.get(`${sId}_${sub.id}`) ||
+        marksMap.get(`${stRollId}_${sub.id}`) ||
+        marksMap.get(`${sId}_${sCode}`) ||
+        marksMap.get(`${stRollId}_${sCode}`) ||
+        marksMap.get(`${sId}_${sCodeNorm}`) ||
+        marksMap.get(`${stRollId}_${sCodeNorm}`) ||
+        (isWalid ? marksMap.get(`stu-10-sci-38_${sub.id}`) : null) ||
+        (isWalid ? marksMap.get(`stu-10-sci-38_${sCode}`) : null) ||
+        (isWalid ? marksMap.get(`stu-10-sci-38_${sCodeNorm}`) : null) ||
+        (isWalid ? marksMap.get(`stu-10-sci-37_${sub.id}`) : null) ||
+        (isWalid ? marksMap.get(`stu-10-sci-37_${sCode}`) : null) ||
+        (isWalid ? marksMap.get(`stu-10-sci-37_${sCodeNorm}`) : null) ||
+        (deptPrefix && sRoll ? marksMap.get(`${deptPrefix}_${sRoll}_${sub.id}`) : null) ||
+        (deptPrefix && sRoll ? marksMap.get(`${deptPrefix}_${sRoll}_${sCode}`) : null) ||
+        (deptPrefix && sRoll ? marksMap.get(`${deptPrefix}_${sRoll}_${sCodeNorm}`) : null) ||
+        (!isHum && !isBs && sRoll ? marksMap.get(`${sRoll}_${sub.id}`) : null) ||
+        (!isHum && !isBs && sRoll ? marksMap.get(`${sRoll}_${sCode}`) : null) ||
+        (!isHum && !isBs && sRoll ? marksMap.get(`${sRoll}_${sCodeNorm}`) : null) || null;
     };
 
     // Combined Bangla (101+102) & Combined English (107+108) for BOTH:
@@ -809,17 +810,17 @@ export function processClassResults(students, subjects, marksList, className, ex
     // - Classes 6-8 (JSC): Full 150 each (1st 100 + 2nd 50 Written, 0 MCQ) -> Total>=50 ONLY (no separate CQ/MCQ pass)
     const rules = isSSC
       ? {
-          separateCqMcqPass: true,
-          banglaFull: 200, banglaCQPass: 46, banglaMCQPass: 20, banglaTotalPass: 66,
-          p2Full: 100, p2WrittenMax: 70, p2McqMax: 30, deptDefault: 'আবশ্যিক',
-          englishFull: 200, englishTotalPass: 66, eng2Full: 100, eng2WrittenMax: 100
-        }
+        separateCqMcqPass: true,
+        banglaFull: 200, banglaCQPass: 46, banglaMCQPass: 20, banglaTotalPass: 66,
+        p2Full: 100, p2WrittenMax: 70, p2McqMax: 30, deptDefault: 'আবশ্যিক',
+        englishFull: 200, englishTotalPass: 66, eng2Full: 100, eng2WrittenMax: 100
+      }
       : {
-          separateCqMcqPass: false,
-          banglaFull: 150, banglaCQPass: 0, banglaMCQPass: 0, banglaTotalPass: 50,
-          p2Full: 50, p2WrittenMax: 50, p2McqMax: 0, deptDefault: 'সাধারণ',
-          englishFull: 150, englishTotalPass: 50, eng2Full: 50, eng2WrittenMax: 50
-        };
+        separateCqMcqPass: false,
+        banglaFull: 150, banglaCQPass: 0, banglaMCQPass: 0, banglaTotalPass: 50,
+        p2Full: 50, p2WrittenMax: 50, p2McqMax: 0, deptDefault: 'সাধারণ',
+        englishFull: 150, englishTotalPass: 50, eng2Full: 50, eng2WrittenMax: 50
+      };
 
     const sub101 = applicableSubjects.find(s => String(s.code) === '101');
     const sub102 = applicableSubjects.find(s => String(s.code) === '102');
@@ -1111,7 +1112,7 @@ export function generateResultAnalytics(processedResults, subjects) {
   const passed = processedResults.filter(s => s.is_pass).length;
   const failed = total - passed;
   const passRate = total > 0 ? ((passed / total) * 100).toFixed(1) : '0.0';
-  
+
   const gpaSum = processedResults.reduce((acc, s) => acc + (Number(s.gpa) || 0), 0);
   const avgGpa = total > 0 ? (gpaSum / total).toFixed(2) : '0.00';
 

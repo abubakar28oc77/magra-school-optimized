@@ -2823,6 +2823,7 @@ function handleMockRequest(path, opts = {}) {
     const examsList = getLocalStore('exams', MOCK_EXAMS);
     const sanitizedList = sanitizeAndRepairMarks(updatedList, studentsList, examsList);
     setLocalStore('marks', sanitizedList);
+    try { pushKeyToCloud('magra_db_marks', sanitizedList); } catch { }
 
     // Invalidate cached results for this exam & class so Tabulation & Merit lists immediately update
     try {
@@ -3157,8 +3158,8 @@ function handleMockRequest(path, opts = {}) {
     const isHalfYearly = examStr === 'ex-2' || examStr.includes('half') || examName.includes('অর্ধ');
     const isAnnual = !isHalfYearly && (examStr === 'ex-3' || examStr.includes('annual') || examName.includes('বার্ষিক'));
 
-    // Test and Pre-Test are strictly Class 10 SSC exams
-    if ((isPreTest || isTest) && !['10', '১০', '১০ম'].includes(String(cls))) {
+    // Test and Pre-Test default to Class 10 when no explicit class_name is specified
+    if ((isPreTest || isTest) && !body.class_name && !['10', '১০', '১০ম'].includes(String(cls))) {
       cls = '10';
     }
 
@@ -3919,7 +3920,20 @@ function handleMockRequest(path, opts = {}) {
         updated_at: new Date().toISOString()
       });
     });
-    setLocalStore('marks', Array.from(map.values()));
+    const studentsList = getLocalStore('students', MOCK_STUDENTS);
+    const examsList = getLocalStore('exams', MOCK_EXAMS);
+    const sanitizedList = sanitizeAndRepairMarks(Array.from(map.values()), studentsList, examsList);
+    setLocalStore('marks', sanitizedList);
+    try { pushKeyToCloud('magra_db_marks', sanitizedList); } catch { }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        Object.keys(window.localStorage).forEach(k => {
+          if (k.startsWith('magra_db_results_')) {
+            window.localStorage.removeItem(k);
+          }
+        });
+      }
+    } catch (_) { }
     return { ok: true, count: (records || []).length };
   }
 
