@@ -176,8 +176,15 @@ export function ResultPanel({ sub, userRole }) {
   });
   const selectedExamRef = useRef(selectedExam);
   selectedExamRef.current = selectedExam;
+  const skipNextAutoRosterRef = useRef(false);
   const [className, setClassName] = useState('6');
   const [department, setDepartment] = useState('all'); // 'all' | 'বিজ্ঞান' | 'মানবিক' | 'ব্যবসায় শিক্ষা'
+
+  useEffect(() => {
+    if (!['9', '10', '৯', '১০'].includes(String(className)) && department !== 'all') {
+      setDepartment('all');
+    }
+  }, [className]);
 
   // Mark Entry Sub-filters
   const [selectedSubjectId, setSelectedSubjectId] = useState('');
@@ -708,6 +715,10 @@ export function ResultPanel({ sub, userRole }) {
   };
 
   useEffect(() => {
+    if (skipNextAutoRosterRef.current) {
+      skipNextAutoRosterRef.current = false;
+      return;
+    }
     if (tab === 'marks' && selectedExam && currentSubjectObj) {
       handleLoadRoster();
     }
@@ -950,7 +961,7 @@ export function ResultPanel({ sub, userRole }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
 
-    const safeDept = (department && department !== 'all' && department !== 'সকল বিভাগ') ? `_${department}` : '';
+    const safeDept = (isSSC && department && department !== 'all' && department !== 'সকল বিভাগ') ? `_${department}` : '';
     const safeSub = (currentSubjectObj.name_bn || 'Subject').replace(/[^\w\u0980-\u09FF]/g, '_');
     const safeExam = (selectedExamObj?.name_bn || 'Exam').replace(/[^\w\u0980-\u09FF]/g, '_');
     link.href = url;
@@ -2232,46 +2243,94 @@ export function ResultPanel({ sub, userRole }) {
         return n.includes('1st') || n.includes('১ম') || n.includes('১') || n.includes('1') || n.includes('i') || n.includes('first') || !n.includes('2');
       };
 
-      const findHeaderIdx = (aliases) => {
-        return cleanHeaders.findIndex(h => aliases.some(alias => {
-          const normAlias = normBn(alias);
-          return h.includes(normAlias) || (normAlias.length >= 4 && normAlias.includes(h));
-        }));
+      const findHeaderIdx = (aliases, excludeIdxSet = null) => {
+        const normAliases = aliases.map(a => normBn(a));
+        const exactIdx = cleanHeaders.findIndex((h, idx) => {
+          if (excludeIdxSet && excludeIdxSet.has(idx)) return false;
+          return normAliases.includes(h);
+        });
+        if (exactIdx !== -1) return exactIdx;
+        return cleanHeaders.findIndex((h, idx) => {
+          if (excludeIdxSet && excludeIdxSet.has(idx)) return false;
+          return normAliases.some(na => na.length >= 2 && h.includes(na));
+        });
       };
 
-      const rollIdx = findHeaderIdx(['roll', 'রোল', 'ক্লাসরোল', 'rollno', 'roll_no']);
-      const idIdx = findHeaderIdx(['studentid', 'student_id', 'আইডি', 'স্টুডেন্টআইডি', 'id']);
-      const nameIdx = findHeaderIdx(['studentname', 'name', 'নাম', 'শিক্ষার্থীরনাম', 'student_name']);
-      const deptIdx = findHeaderIdx(['department', 'dept', 'বিভাগ', 'শাখা', 'গ্রুপ', 'group']);
-      const examNameIdx = findHeaderIdx(['examname', 'exam_name', 'পরীক্ষা', 'পরীক্ষারনাম', 'exam']);
-      const absentIdx = findHeaderIdx(['absent', 'অনুপস্থিত', 'abs']);
-      const remarksIdx = findHeaderIdx(['remarks', 'মন্তব্য', 'remark']);
+      const assignedCols = new Set();
+      const claimCol = (aliases) => {
+        const idx = findHeaderIdx(aliases, assignedCols);
+        if (idx !== -1) assignedCols.add(idx);
+        return idx;
+      };
+
+      const rollIdx = claimCol(['roll', 'রোল', 'ক্লাসরোল', 'rollno', 'roll_no']);
+      const idIdx = claimCol(['studentid', 'student_id', 'স্টুডেন্টআইডি', 'শিক্ষার্থীরআইডি', 'আইডি', 'id']);
+      const nameIdx = claimCol(['studentname', 'শিক্ষার্থীরনাম', 'student_name', 'নাম', 'name']);
+      const deptIdx = claimCol(['department', 'dept', 'বিভাগ', 'শাখা', 'গ্রুপ', 'group']);
+      const classIdx = claimCol(['class', 'classname', 'class_name', 'শ্রেণি', 'শ্রেণী']);
+      const examNameIdx = claimCol(['examname', 'exam_name', 'পরীক্ষারনাম', 'পরীক্ষা', 'exam']);
+      const absentIdx = claimCol(['absent', 'অনুপস্থিত', 'abs']);
+      const remarksIdx = claimCol(['remarks', 'মন্তব্য', 'remark']);
+      const subjectCodeIdxGlobal = claimCol(['subjectcode', 'subject_code', 'বিষয়কোড', 'সাবজেক্টকোড', 'subcode', 'code', 'কোড']);
+      const subjectNameIdxGlobal = claimCol(['subjectname', 'subject_name', 'বিষয়েরনাম', 'সাবজেক্টনেম', 'বিষয়', 'subject']);
 
       if (rollIdx === -1 && idIdx === -1) {
         showNotification('CSV ফাইলে Roll বা Student ID কলাম পাওয়া যায়নি। অনুগ্রহ করে ডাউনলোড করা টেমপ্লেট ব্যবহার করুন।', 'error');
         return;
       }
 
-      // 1. Smart Class Detection: Check filename, row IDs, codes, or selected exam
-      const fname = (file.name || '').toLowerCase();
-      const isClass10InFile = fname.includes('class_10') || fname.includes('class10') || fname.includes('১০ম') || fname.includes('ssc');
-      const isClass10InRows = matrix.slice(1, 15).some(row => {
-        const id = (idIdx !== -1 && row[idIdx] ? row[idIdx] : '').toLowerCase();
-        const code = row[5] ? String(row[5]).trim() : '';
-        return id.includes('-10-') || ['136', '137', '138', '126', '140', '141', '142', '143', '146', '147', '152'].includes(code);
-      });
-      const isSscExam = String(selectedExam).toLowerCase().includes('test') ||
-                        (selectedExamObj?.name_bn || '').includes('নির্বাচন') ||
-                        (selectedExamObj?.remarks || '').includes('১০ম') ||
-                        cleanHeaders.some(h => ['136', '137', '138', '126', 'পদার্থ', 'রসায়ন', 'রসায়ন', 'জীববিজ্ঞান', 'উচ্চতর'].some(sub => h.includes(sub)));
+      const normClsVal = (v) => {
+        if (!v) return '';
+        const cleaned = String(v).trim().replace(/^(class|শ্রেণি|শ্রেণী)\s*/i, '').replace(/[thstndrdমষ্ঠর্থ]/gi, '').trim()
+          .replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+        return ['6', '7', '8', '9', '10'].includes(cleaned) ? cleaned : '';
+      };
 
-      let effectiveClass = className;
-      if (isClass10InFile || isClass10InRows || isSscExam) {
-        effectiveClass = '10';
-        if (className !== '10') {
-          setClassName('10');
+      const resolveDeptLabel = (raw) => {
+        const val = String(raw || '').trim().toLowerCase();
+        if (!val || val === 'সাধারণ' || val === 'general' || val === 'all' || val === 'সকল বিভাগ') return '';
+        if (val.includes('মানবিক') || val.includes('hum') || val.includes('arts')) return 'মানবিক';
+        if (val.includes('ব্যবসায়') || val.includes('ব্যবসা') || val.includes('commerce') || val.includes('business') || val.includes('bstu') || /(^|[-_\s])bs([-_\s]|$)/.test(val)) return 'ব্যবসায় শিক্ষা';
+        if (val.includes('বিজ্ঞান') || val.includes('science') || /(^|[-_\s])sci([-_\s]|$)/.test(val)) return 'বিজ্ঞান';
+        return '';
+      };
+
+      // 1. Smart Class Detection: ONLY use explicit Class evidence (Class column, Filename class tag, or Student ID prefix).
+      // Do NOT force Class 10 from shared SSC subject codes (136, 137, 138, 126, 141, etc.) because Class 9 shares those codes!
+      const fname = (file.name || '').toLowerCase();
+      let detectedClass = '';
+
+      if (classIdx !== -1) {
+        for (let r = 1; r < Math.min(matrix.length, 15); r++) {
+          const c = normClsVal(matrix[r]?.[classIdx]);
+          if (c) { detectedClass = c; break; }
         }
       }
+      if (!detectedClass) {
+        const fnClsMatch = fname.match(/(?:class[_\-\s]*)(10|9|8|7|6)(?![0-9])/i);
+        if (fnClsMatch) detectedClass = fnClsMatch[1];
+        else if (fname.includes('১০ম')) detectedClass = '10';
+        else if (fname.includes('৯ম')) detectedClass = '9';
+        else if (fname.includes('৮ম')) detectedClass = '8';
+        else if (fname.includes('৭ম')) detectedClass = '7';
+        else if (fname.includes('৬ষ্ঠ')) detectedClass = '6';
+      }
+      if (!detectedClass && idIdx !== -1) {
+        const idClassCounts = {};
+        matrix.slice(1, 20).forEach(row => {
+          const idStr = String(row?.[idIdx] || '');
+          const m = idStr.match(/-(10|0?9|0?8|0?7|0?6)(?:-|$)/i);
+          if (m) {
+            const c = String(Number(m[1]));
+            idClassCounts[c] = (idClassCounts[c] || 0) + 1;
+          }
+        });
+        const topEntry = Object.entries(idClassCounts).sort((a, b) => b[1] - a[1])[0];
+        if (topEntry) detectedClass = topEntry[0];
+      }
+
+      const effectiveClass = detectedClass || className;
+      const isEffectiveSSC = ['9', '10'].includes(String(effectiveClass));
 
       // 2. Exam ID: Use selectedExam from toolbar if set, or auto-detect from CSV if not selected
       let effectiveExamId = selectedExam;
@@ -2299,53 +2358,35 @@ export function ResultPanel({ sub, userRole }) {
         }
       }
 
-      // 3. Smart Department Detection from CSV rows, filename, or currently active department
-      let effectiveDept = department && department !== 'all' && department !== 'সকল বিভাগ' ? department : '';
-
-      // Check filename
-      if (fname.includes('মানবিক') || fname.includes('hum') || fname.includes('arts')) {
-        effectiveDept = 'মানবিক';
-        if (department !== 'মানবিক') setDepartment('মানবিক');
-      } else if (fname.includes('বিজ্ঞান') || fname.includes('sci')) {
-        effectiveDept = 'বিজ্ঞান';
-        if (department !== 'বিজ্ঞান') setDepartment('বিজ্ঞান');
-      } else if (fname.includes('ব্যবসায়') || fname.includes('ব্যবসা') || fname.includes('com') || fname.includes('bs')) {
-        effectiveDept = 'ব্যবসায় শিক্ষা';
-        if (department !== 'ব্যবসায় শিক্ষা') setDepartment('ব্যবসায় শিক্ষা');
-      }
-
-      // Check CSV rows for department
-      if (deptIdx !== -1 && matrix[1] && matrix[1][deptIdx]) {
-        const rawDept = matrix[1][deptIdx].trim().toLowerCase();
-        if (rawDept.includes('বিজ্ঞান') || rawDept.includes('sci')) {
-          effectiveDept = 'বিজ্ঞান';
-          if (department !== 'বিজ্ঞান') setDepartment('বিজ্ঞান');
-        } else if (rawDept.includes('মানবিক') || rawDept.includes('hum') || rawDept.includes('arts')) {
-          effectiveDept = 'মানবিক';
-          if (department !== 'মানবিক') setDepartment('মানবিক');
-        } else if (rawDept.includes('ব্যবসায়') || rawDept.includes('com') || rawDept.includes('business') || rawDept.includes('bs')) {
-          effectiveDept = 'ব্যবসায় শিক্ষা';
-          if (department !== 'ব্যবসায় শিক্ষা') setDepartment('ব্যবসায় শিক্ষা');
+      // 3. Smart Department Detection (ONLY for Classes 9 & 10; Classes 6-8 have NO department filtering!)
+      let effectiveDept = '';
+      if (isEffectiveSSC) {
+        // Priority 1: Explicit Department column in CSV rows
+        if (deptIdx !== -1) {
+          for (let r = 1; r < Math.min(matrix.length, 15); r++) {
+            const d = resolveDeptLabel(matrix[r]?.[deptIdx]);
+            if (d) { effectiveDept = d; break; }
+          }
         }
-      }
-
-      // Also check student ID column in rows for department indicators (e.g. STU-10-HUM-01)
-      if (!effectiveDept || effectiveDept === 'all') {
-        const sampleIds = matrix.slice(1, 15).map(r => (idIdx !== -1 && r[idIdx] ? r[idIdx] : '').toLowerCase()).join(' ');
-        if (sampleIds.includes('-hum-') || sampleIds.includes('hum')) {
-          effectiveDept = 'মানবিক';
-          if (department !== 'মানবিক') setDepartment('মানবিক');
-        } else if (sampleIds.includes('-sci-') || sampleIds.includes('sci')) {
-          effectiveDept = 'বিজ্ঞান';
-          if (department !== 'বিজ্ঞান') setDepartment('বিজ্ঞান');
-        } else if (sampleIds.includes('-bs-') || sampleIds.includes('bs') || sampleIds.includes('com')) {
-          effectiveDept = 'ব্যবসায় শিক্ষা';
-          if (department !== 'ব্যবসায় শিক্ষা') setDepartment('ব্যবসায় শিক্ষা');
+        // Priority 2: Student ID prefixes in CSV rows
+        if (!effectiveDept && idIdx !== -1) {
+          const sampleIds = matrix.slice(1, 15).map(r => String(r?.[idIdx] || '').toLowerCase()).join(' ');
+          if (/(^|[\s_-])hum([\s_-]|$)/.test(sampleIds)) effectiveDept = 'মানবিক';
+          else if (/(^|[\s_-])(bstu|bs|com)([\s_-]|$)/.test(sampleIds)) effectiveDept = 'ব্যবসায় শিক্ষা';
+          else if (/(^|[\s_-])sci([\s_-]|$)/.test(sampleIds)) effectiveDept = 'বিজ্ঞান';
         }
-      }
-
-      if (!effectiveDept && department && department !== 'all' && department !== 'সকল বিভাগ') {
-        effectiveDept = department;
+        // Priority 3: Filename department tag (excluding "সাধারণ বিজ্ঞান" & "গার্হস্থ্য বিজ্ঞান" subject names!)
+        if (!effectiveDept) {
+          const cleanFn = fname
+            .replace(/সাধারণ[_\-\s]*বিজ্ঞান/g, '')
+            .replace(/গার্হস্থ্য[_\-\s]*বিজ্ঞান/g, '')
+            .replace(/তথ্য[_\-\s]*ও[_\-\s]*যোগাযোগ[_\-\s]*প্রযুক্তি/g, '');
+          effectiveDept = resolveDeptLabel(cleanFn);
+        }
+        // Priority 4: Current toolbar department selection
+        if (!effectiveDept && department && department !== 'all' && department !== 'সকল বিভাগ') {
+          effectiveDept = department;
+        }
       }
 
       // Always load the complete student roster for effectiveClass to ensure 100% match rate
@@ -2357,11 +2398,26 @@ export function ResultPanel({ sub, userRole }) {
         }
       } catch (_) {}
       if (!allClassStudents.length) {
-        allClassStudents = Array.isArray(students) && students.length ? students : [];
+        allClassStudents = (Array.isArray(students) ? students : []).filter(
+          s => s && normClsVal(s.class_name) === String(effectiveClass)
+        );
       }
 
       // Filter subjects for current class
       const classSubjects = subjects.filter(s => !s.class_name || String(s.class_name) === String(effectiveClass));
+
+      const scoreSubForDept = (s) => {
+        if (!s) return 0;
+        const d = (s.department || '').trim();
+        if (isEffectiveSSC && effectiveDept && d === effectiveDept) return 3;
+        if (d === 'আবশ্যিক' || d === 'সাধারণ') return 2;
+        if (isEffectiveSSC && !effectiveDept) return 2;
+        return 1;
+      };
+      const pickBestSubjectMatch = (list) => {
+        if (!list || !list.length) return null;
+        return [...list].sort((a, b) => scoreSubForDept(b) - scoreSubForDept(a))[0];
+      };
 
       // Build robust student lookup map
       const studentLookup = new Map();
@@ -2396,8 +2452,10 @@ export function ResultPanel({ sub, userRole }) {
 
         if (st.roll_no !== undefined && st.roll_no !== null) {
           const r = String(st.roll_no).trim();
+          const rNum = String(Number(r));
           if (dept) {
             studentLookup.set(`dept_roll:${dept}_${r}`, st);
+            if (rNum && rNum !== 'NaN') studentLookup.set(`dept_roll:${dept}_${rNum}`, st);
             if (dept.includes('বিজ্ঞান') || dept.includes('sci')) {
               studentLookup.set(`dept_roll:বিজ্ঞান_${r}`, st);
               studentLookup.set(`dept_roll:বিজ্ঞান বিভাগ_${r}`, st);
@@ -2435,14 +2493,18 @@ export function ResultPanel({ sub, userRole }) {
           if (!studentLookup.has(`roll:${r}`)) {
             studentLookup.set(`roll:${r}`, st);
           }
+          if (rNum && rNum !== 'NaN' && !studentLookup.has(`roll:${rNum}`)) {
+            studentLookup.set(`roll:${rNum}`, st);
+          }
         }
       });
 
       // ==================== MODE 1: MULTI-SUBJECT COLUMN MATRIX ====================
       // Check if header row contains multiple subject columns (e.g. Master Tabulation CSV)
       const subjectColumnsMap = new Map(); // subject_id -> { sub, writtenIdx, mcqIdx, practicalIdx }
+      const metadataCols = new Set([rollIdx, idIdx, nameIdx, deptIdx, classIdx, examNameIdx, subjectCodeIdxGlobal, subjectNameIdxGlobal, absentIdx, remarksIdx].filter(x => x !== -1));
 
-      classSubjects.forEach(sub => {
+      [...classSubjects].sort((a, b) => scoreSubForDept(b) - scoreSubForDept(a)).forEach(sub => {
         const code = String(sub.code);
         const codeBn = toBnDigits(code);
         const subCleanName = (sub.name_bn || '').toLowerCase().replace(/[\s_\-]+/g, '');
@@ -2451,6 +2513,7 @@ export function ResultPanel({ sub, userRole }) {
         let wCol = -1, mCol = -1, pCol = -1;
 
         cleanHeaders.forEach((h, colIdx) => {
+          if (metadataCols.has(colIdx)) return;
           let hasSubRef = false;
           if (sub.code === '101') {
             hasSubRef = isBangla1st(rawHeaders[colIdx]) || isBangla1st(h);
@@ -2593,7 +2656,7 @@ export function ResultPanel({ sub, userRole }) {
                 student_id: matchedStudent.id,
                 student_code: matchedStudent.student_id || matchedStudent.id,
                 roll_no: matchedStudent.roll_no !== undefined && matchedStudent.roll_no !== null ? matchedStudent.roll_no : rollVal,
-                department: matchedStudent.department || targetDept || normDeptKey || 'মানবিক',
+                department: matchedStudent.department || targetDept || normDeptKey || (isEffectiveSSC ? 'মানবিক' : 'সাধারণ'),
                 subject_id: sub.id,
                 subject_code: sub.code,
                 written: isSubAbsent ? 0 : w,
@@ -2607,8 +2670,51 @@ export function ResultPanel({ sub, userRole }) {
         }
       } else {
         // ==================== MODE 2: ROW-WISE OR SINGLE-SUBJECT CSV ====================
-        const subjectCodeIdx = findHeaderIdx(['subjectcode', 'subject_code', 'বিষয়কোড', 'কোড', 'code', 'subcode']);
-        const subjectNameIdx = findHeaderIdx(['subjectname', 'subject_name', 'বিষয়', 'বিষয়েরনাম', 'subject']);
+        const subjectCodeIdx = subjectCodeIdxGlobal;
+        const subjectNameIdx = subjectNameIdxGlobal;
+
+        // Detect subject from filename when uploading an exported/named single-subject CSV
+        let fnameSub = null;
+        if (subjectCodeIdx === -1 && subjectNameIdx === -1 && fname) {
+          const fnameAscii = fname.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+          const normFname = normBn(fnameAscii);
+          if (isBangla2nd(fnameAscii)) {
+            fnameSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '102'));
+          } else if (isBangla1st(fnameAscii)) {
+            fnameSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '101'));
+          } else if (isEnglish2nd(fnameAscii)) {
+            fnameSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '108'));
+          } else if (isEnglish1st(fnameAscii)) {
+            fnameSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '107'));
+          }
+          if (!fnameSub) {
+            const codeMatches = classSubjects.filter(s => {
+              const c = String(s.code || '').trim();
+              return c.length >= 3 && new RegExp(`(?:^|[^\\d])${c}(?:[^\\d]|$)`).test(fnameAscii);
+            });
+            if (codeMatches.length) fnameSub = pickBestSubjectMatch(codeMatches);
+          }
+          if (!fnameSub) {
+            const nameMatches = classSubjects.filter(s => {
+              const sBn = normBn(s.name_bn || '');
+              const sEn = normBn(s.name_en || '');
+              return (sBn.length >= 4 && normFname.includes(sBn)) || (sEn.length >= 4 && normFname.includes(sEn));
+            });
+            if (nameMatches.length) fnameSub = pickBestSubjectMatch(nameMatches);
+          }
+        }
+
+        const currentCodeMatches = currentSubjectObj?.code
+          ? classSubjects.filter(s => String(s.code) === String(currentSubjectObj.code))
+          : [];
+        const matchedCurrentForClass = currentSubjectObj &&
+          String(currentSubjectObj.class_name) === String(effectiveClass) &&
+          (!isEffectiveSSC || !effectiveDept || !currentSubjectObj.department ||
+            ['আবশ্যিক', 'সাধারণ', effectiveDept].includes(currentSubjectObj.department))
+          ? currentSubjectObj
+          : (pickBestSubjectMatch(currentCodeMatches) || classSubjects[0] || currentSubjectObj);
+
+        let targetSubject = fnameSub || matchedCurrentForClass;
 
         // Comprehensive alias detection for Bangladeshi mark sheets
         const englishAliases = [
@@ -2617,14 +2723,18 @@ export function ResultPanel({ sub, userRole }) {
           'ইংরেজি১মপত্র', 'ইংরেজি২য়পত্র', 'ইংরেজী১মপত্র', 'ইংরেজী২য়পত্র',
           '107', '108', 'sub10107', 'sub10108'
         ];
+        // Detect MCQ & Practical before Written so 'MCQ' never matches 'cq' inside writtenIdx
+        const mode2Exclude = new Set(assignedCols);
+        const mcqIdx = findHeaderIdx([
+          'mcq', 'এমসিকিউ', 'বহুনির্বাচনি', 'বহুনির্বাচনী', 'নৈর্ব্যক্তিক', 'নৈর্ব্যক্তিক_নম্বর', 'objective'
+        ], mode2Exclude);
+        if (mcqIdx !== -1) mode2Exclude.add(mcqIdx);
+        const practicalIdx = findHeaderIdx(['practical', 'ব্যবহারিক', 'ব্যবহারিক_নম্বর', 'prac'], mode2Exclude);
+        if (practicalIdx !== -1) mode2Exclude.add(practicalIdx);
         let writtenIdx = findHeaderIdx([
           'writtencq', 'written', 'cq', 'লিখিত', 'সৃজনশীল', 'রচনামূলক', 'বর্ণনামূলক', 'তত্ত্বীয়', 'তত্ত্বীয়', 'theory', 'sub1', 'mark', 'marks', 'নম্বর', 'প্রাপ্তনম্বর', 'প্রাপ্ত_নম্বর', 'obttotal', 'total',
           ...englishAliases
-        ]);
-        const mcqIdx = findHeaderIdx([
-          'mcq', 'এমসিকিউ', 'বহুনির্বাচনি', 'বহুনির্বাচনী', 'নৈর্ব্যক্তিক', 'নৈর্ব্যক্তিক_নম্বর', 'objective'
-        ]);
-        const practicalIdx = findHeaderIdx(['practical', 'ব্যবহারিক', 'ব্যবহারিক_নম্বর', 'prac']);
+        ], mode2Exclude);
 
         // Fallback: If writtenIdx is still -1, scan unassigned numeric headers or headers matching targetSubject
         if (writtenIdx === -1 && targetSubject) {
@@ -2632,17 +2742,17 @@ export function ResultPanel({ sub, userRole }) {
           const subEnNorm = normBn(targetSubject.name_en || '');
           const subCodeNorm = normBn(String(targetSubject.code || ''));
           const foundCol = cleanHeaders.findIndex((h, idx) => {
-            if (idx === rollIdx || idx === idIdx || idx === nameIdx || idx === deptIdx || idx === mcqIdx || idx === practicalIdx) return false;
+            if (idx === rollIdx || idx === idIdx || idx === nameIdx || idx === deptIdx || idx === classIdx || idx === subjectCodeIdx || idx === subjectNameIdx || idx === mcqIdx || idx === practicalIdx) return false;
             return (subCodeNorm && h.includes(subCodeNorm)) ||
                    (subNameNorm && (h.includes(subNameNorm) || subNameNorm.includes(h))) ||
                    (subEnNorm && (h.includes(subEnNorm) || subEnNorm.includes(h)));
           });
           if (foundCol !== -1) {
             writtenIdx = foundCol;
-          } else {
-            // Find any unassigned column with numbers
+          } else if (mcqIdx === -1 && practicalIdx === -1) {
+            // Only pick an arbitrary numeric column if neither MCQ nor Practical columns exist
             const anyNumericCol = cleanHeaders.findIndex((h, idx) => {
-              if (idx === rollIdx || idx === idIdx || idx === nameIdx || idx === deptIdx || idx === examNameIdx || idx === absentIdx || idx === remarksIdx) return false;
+              if (idx === rollIdx || idx === idIdx || idx === nameIdx || idx === deptIdx || idx === classIdx || idx === subjectCodeIdx || idx === subjectNameIdx || idx === examNameIdx || idx === absentIdx || idx === remarksIdx) return false;
               return matrix.slice(1, 5).some(row => row[idx] && !isNaN(parseFloat(normalizeMarkDigits(row[idx]))));
             });
             if (anyNumericCol !== -1) {
@@ -2651,14 +2761,13 @@ export function ResultPanel({ sub, userRole }) {
           }
         }
 
-        let targetSubject = currentSubjectObj;
         const rowSubjectsSet = new Set();
 
         for (let r = 1; r < matrix.length; r++) {
           const row = matrix[r];
           if (!row || !row.length || row.every(c => !c.trim())) continue;
 
-          // 1. Detect row subject first so department context is 100% accurate!
+          // 1. Detect row subject first so department context is accurate!
           let rowSub = targetSubject;
           const rawRowCode = subjectCodeIdx !== -1 && row[subjectCodeIdx] ? String(row[subjectCodeIdx]).trim() : '';
           const rowCode = rawRowCode.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).trim();
@@ -2666,39 +2775,35 @@ export function ResultPanel({ sub, userRole }) {
           const normRowSubName = normBn(rowSubName);
 
           if (rowCode) {
-            const found = classSubjects.find(s => String(s.code) === rowCode || String(s.code).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)) === rowCode) ||
-                          subjects.find(s => (String(s.code) === rowCode || String(s.code).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)) === rowCode) && String(s.class_name) === effectiveClass);
+            const codeMatches = classSubjects.filter(s => String(s.code) === rowCode || String(s.code).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)) === rowCode);
+            const found = pickBestSubjectMatch(codeMatches) ||
+                          pickBestSubjectMatch(subjects.filter(s => (String(s.code) === rowCode || String(s.code).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)) === rowCode) && String(s.class_name) === effectiveClass));
             if (found) rowSub = found;
           } else if (rowSubName) {
             if (isBangla2nd(rowSubName)) {
-              rowSub = classSubjects.find(s => String(s.code) === '102') || subjects.find(s => String(s.code) === '102' && String(s.class_name) === effectiveClass) || rowSub;
+              rowSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '102')) || rowSub;
             } else if (isBangla1st(rowSubName)) {
-              rowSub = classSubjects.find(s => String(s.code) === '101') || subjects.find(s => String(s.code) === '101' && String(s.class_name) === effectiveClass) || rowSub;
+              rowSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '101')) || rowSub;
             } else if (isEnglish2nd(rowSubName)) {
-              rowSub = classSubjects.find(s => String(s.code) === '108') || subjects.find(s => String(s.code) === '108' && String(s.class_name) === effectiveClass) || rowSub;
+              rowSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '108')) || rowSub;
             } else if (isEnglish1st(rowSubName)) {
-              rowSub = classSubjects.find(s => String(s.code) === '107') || subjects.find(s => String(s.code) === '107' && String(s.class_name) === effectiveClass) || rowSub;
+              rowSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '107')) || rowSub;
             } else {
-              const found = classSubjects.find(s => {
-                const sBn = normBn(s.name_bn || '');
-                const sEn = normBn(s.name_en || '');
-                return (sBn && (sBn.includes(normRowSubName) || normRowSubName.includes(sBn))) ||
-                       (sEn && (sEn.includes(normRowSubName) || normRowSubName.includes(sEn)));
-              }) || subjects.find(s => {
-                if (String(s.class_name) !== effectiveClass) return false;
+              const nameMatches = classSubjects.filter(s => {
                 const sBn = normBn(s.name_bn || '');
                 const sEn = normBn(s.name_en || '');
                 return (sBn && (sBn.includes(normRowSubName) || normRowSubName.includes(sBn))) ||
                        (sEn && (sEn.includes(normRowSubName) || normRowSubName.includes(sEn)));
               });
+              const found = pickBestSubjectMatch(nameMatches);
               if (found) rowSub = found;
             }
           }
 
-          if (!rowSub) rowSub = currentSubjectObj;
+          if (!rowSub) rowSub = targetSubject || currentSubjectObj;
           if (!rowSub) continue;
 
-          rowSubjectsSet.add(rowSub.name_bn);
+          rowSubjectsSet.add(rowSub.id);
 
           const rollVal = rollIdx !== -1 && row[rollIdx] ? normalizeMarkDigits(row[rollIdx].trim()) : '';
           const idVal = idIdx !== -1 && row[idIdx] ? row[idIdx].trim().toLowerCase() : '';
@@ -2768,8 +2873,8 @@ export function ResultPanel({ sub, userRole }) {
 
           // Smart healing for subjects with no written exam (e.g. ICT Code 154: written_max = 0, mcq_max = 25, practical_max = 25)
           if (!isAbsent && wMax === 0 && mMax > 0) {
-            if (w !== '' && (m === '' || m === null || m === undefined)) {
-              const numW = parseFloat(w) || 0;
+            const numW = parseFloat(w) || 0;
+            if (w !== '' && numW > 0 && (m === '' || m === null || m === undefined)) {
               if (p !== '' && p !== null && p !== undefined) {
                 m = String(Math.min(numW, mMax));
                 w = '0';
@@ -2783,8 +2888,8 @@ export function ResultPanel({ sub, userRole }) {
                 m = String(numW);
                 w = '0';
               }
-            } else if (w !== '' && (p === '' || p === null || p === undefined) && m !== '') {
-              p = String(Math.min(parseFloat(w) || 0, pMax));
+            } else if (w !== '' && numW > 0 && (p === '' || p === null || p === undefined) && m !== '') {
+              p = String(Math.min(numW, pMax));
               w = '0';
             }
           }
@@ -2799,7 +2904,7 @@ export function ResultPanel({ sub, userRole }) {
             student_id: matchedStudent.id,
             student_code: matchedStudent.student_id || matchedStudent.id,
             roll_no: matchedStudent.roll_no !== undefined && matchedStudent.roll_no !== null ? matchedStudent.roll_no : rollVal,
-            department: matchedStudent.department || targetDept || normDeptKey || 'মানবিক',
+            department: matchedStudent.department || targetDept || normDeptKey || (isEffectiveSSC ? 'মানবিক' : 'সাধারণ'),
             subject_id: rowSub.id,
             subject_code: rowSub.code,
             written: isAbsent ? 0 : w,
@@ -2811,14 +2916,12 @@ export function ResultPanel({ sub, userRole }) {
           });
         }
 
-        detectedSubjectNames = Array.from(rowSubjectsSet);
-        if (rowSubjectsSet.size === 1) {
-          const singleSub = classSubjects.find(s => s.name_bn === detectedSubjectNames[0]) || subjects.find(s => s.name_bn === detectedSubjectNames[0] && String(s.class_name) === effectiveClass);
+        const detectedIds = Array.from(rowSubjectsSet);
+        detectedSubjectNames = detectedIds.map(sid => classSubjects.find(s => s.id === sid)?.name_bn || '').filter(Boolean);
+        if (detectedIds.length === 1) {
+          const singleSub = classSubjects.find(s => s.id === detectedIds[0]);
           if (singleSub) {
             effectiveSubject = singleSub;
-            if (singleSub.id !== selectedSubjectId) {
-              setSelectedSubjectId(singleSub.id);
-            }
           }
         }
       }
@@ -2857,26 +2960,44 @@ export function ResultPanel({ sub, userRole }) {
       if (Array.isArray(processRes.summary)) {
         setProcessedResults(processRes.summary);
       }
-      await loadProcessedResults(true);
 
-      // 6. Direct Marks Roster population for instantaneous UI update without waiting for async refetches
+      // 6. Direct Marks Roster population & clean state synchronization (suppress competing auto-reload race)
       const targetSubObj = effectiveSubject || currentSubjectObj;
+      const desiredDeptState = isEffectiveSSC ? (effectiveDept || 'all') : 'all';
+
       const filteredStudents = allClassStudents.filter(s => {
         if (targetSubObj && !isSubjectApplicableToStudent(targetSubObj, s)) return false;
-        if (effectiveDept && effectiveDept !== 'all' && effectiveDept !== 'সকল বিভাগ') {
+        if (isEffectiveSSC && effectiveDept && effectiveDept !== 'all' && effectiveDept !== 'সকল বিভাগ') {
           if (!matchesStudentGroup(s, effectiveDept)) return false;
         }
         return true;
       });
       const sortedStudents = sortStudentsList(filteredStudents);
-      setStudents(sortedStudents);
 
+      // Build uploaded marks map keyed by student_id + subject_id/code so multi-subject CSV shows targetSubObj marks cleanly
       const uploadedMarksMap = new Map();
       recordsToSave.forEach(r => {
+        if (targetSubObj && String(r.subject_code) !== String(targetSubObj.code) && String(r.subject_id) !== String(targetSubObj.id)) {
+          return;
+        }
         const sId = String(r.student_id).toLowerCase();
         uploadedMarksMap.set(sId, r);
         if (r.student_code) uploadedMarksMap.set(String(r.student_code).toLowerCase(), r);
       });
+
+      const willChangeToolbar =
+        String(effectiveClass) !== String(className) ||
+        String(desiredDeptState) !== String(department) ||
+        (targetSubObj && String(targetSubObj.id) !== String(selectedSubjectId));
+
+      if (willChangeToolbar) {
+        skipNextAutoRosterRef.current = true;
+        if (String(effectiveClass) !== String(className)) setClassName(effectiveClass);
+        if (String(desiredDeptState) !== String(department)) setDepartment(desiredDeptState);
+        if (targetSubObj && String(targetSubObj.id) !== String(selectedSubjectId)) setSelectedSubjectId(targetSubObj.id);
+      }
+
+      setStudents(sortedStudents);
 
       if (targetSubObj) {
         const newRoster = sortedStudents.map(s => {
@@ -2901,8 +3022,8 @@ export function ResultPanel({ sub, userRole }) {
         setMarksRoster(newRoster);
       }
 
-      // 7. Refresh processed results state
-      await loadProcessedResults(true);
+      // 7. Refresh processed results state for the actual uploaded class & exam
+      await loadProcessedResults(true, effectiveClass, effectiveExamId);
 
       const subjectsInfo = detectedSubjectNames.length > 1
         ? `${toBnDigits(detectedSubjectNames.length)}টি বিষয় (${detectedSubjectNames.slice(0, 3).join(', ')}${detectedSubjectNames.length > 3 ? '...' : ''})`
@@ -2942,29 +3063,31 @@ export function ResultPanel({ sub, userRole }) {
   };
 
   // Load Processed Results for Merit, Tabulation, Marksheet (forceRecompute = true forces re-evaluation)
-  const loadProcessedResults = async (forceRecompute = false) => {
-    if (!selectedExam) return;
+  const loadProcessedResults = async (forceRecompute = false, targetClass = className, targetExam = selectedExam) => {
+    const activeExam = targetExam || selectedExam;
+    const activeClass = targetClass || className;
+    if (!activeExam) return;
     try {
       if (forceRecompute) {
         const p = await api('/results/process', {
           method: 'POST',
-          body: JSON.stringify({ exam_id: selectedExam, class_name: className })
+          body: JSON.stringify({ exam_id: activeExam, class_name: activeClass })
         });
         if (Array.isArray(p.summary)) setProcessedResults(p.summary);
       } else {
-        const res = await api(`/results/summary?exam_id=${selectedExam}&class_name=${className}&force=1`);
+        const res = await api(`/results/summary?exam_id=${activeExam}&class_name=${activeClass}&force=1`);
         if (Array.isArray(res) && res.length) {
           setProcessedResults(res);
         } else {
           const p = await api('/results/process', {
             method: 'POST',
-            body: JSON.stringify({ exam_id: selectedExam, class_name: className })
+            body: JSON.stringify({ exam_id: activeExam, class_name: activeClass })
           });
           if (Array.isArray(p.summary)) setProcessedResults(p.summary);
         }
       }
 
-      const ana = await api(`/results/analysis?exam_id=${selectedExam}&class_name=${className}&force=1`);
+      const ana = await api(`/results/analysis?exam_id=${activeExam}&class_name=${activeClass}&force=1`);
       setAnalysis(ana);
     } catch (e) {
       console.warn('Load processed results warning:', e);
@@ -4831,7 +4954,7 @@ export function ResultPanel({ sub, userRole }) {
           </div>
 
           {currentSubjectObj && (
-            <div className="subject-meta-strip">
+            <div className="subject-meta-strip" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center' }}>
               <span><b>পূর্ণমান:</b> {toBnDigits(currentSubjectObj.full_marks)}</span>
               {currentSubjectObj.written_max > 0 && (
                 <span>

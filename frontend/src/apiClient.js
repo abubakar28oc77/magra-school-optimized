@@ -2772,11 +2772,12 @@ function handleMockRequest(path, opts = {}) {
       filtered = filtered.filter(m => String(m.exam_id) === String(examId) || areExamsEquivalent(m.exam_id, examId, examsList));
     }
     if (cls) {
-      const isSSCClass = ['10', '১০', '১০ম'].includes(String(cls));
+      const targetC = normalizeClassCode(cls);
       filtered = filtered.filter(m => {
-        const mCls = String(m.class_name || '');
-        if (isSSCClass) return ['10', '১০', '১০ম'].includes(mCls);
-        return mCls === String(cls);
+        if (!m) return false;
+        const mSubCls = String(m.subject_id || '').match(/^sub-(10|9|8|7|6)-/i)?.[1] || '';
+        const mClsNorm = normalizeClassCode(m.class_name || mSubCls || '');
+        return mClsNorm === targetC;
       });
     }
     return filtered;
@@ -2839,8 +2840,15 @@ function handleMockRequest(path, opts = {}) {
 
   function sanitizeAndRepairMarks(marksList, studentsList, exams = []) {
     if (!Array.isArray(marksList)) marksList = [];
+    const allStudentsById = new Map();
+    (studentsList || []).forEach(s => {
+      if (!s) return;
+      if (s.id) allStudentsById.set(String(s.id).toLowerCase(), s);
+      if (s.student_id) allStudentsById.set(String(s.student_id).toLowerCase(), s);
+      if (s.student_code) allStudentsById.set(String(s.student_code).toLowerCase(), s);
+    });
+
     const c10Students = (studentsList || []).filter(s => ['10', '১০', '১০ম'].includes(String(s.class_name)));
-    if (!c10Students.length) return marksList;
 
     const sciByRoll = new Map();
     const humByRoll = new Map();
@@ -2876,13 +2884,21 @@ function handleMockRequest(path, opts = {}) {
       let rec = { ...m };
       const code = String(rec.subject_code || rec.subject_id || '').trim();
       const normSubCode = code
-        .replace(/^sub-10-|^sub-9-|^sub-/, '')
+        .replace(/^sub-(?:10|9|8|7|6)-|^sub-/i, '')
         .replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d))
         .trim();
 
+      const matchedAnySt = allStudentsById.get(String(rec.student_id || '').toLowerCase()) ||
+                           allStudentsById.get(String(rec.student_code || '').toLowerCase());
+      const subIdClsMatch = String(rec.subject_id || '').match(/^sub-(10|9|8|7|6)-/i);
+      const stIdClsMatch = String(rec.student_id || rec.student_code || '').match(/-(10|0?9|0?8|0?7|0?6)-/i);
+      const rawCls = rec.class_name || matchedAnySt?.class_name || (subIdClsMatch ? subIdClsMatch[1] : '') || (stIdClsMatch ? String(Number(stIdClsMatch[1])) : '');
+      const recClass = rawCls ? normalizeClassCode(rawCls) : '';
+      if (recClass) rec.class_name = recClass;
+
       rec.subject_code = rec.subject_code || normSubCode;
       if (!rec.subject_id || !rec.subject_id.startsWith('sub-')) {
-        rec.subject_id = `sub-10-${normSubCode}`;
+        rec.subject_id = `sub-${recClass || '10'}-${normSubCode}`;
       }
 
       const subName = String(rec.subject_name || '').toLowerCase();
@@ -2901,74 +2917,78 @@ function handleMockRequest(path, opts = {}) {
       const isHum = humCodes.has(code) || humCodes.has(normSubCode) || subName.includes('ইতিহাস') || subName.includes('ভূগোল') || subName.includes('পৌরনীতি') || subName.includes('অর্থনীতি');
       const isEnglish = normSubCode === '107' || normSubCode === '108';
 
-      // Normalize Science Roll 38 alias if entered as stu-10-sci-38 / STU-10-SCI-38
-      if (rec.student_id === 'stu-10-sci-38' || rec.student_code === 'STU-10-SCI-38' || rec.student_id === 'STU-10-SCI-38') {
-        const sci38 = sciByRoll.get(38);
-        if (sci38) {
-          rec.student_id = sci38.id;
-          rec.student_code = sci38.student_id || sci38.id;
-          rec.department = 'বিজ্ঞান';
-          rec.roll_no = 38;
-        }
-      }
+      // Legacy Class 10 Test-Exam Roll-38 & misplaced dept repair: STRICTLY scoped to Class 10 records only
+      const isStrictClass10Rec = recClass === '10' || (!recClass && (String(rec.subject_id || '').startsWith('sub-10-') || recId.includes('-10-')));
 
-      const rollNum = currSt ? Number(currSt.roll_no) : (Number(rec.roll_no) || 0);
-
-      // Reclaim English marks (107=33, 108=38) for Science Roll 38 if misassigned
-      if (isEnglish && (rollNum === 38 || Number(rec.roll_no) === 38)) {
-        const isWalidScore = (normSubCode === '107' && Number(rec.written || rec.total) === 33) ||
-          (normSubCode === '108' && Number(rec.written || rec.total) === 38);
-        const isExplicitSci = recExplicitSci || recDept.includes('বিজ্ঞান') || recId.includes('sci') || recCode.includes('sci');
-        if (isWalidScore || isExplicitSci || (!recExplicitHum && !recDept.includes('মানবিক') && !recId.includes('hum') && !recCode.includes('hum'))) {
+      if (isStrictClass10Rec && c10Students.length) {
+        // Normalize Science Roll 38 alias if entered as stu-10-sci-38 / STU-10-SCI-38
+        if (rec.student_id === 'stu-10-sci-38' || rec.student_code === 'STU-10-SCI-38' || rec.student_id === 'STU-10-SCI-38') {
           const sci38 = sciByRoll.get(38);
           if (sci38) {
             rec.student_id = sci38.id;
             rec.student_code = sci38.student_id || sci38.id;
             rec.department = 'বিজ্ঞান';
-            rec.class_name = '10';
             rec.roll_no = 38;
           }
         }
-      }
 
-      if (rollNum > 0) {
-        const d = currSt ? (currSt.department || '').toLowerCase() : '';
-        if ((isHum || recExplicitHum) && !d.includes('মানবিক') && !d.includes('hum')) {
-          const realHumSt = humByRoll.get(rollNum);
-          if (realHumSt) {
-            rec.student_id = realHumSt.id;
-            rec.student_code = realHumSt.student_id || realHumSt.id;
-            rec.department = 'মানবিক';
-            rec.class_name = '10';
-            rec.roll_no = realHumSt.roll_no;
+        const rollNum = currSt ? Number(currSt.roll_no) : (Number(rec.roll_no) || 0);
+
+        // Reclaim English marks (107=33, 108=38) for Science Roll 38 if misassigned
+        if (isEnglish && (rollNum === 38 || Number(rec.roll_no) === 38)) {
+          const isWalidScore = (normSubCode === '107' && Number(rec.written || rec.total) === 33) ||
+            (normSubCode === '108' && Number(rec.written || rec.total) === 38);
+          const isExplicitSci = recExplicitSci || recDept.includes('বিজ্ঞান') || recId.includes('sci') || recCode.includes('sci');
+          if (isWalidScore || isExplicitSci || (!recExplicitHum && !recDept.includes('মানবিক') && !recId.includes('hum') && !recCode.includes('hum'))) {
+            const sci38 = sciByRoll.get(38);
+            if (sci38) {
+              rec.student_id = sci38.id;
+              rec.student_code = sci38.student_id || sci38.id;
+              rec.department = 'বিজ্ঞান';
+              rec.class_name = '10';
+              rec.roll_no = 38;
+            }
           }
-        } else if (isEnglish && rollNum > 38 && !sciByRoll.has(rollNum) && !d.includes('বিজ্ঞান') && !d.includes('sci') && !recExplicitSci) {
-          // Rolls strictly beyond Science (Roll > 38) without Science designation belong to Humanities
-          const realHumSt = humByRoll.get(rollNum);
-          if (realHumSt) {
-            rec.student_id = realHumSt.id;
-            rec.student_code = realHumSt.student_id || realHumSt.id;
-            rec.department = 'মানবিক';
-            rec.class_name = '10';
-            rec.roll_no = realHumSt.roll_no;
-          }
-        } else if ((isSci || recExplicitSci) && !d.includes('বিজ্ঞান') && !d.includes('sci')) {
-          const realSciSt = sciByRoll.get(rollNum);
-          if (realSciSt) {
-            rec.student_id = realSciSt.id;
-            rec.student_code = realSciSt.student_id || realSciSt.id;
-            rec.department = 'বিজ্ঞান';
-            rec.class_name = '10';
-            rec.roll_no = realSciSt.roll_no;
-          }
-        } else if ((isBs || recExplicitBs) && !d.includes('ব্যবসায়') && !d.includes('bs') && !d.includes('com')) {
-          const realBsSt = bsByRoll.get(rollNum);
-          if (realBsSt) {
-            rec.student_id = realBsSt.id;
-            rec.student_code = realBsSt.student_id || realBsSt.id;
-            rec.department = 'ব্যবসায় শিক্ষা';
-            rec.class_name = '10';
-            rec.roll_no = realBsSt.roll_no;
+        }
+
+        if (rollNum > 0) {
+          const d = currSt ? (currSt.department || '').toLowerCase() : '';
+          if ((isHum || recExplicitHum) && !d.includes('মানবিক') && !d.includes('hum')) {
+            const realHumSt = humByRoll.get(rollNum);
+            if (realHumSt) {
+              rec.student_id = realHumSt.id;
+              rec.student_code = realHumSt.student_id || realHumSt.id;
+              rec.department = 'মানবিক';
+              rec.class_name = '10';
+              rec.roll_no = realHumSt.roll_no;
+            }
+          } else if (isEnglish && rollNum > 38 && !sciByRoll.has(rollNum) && !d.includes('বিজ্ঞান') && !d.includes('sci') && !recExplicitSci) {
+            const realHumSt = humByRoll.get(rollNum);
+            if (realHumSt) {
+              rec.student_id = realHumSt.id;
+              rec.student_code = realHumSt.student_id || realHumSt.id;
+              rec.department = 'মানবিক';
+              rec.class_name = '10';
+              rec.roll_no = realHumSt.roll_no;
+            }
+          } else if ((isSci || recExplicitSci) && !d.includes('বিজ্ঞান') && !d.includes('sci')) {
+            const realSciSt = sciByRoll.get(rollNum);
+            if (realSciSt) {
+              rec.student_id = realSciSt.id;
+              rec.student_code = realSciSt.student_id || realSciSt.id;
+              rec.department = 'বিজ্ঞান';
+              rec.class_name = '10';
+              rec.roll_no = realSciSt.roll_no;
+            }
+          } else if ((isBs || recExplicitBs) && !d.includes('ব্যবসায়') && !d.includes('bs') && !d.includes('com')) {
+            const realBsSt = bsByRoll.get(rollNum);
+            if (realBsSt) {
+              rec.student_id = realBsSt.id;
+              rec.student_code = realBsSt.student_id || realBsSt.id;
+              rec.department = 'ব্যবসায় শিক্ষা';
+              rec.class_name = '10';
+              rec.roll_no = realBsSt.roll_no;
+            }
           }
         }
       }
@@ -3034,13 +3054,13 @@ function handleMockRequest(path, opts = {}) {
 
     studentRecordsMap.forEach((studentRecs) => {
       const nonEnglishRecs = studentRecs.filter(r => {
-        const c = String(r.subject_code || r.subject_id || '').replace(/^sub-10-|^sub-9-|^sub-/, '');
+        const c = String(r.subject_code || r.subject_id || '').replace(/^sub-(?:10|9|8|7|6)-|^sub-/i, '');
         return c !== '107' && c !== '108';
       });
       const allOthersAbsent = nonEnglishRecs.length >= 3 && nonEnglishRecs.every(r => r.absent === true || r.absent === 'true' || r.absent === 1 || r.absent === '1');
       if (allOthersAbsent) {
         studentRecs.forEach(r => {
-          const c = String(r.subject_code || r.subject_id || '').replace(/^sub-10-|^sub-9-|^sub-/, '');
+          const c = String(r.subject_code || r.subject_id || '').replace(/^sub-(?:10|9|8|7|6)-|^sub-/i, '');
           if (c === '107' || c === '108') {
             r.absent = true;
             r.written = 0;
