@@ -10,8 +10,9 @@ const normalizeClassCode = (c) => {
 };
 
 /**
- * Ensure Classes 6-8 always carry the updated 150-mark Bangla (101=100, 102=50)
- * and English (107=100, 108=50) subject structure even when reading legacy localStorage data.
+ * Ensure Classes 6-8 always carry the updated 150-mark Bangla (101=100, 102=50),
+ * English (107=100, 108=50), and 50-mark Agriculture (134: 30+20) / Home Science (151: 30+20)
+ * subject structure even when reading legacy localStorage data.
  */
 export function healDhakaBoardSubjects(subjects, mockSubjects = []) {
   if (!Array.isArray(subjects) || subjects.length < 20) {
@@ -19,36 +20,51 @@ export function healDhakaBoardSubjects(subjects, mockSubjects = []) {
   }
 
   const jscClasses = ['6', '7', '8'];
-  const buildCanonicalJscLang = (cls) => {
-    const fromMock = (code) => (mockSubjects || []).find(
-      m => normalizeClassCode(m.class_name) === cls && String(m.code) === code
-    );
-    return [
-      fromMock('101') || {
-        id: `sub-${cls}-101`, class_name: cls, code: '101',
-        name_bn: 'বাংলা ১ম পত্র', name_en: 'Bangla 1st Paper', department: 'সাধারণ',
-        full_marks: 100, written_max: 70, written_pass: 23, mcq_max: 30, mcq_pass: 10,
-        practical_max: 0, practical_pass: 0, pass_marks: 33, is_optional: false, pattern: 'jsc'
-      },
-      fromMock('102') || {
-        id: `sub-${cls}-102`, class_name: cls, code: '102',
-        name_bn: 'বাংলা ২য় পত্র', name_en: 'Bangla 2nd Paper', department: 'সাধারণ',
-        full_marks: 50, written_max: 50, written_pass: 17, mcq_max: 0, mcq_pass: 0,
-        practical_max: 0, practical_pass: 0, pass_marks: 17, is_optional: false, pattern: 'jsc'
-      },
-      fromMock('107') || {
-        id: `sub-${cls}-107`, class_name: cls, code: '107',
-        name_bn: 'ইংরেজি ১ম পত্র', name_en: 'English 1st Paper', department: 'সাধারণ',
-        full_marks: 100, written_max: 100, written_pass: 33, mcq_max: 0, mcq_pass: 0,
-        practical_max: 0, practical_pass: 0, pass_marks: 33, is_optional: false, pattern: 'jsc'
-      },
-      fromMock('108') || {
-        id: `sub-${cls}-108`, class_name: cls, code: '108',
-        name_bn: 'ইংরেজি ২য় পত্র', name_en: 'English 2nd Paper', department: 'সাধারণ',
-        full_marks: 50, written_max: 50, written_pass: 17, mcq_max: 0, mcq_pass: 0,
-        practical_max: 0, practical_pass: 0, pass_marks: 17, is_optional: false, pattern: 'jsc'
-      }
-    ];
+  const fromMock = (cls, code) => (mockSubjects || []).find(
+    m => normalizeClassCode(m.class_name) === cls && String(m.code) === code
+  );
+  const buildCanonicalJscLang = (cls) => [
+    fromMock(cls, '101') || {
+      id: `sub-${cls}-101`, class_name: cls, code: '101',
+      name_bn: 'বাংলা ১ম পত্র', name_en: 'Bangla 1st Paper', department: 'সাধারণ',
+      full_marks: 100, written_max: 70, written_pass: 23, mcq_max: 30, mcq_pass: 10,
+      practical_max: 0, practical_pass: 0, pass_marks: 33, is_optional: false, pattern: 'jsc'
+    },
+    fromMock(cls, '102') || {
+      id: `sub-${cls}-102`, class_name: cls, code: '102',
+      name_bn: 'বাংলা ২য় পত্র', name_en: 'Bangla 2nd Paper', department: 'সাধারণ',
+      full_marks: 50, written_max: 50, written_pass: 17, mcq_max: 0, mcq_pass: 0,
+      practical_max: 0, practical_pass: 0, pass_marks: 17, is_optional: false, pattern: 'jsc'
+    },
+    fromMock(cls, '107') || {
+      id: `sub-${cls}-107`, class_name: cls, code: '107',
+      name_bn: 'ইংরেজি ১ম পত্র', name_en: 'English 1st Paper', department: 'সাধারণ',
+      full_marks: 100, written_max: 100, written_pass: 33, mcq_max: 0, mcq_pass: 0,
+      practical_max: 0, practical_pass: 0, pass_marks: 33, is_optional: false, pattern: 'jsc'
+    },
+    fromMock(cls, '108') || {
+      id: `sub-${cls}-108`, class_name: cls, code: '108',
+      name_bn: 'ইংরেজি ২য় পত্র', name_en: 'English 2nd Paper', department: 'সাধারণ',
+      full_marks: 50, written_max: 50, written_pass: 17, mcq_max: 0, mcq_pass: 0,
+      practical_max: 0, practical_pass: 0, pass_marks: 17, is_optional: false, pattern: 'jsc'
+    }
+  ];
+
+  const buildCanonicalJscFourth = (cls, code) => {
+    if (code === '134') {
+      return fromMock(cls, '134') || {
+        id: `sub-${cls}-134`, class_name: cls, code: '134',
+        name_bn: 'কৃষি শিক্ষা', name_en: 'Agricultural Studies', department: 'সাধারণ',
+        full_marks: 50, written_max: 30, written_pass: 10, mcq_max: 20, mcq_pass: 7,
+        practical_max: 0, practical_pass: 0, pass_marks: 17, is_optional: true, pattern: 'jsc'
+      };
+    }
+    return fromMock(cls, '151') || {
+      id: `sub-${cls}-151`, class_name: cls, code: '151',
+      name_bn: 'গার্হস্থ্য বিজ্ঞান', name_en: 'Home Science', department: 'সাধারণ',
+      full_marks: 50, written_max: 30, written_pass: 10, mcq_max: 20, mcq_pass: 7,
+      practical_max: 0, practical_pass: 0, pass_marks: 17, is_optional: true, pattern: 'jsc'
+    };
   };
 
   let needsHeal = false;
@@ -58,11 +74,15 @@ export function healDhakaBoardSubjects(subjects, mockSubjects = []) {
     const s102 = clsSubs.find(s => String(s.code) === '102');
     const s107 = clsSubs.find(s => String(s.code) === '107');
     const s108 = clsSubs.find(s => String(s.code) === '108');
+    const s134 = clsSubs.find(s => String(s.code) === '134');
+    const s151 = clsSubs.find(s => String(s.code) === '151');
     if (
       !s101 || s101.name_bn === 'বাংলা' ||
       !s102 || Number(s102.full_marks) !== 50 || Number(s102.written_max) !== 50 || Number(s102.mcq_max) !== 0 ||
       !s107 || s107.name_bn === 'ইংরেজি' ||
-      !s108 || Number(s108.full_marks) !== 50
+      !s108 || Number(s108.full_marks) !== 50 ||
+      !s134 || Number(s134.full_marks) !== 50 || Number(s134.written_max) !== 30 || Number(s134.mcq_max) !== 20 || Number(s134.practical_max) !== 0 ||
+      !s151 || Number(s151.full_marks) !== 50 || Number(s151.written_max) !== 30 || Number(s151.mcq_max) !== 20 || Number(s151.practical_max) !== 0
     ) {
       needsHeal = true;
       break;
@@ -72,26 +92,37 @@ export function healDhakaBoardSubjects(subjects, mockSubjects = []) {
   if (!needsHeal) return subjects;
 
   const langCodes = new Set(['101', '102', '107', '108']);
+  const fourthCodes = new Set(['134', '151']);
   const result = [];
-  const insertedClasses = new Set();
+  const insertedLangClasses = new Set();
 
   subjects.forEach(s => {
     if (!s) return;
     const cls = normalizeClassCode(s.class_name);
     if (jscClasses.includes(cls)) {
-      if (!insertedClasses.has(cls)) {
-        insertedClasses.add(cls);
+      if (!insertedLangClasses.has(cls)) {
+        insertedLangClasses.add(cls);
         result.push(...buildCanonicalJscLang(cls));
       }
-      if (langCodes.has(String(s.code))) return;
+      const codeStr = String(s.code);
+      if (langCodes.has(codeStr)) return;
+      if (fourthCodes.has(codeStr)) {
+        result.push(buildCanonicalJscFourth(cls, codeStr));
+        return;
+      }
     }
     result.push(s);
   });
 
   jscClasses.forEach(cls => {
-    if (!insertedClasses.has(cls)) {
+    if (!insertedLangClasses.has(cls)) {
       result.push(...buildCanonicalJscLang(cls));
     }
+    ['134', '151'].forEach(codeStr => {
+      if (!result.some(s => s && normalizeClassCode(s.class_name) === cls && String(s.code) === codeStr)) {
+        result.push(buildCanonicalJscFourth(cls, codeStr));
+      }
+    });
   });
 
   return result;
