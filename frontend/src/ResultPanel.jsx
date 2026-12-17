@@ -1179,7 +1179,7 @@ export function ResultPanel({ sub, userRole }) {
   <style>
     @page {
       size: legal landscape;
-      margin: 5mm 6mm 6mm 6mm;
+      margin: 14mm 6mm 14mm 6mm;
     }
     * {
       box-sizing: border-box;
@@ -1227,31 +1227,31 @@ export function ResultPanel({ sub, userRole }) {
     .sheet-header {
       text-align: center;
       border-bottom: 2px solid #064e3b;
-      padding-bottom: 4px;
-      margin-bottom: 6px;
+      padding: 6px 0 8px 0;
+      margin-bottom: 10px;
     }
     .school-title {
       font-size: 18px;
       font-weight: 900;
       color: #064e3b;
-      margin: 0 0 2px 0;
+      margin: 0 0 4px 0;
       letter-spacing: 0.5px;
     }
     .school-address, .school-sub {
       font-size: 10px;
       color: #334155;
-      margin: 0 0 3px 0;
+      margin: 0 0 6px 0;
     }
     .sheet-title-badge {
       display: inline-block;
       background: #f1f5f9;
       border: 1.5px solid #065f46;
       color: #064e3b;
-      padding: 2px 14px;
+      padding: 3px 16px;
       border-radius: 4px;
       font-size: 12.5px;
       font-weight: 800;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
     .meta-line {
       display: flex;
@@ -1259,7 +1259,7 @@ export function ResultPanel({ sub, userRole }) {
       font-size: 9px;
       font-weight: 700;
       color: #1e293b;
-      padding: 2px 4px;
+      padding: 4px 6px 2px 6px;
     }
 
     /* Table Matrix */
@@ -1267,7 +1267,7 @@ export function ResultPanel({ sub, userRole }) {
       width: 100%;
       border-collapse: collapse;
       table-layout: auto;
-      margin-top: 4px;
+      margin-top: 8px;
     }
     table.tab-matrix th, table.tab-matrix td {
       border: 1px solid #334155;
@@ -1323,27 +1323,36 @@ export function ResultPanel({ sub, userRole }) {
 
     /* Signatures */
     .signatures-grid {
-      margin-top: 32px;
+      margin-top: 48px;
+      padding-top: 12px;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 25px;
+      gap: 28px;
       text-align: center;
-      font-size: 9px;
+      font-size: 9.5px;
       page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .signature-space {
+      height: 36px;
     }
     .signature-item {
       border-top: 1px dashed #334155;
-      padding-top: 4px;
+      padding-top: 5px;
       font-weight: 700;
       color: #0f172a;
     }
     .sheet-footer-line {
-      margin-top: 10px;
+      margin-top: 16px;
+      padding-top: 6px;
+      padding-bottom: 4px;
+      border-top: 1px dotted #cbd5e1;
       display: flex;
       justify-content: space-between;
-      font-size: 7.5px;
+      font-size: 8px;
       color: #64748b;
       page-break-inside: avoid;
+      break-inside: avoid;
     }
   </style>
 </head>
@@ -1397,19 +1406,19 @@ export function ResultPanel({ sub, userRole }) {
 
   <div class="signatures-grid">
     <div>
-      <br><br>
+      <div class="signature-space"></div>
       <div class="signature-item">প্রস্তুতকারীর স্বাক্ষর</div>
     </div>
     <div>
-      <br><br>
+      <div class="signature-space"></div>
       <div class="signature-item">যাচাইকারীর স্বাক্ষর</div>
     </div>
     <div>
-      <br><br>
+      <div class="signature-space"></div>
       <div class="signature-item">শ্রেণি শিক্ষকের স্বাক্ষর</div>
     </div>
     <div>
-      <br><br>
+      <div class="signature-space"></div>
       <div class="signature-item">প্রধান শিক্ষকের স্বাক্ষর ও সীল</div>
     </div>
   </div>
@@ -5678,7 +5687,11 @@ export function ResultPanel({ sub, userRole }) {
             @media print {
               @page {
                 size: legal landscape;
-                margin: 5mm 6mm 6mm 6mm;
+                margin: 14mm 6mm 14mm 6mm;
+              }
+              .tabulation-legal-print-card .card-header-styled {
+                padding-bottom: 10px !important;
+                margin-bottom: 10px !important;
               }
               .tabulation-legal-print-card {
                 border: none !important;
