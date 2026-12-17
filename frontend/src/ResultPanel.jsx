@@ -1169,6 +1169,8 @@ export function ResultPanel({ sub, userRole }) {
       `;
     }).join('');
 
+    const isWideTabulation = tabulationColumns.length > 13;
+
     const content = `<!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -1190,9 +1192,11 @@ export function ResultPanel({ sub, userRole }) {
       padding: 4px;
       color: #0f172a;
       background: #ffffff;
-      font-size: 8.5px;
+      font-size: ${isWideTabulation ? '7.5px' : '8.5px'};
       line-height: 1.15;
     }
+    thead { display: table-header-group; }
+    tbody tr { page-break-inside: avoid; break-inside: avoid; }
     .no-print-bar {
       display: flex;
       justify-content: space-between;
@@ -1233,7 +1237,7 @@ export function ResultPanel({ sub, userRole }) {
       margin: 0 0 2px 0;
       letter-spacing: 0.5px;
     }
-    .school-address {
+    .school-address, .school-sub {
       font-size: 10px;
       color: #334155;
       margin: 0 0 3px 0;
@@ -1425,6 +1429,7 @@ export function ResultPanel({ sub, userRole }) {
 </body>
 </html>`;
 
+    printWindow.document.open();
     printWindow.document.write(content);
     printWindow.document.close();
   };
@@ -1753,6 +1758,7 @@ export function ResultPanel({ sub, userRole }) {
 </body>
 </html>`;
 
+    printWindow.document.open();
     printWindow.document.open();
     printWindow.document.write(content);
     printWindow.document.close();
@@ -2127,6 +2133,7 @@ export function ResultPanel({ sub, userRole }) {
 </body>
 </html>`;
 
+    printWindow.document.open();
     printWindow.document.open();
     printWindow.document.write(content);
     printWindow.document.close();
@@ -5666,7 +5673,35 @@ export function ResultPanel({ sub, userRole }) {
       {/* 7. TABULATION SHEET TAB (MASTER TABULATION MATRIX)                        */}
       {/* ========================================================================= */}
       {tab === 'tabulation' && (
-        <div className="exam-card-table">
+        <div className="exam-card-table tabulation-legal-print-card">
+          <style>{`
+            @media print {
+              @page {
+                size: legal landscape;
+                margin: 5mm 6mm 6mm 6mm;
+              }
+              .tabulation-legal-print-card {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+              }
+              .tabulation-legal-print-card .table-action-group,
+              .tabulation-legal-print-card .card-badge {
+                display: none !important;
+              }
+              .tabulation-legal-print-card .tabulation-matrix-container {
+                overflow: visible !important;
+              }
+              .tabulation-legal-print-card .tabulation-table {
+                width: 100% !important;
+                font-size: 7.5px !important;
+              }
+              .tabulation-legal-print-card .tabulation-table th,
+              .tabulation-legal-print-card .tabulation-table td {
+                padding: 2px 1px !important;
+              }
+            }
+          `}</style>
           <div className="card-header-styled">
             <div>
               <span className="card-badge">মাস্টার ট্যাবুলেশন শিট</span>
