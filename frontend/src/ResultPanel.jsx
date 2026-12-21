@@ -432,9 +432,15 @@ export function ResultPanel({ sub, userRole }) {
     return isProgressReportExam;
   }, [signatureLayout, isProgressReportExam]);
 
+  // Swapped order: প্রস্তুতকারীর স্বাক্ষর precedes শ্রেণি শিক্ষকের স্বাক্ষর wherever both appear
+  const marksheetFirstSig = useMemo(() => {
+    if (!isFourSignatures && signatureLayout === 'guardian') return 'শ্রেণি শিক্ষকের স্বাক্ষর';
+    return 'প্রস্তুতকারীর স্বাক্ষর';
+  }, [isFourSignatures, signatureLayout]);
+
   const activeCenterSig = useMemo(() => {
     if (signatureLayout === 'guardian') return 'অভিভাবকের স্বাক্ষর';
-    return 'প্রস্তুতকারীর স্বাক্ষর';
+    return 'শ্রেণি শিক্ষকের স্বাক্ষর';
   }, [signatureLayout]);
 
   const sigDotsText = useMemo(() => {
@@ -1407,7 +1413,7 @@ export function ResultPanel({ sub, userRole }) {
   <div class="signatures-grid">
     <div>
       <div class="signature-space"></div>
-      <div class="signature-item">প্রস্তুতকারীর স্বাক্ষর</div>
+      <div class="signature-item">শ্রেণি শিক্ষকের স্বাক্ষর</div>
     </div>
     <div>
       <div class="signature-space"></div>
@@ -1415,7 +1421,7 @@ export function ResultPanel({ sub, userRole }) {
     </div>
     <div>
       <div class="signature-space"></div>
-      <div class="signature-item">শ্রেণি শিক্ষকের স্বাক্ষর</div>
+      <div class="signature-item">প্রস্তুতকারীর স্বাক্ষর</div>
     </div>
     <div>
       <div class="signature-space"></div>
@@ -1781,11 +1787,11 @@ export function ResultPanel({ sub, userRole }) {
     <div class="signatures-grid">
       <div class="sig-col">
         <div class="sig-dots"></div>
-        <div class="sig-title">শ্রেণি শিক্ষকের স্বাক্ষর</div>
+        <div class="sig-title">প্রস্তুতকারীর স্বাক্ষর</div>
       </div>
       <div class="sig-col">
         <div class="sig-dots"></div>
-        <div class="sig-title">প্রস্তুতকারীর স্বাক্ষর</div>
+        <div class="sig-title">শ্রেণি শিক্ষকের স্বাক্ষর</div>
       </div>
       <div class="sig-col">
         <div class="sig-dots"></div>
@@ -2159,11 +2165,11 @@ export function ResultPanel({ sub, userRole }) {
     <div class="signatures-grid">
       <div class="sig-col">
         <div class="sig-dots"></div>
-        <div class="sig-title">শ্রেণি শিক্ষকের স্বাক্ষর</div>
+        <div class="sig-title">প্রস্তুতকারীর স্বাক্ষর</div>
       </div>
       <div class="sig-col">
         <div class="sig-dots"></div>
-        <div class="sig-title">প্রস্তুতকারীর স্বাক্ষর</div>
+        <div class="sig-title">শ্রেণি শিক্ষকের স্বাক্ষর</div>
       </div>
       <div class="sig-col">
         <div class="sig-dots"></div>
@@ -3711,12 +3717,12 @@ export function ResultPanel({ sub, userRole }) {
           <div class="transcript-signatures-zone ${isFourSignatures ? 'four-columns' : 'three-columns'}">
             <div class="sig-column">
               <div class="sig-dots">${sigDotsText}</div>
-              <div class="sig-title">শ্রেণি শিক্ষকের স্বাক্ষর</div>
+              <div class="sig-title">${marksheetFirstSig}</div>
             </div>
             ${isFourSignatures ? `
               <div class="sig-column">
                 <div class="sig-dots">${sigDotsText}</div>
-                <div class="sig-title">প্রস্তুতকারীর স্বাক্ষর</div>
+                <div class="sig-title">শ্রেণি শিক্ষকের স্বাক্ষর</div>
               </div>
               <div class="sig-column">
                 <div class="sig-dots">${sigDotsText}</div>
@@ -5540,11 +5546,11 @@ export function ResultPanel({ sub, userRole }) {
           }}>
             <div>
               <div style={{ borderTop: '1px dashed #94a3b8', width: '80%', margin: '0 auto 6px auto' }}></div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155' }}>শ্রেণি শিক্ষকের স্বাক্ষর</div>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155' }}>প্রস্তুতকারীর স্বাক্ষর</div>
             </div>
             <div>
               <div style={{ borderTop: '1px dashed #94a3b8', width: '80%', margin: '0 auto 6px auto' }}></div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155' }}>প্রস্তুতকারীর স্বাক্ষর</div>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: '#334155' }}>শ্রেণি শিক্ষকের স্বাক্ষর</div>
             </div>
             <div>
               <div style={{ borderTop: '1px dashed #94a3b8', width: '80%', margin: '0 auto 6px auto' }}></div>
@@ -5927,11 +5933,11 @@ export function ResultPanel({ sub, userRole }) {
           }}>
             <div>
               <div style={{ borderTop: '1px dashed #b91c1c', width: '80%', margin: '0 auto 6px auto' }}></div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#991b1b' }}>শ্রেণি শিক্ষকের স্বাক্ষর</div>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: '#991b1b' }}>প্রস্তুতকারীর স্বাক্ষর</div>
             </div>
             <div>
               <div style={{ borderTop: '1px dashed #b91c1c', width: '80%', margin: '0 auto 6px auto' }}></div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#991b1b' }}>প্রস্তুতকারীর স্বাক্ষর</div>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: '#991b1b' }}>শ্রেণি শিক্ষকের স্বাক্ষর</div>
             </div>
             <div>
               <div style={{ borderTop: '1px dashed #b91c1c', width: '80%', margin: '0 auto 6px auto' }}></div>
@@ -6194,7 +6200,7 @@ export function ResultPanel({ sub, userRole }) {
                   borderRadius: '4px',
                   cursor: 'pointer'
                 }}
-                title="শ্রেণি শিক্ষক | প্রস্তুতকারী | অভিভাবক | প্রধান শিক্ষক (৪ কলাম)"
+                title="প্রস্তুতকারী | শ্রেণি শিক্ষক | অভিভাবক | প্রধান শিক্ষক (৪ কলাম)"
               >
                 ৪টি স্বাক্ষর (উভয়ই)
               </button>
@@ -6212,7 +6218,7 @@ export function ResultPanel({ sub, userRole }) {
                   borderRadius: '4px',
                   cursor: 'pointer'
                 }}
-                title="শ্রেণি শিক্ষক | প্রস্তুতকারী | প্রধান শিক্ষক (৩ কলাম)"
+                title="প্রস্তুতকারী | শ্রেণি শিক্ষক | প্রধান শিক্ষক (৩ কলাম)"
               >
                 প্রস্তুতকারী (৩টি)
               </button>
@@ -6711,13 +6717,13 @@ export function ResultPanel({ sub, userRole }) {
                 <div className={`transcript-signatures-zone ${isFourSignatures ? 'four-columns' : 'three-columns'}`}>
                   <div className="sig-column">
                     <div className="sig-dots">{sigDotsText}</div>
-                    <div>শ্রেণি শিক্ষকের স্বাক্ষর</div>
+                    <div>{marksheetFirstSig}</div>
                   </div>
                   {isFourSignatures ? (
                     <>
                       <div className="sig-column">
                         <div className="sig-dots">{sigDotsText}</div>
-                        <div>প্রস্তুতকারীর স্বাক্ষর</div>
+                        <div>শ্রেণি শিক্ষকের স্বাক্ষর</div>
                       </div>
                       <div className="sig-column">
                         <div className="sig-dots">{sigDotsText}</div>
