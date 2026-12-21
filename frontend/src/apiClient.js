@@ -427,10 +427,11 @@ try {
           const r = String(s.roll_no || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
           const dept = String(s.department || s.group_name || s.group || '').trim();
           const sec = String(s.section || '').trim();
+          const yr = String(s.academic_year || '2026').trim();
 
           const classRollKey = (parseInt(c, 10) >= 9)
-            ? (c + '_' + dept + '_' + r).toLowerCase()
-            : (c + '_' + sec + '_' + r).toLowerCase();
+            ? (yr + '_' + c + '_' + dept + '_' + r).toLowerCase()
+            : (yr + '_' + c + '_' + sec + '_' + r).toLowerCase();
 
           // If duplicate student_id or duplicate class+dept/sec+roll, keep the first / best record
           if (sid && seenIds.has(sid)) continue;
@@ -448,9 +449,10 @@ try {
           const mr = String(m.roll_no || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
           const mdept = String(m.department || m.group_name || m.group || '').trim();
           const msec = String(m.section || '').trim();
+          const myr = String(m.academic_year || '2026').trim();
           const mkey = (parseInt(mc, 10) >= 9)
-            ? (mc + '_' + mdept + '_' + mr).toLowerCase()
-            : (mc + '_' + msec + '_' + mr).toLowerCase();
+            ? (myr + '_' + mc + '_' + mdept + '_' + mr).toLowerCase()
+            : (myr + '_' + mc + '_' + msec + '_' + mr).toLowerCase();
 
           if (!seenIds.has(msid) && !seenClassRoll.has(mkey)) {
             seenIds.add(msid);
@@ -594,10 +596,11 @@ function getLocalStore(key, defaultVal = []) {
         const r = String(s.roll_no || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
         const dept = String(s.department || s.group_name || s.group || '').trim();
         const sec = String(s.section || '').trim();
+        const yr = String(s.academic_year || '2026').trim();
 
         const classRollKey = (parseInt(c, 10) >= 9)
-          ? (c + '_' + dept + '_' + r).toLowerCase()
-          : (c + '_' + sec + '_' + r).toLowerCase();
+          ? (yr + '_' + c + '_' + dept + '_' + r).toLowerCase()
+          : (yr + '_' + c + '_' + sec + '_' + r).toLowerCase();
 
         if (sid && seenIds.has(sid)) {
           hasDuplicates = true;
@@ -3302,7 +3305,7 @@ function handleMockRequest(path, opts = {}) {
     if (!processed && ['10', '১০', '১০ম'].includes(String(cls))) {
       processed = force ? null : getLocalStore(`results_${examId}_10`, null);
     }
-    if (!processed || !Array.isArray(processed) || !processed.length) {
+    if (!processed || !Array.isArray(processed) || !processed.length || processed.some(p => p.is_all_absent === undefined)) {
       const students = getLocalStore('students', MOCK_STUDENTS);
       let subs = getCanonicalSubjects();
       let exams = getLocalStore('exams', MOCK_EXAMS);
@@ -3331,7 +3334,7 @@ function handleMockRequest(path, opts = {}) {
     if (!processed && ['10', '১০', '১০ম'].includes(String(cls))) {
       processed = force ? null : getLocalStore(`results_${examId}_10`, null);
     }
-    if (!processed || !Array.isArray(processed) || !processed.length) {
+    if (!processed || !Array.isArray(processed) || !processed.length || processed.some(p => p.is_all_absent === undefined)) {
       const students = getLocalStore('students', MOCK_STUDENTS);
       let subs = getCanonicalSubjects();
       let exams = getLocalStore('exams', MOCK_EXAMS);
@@ -3387,8 +3390,10 @@ function handleMockRequest(path, opts = {}) {
           ...s,
           class_name: String(target_class),
           roll_no: Number(p.new_roll) || oldRoll,
+          academic_year: String(target_year || '2027'),
           department: p.department || s.department || 'সাধারণ',
           section: p.section || s.section || 'A',
+          updated_at: new Date().toISOString(),
           extended_profile: {
             ...ext,
             promotion_history: history
@@ -3398,6 +3403,8 @@ function handleMockRequest(path, opts = {}) {
         return {
           ...s,
           roll_no: Number(p.new_roll) || oldRoll,
+          academic_year: String(target_year || s.academic_year || '2027'),
+          updated_at: new Date().toISOString(),
           extended_profile: {
             ...ext,
             promotion_history: history

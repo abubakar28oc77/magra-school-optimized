@@ -22,6 +22,7 @@ export function PromotionPanel({
   const [targetYear, setTargetYear] = useState(String(Number(initialYear || '2026') + 1));
   const [departmentFilter, setDepartmentFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [tierFilter, setTierFilter] = useState('all'); // 'all' | 'merit' | '1' | '2' | '3' | '4' | '5' | '6+' | 'all_absent' | 'repeat'
 
   // Loaded Data
   const [allStudents, setAllStudents] = useState([]);
@@ -29,6 +30,7 @@ export function PromotionPanel({
   const [roster, setRoster] = useState([]); // Array of promotion candidate items
   const [sscRoster, setSscRoster] = useState([]); // Array of class 10 SSC candidate items
   const [historyList, setHistoryList] = useState([]);
+  const [existingTargetCount, setExistingTargetCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -64,13 +66,19 @@ export function PromotionPanel({
     if (!examsForYear.length) return;
 
     if (activeMode === 'annual_promotion') {
-      const annualExam = examsForYear.find(e => e.id === 'ex-annual-2026' || e.name_bn.includes('বার্ষিক') || e.exam_type === 'বার্ষিক পরীক্ষা');
+      const annualExam =
+        examsForYear.find(e => e.id === 'ex-annual-2026') ||
+        examsForYear.find(e => e.name_bn && e.name_bn.includes('বার্ষিক') && !e.name_bn.includes('অর্ধ')) ||
+        examsForYear.find(e => e.exam_type === 'বার্ষিক পরীক্ষা' || e.exam_type === 'চূড়ান্ত পরীক্ষা');
       if (annualExam) {
         setSelectedExamId(annualExam.id);
         return;
       }
     } else if (activeMode === 'ssc_form_fillup') {
-      const testExam = examsForYear.find(e => e.id === 'ex-test-2026' || e.name_bn.includes('নির্বাচনি') || e.name_bn.includes('টেস্ট') || e.exam_type === 'নির্বাচনি পরীক্ষা');
+      const testExam =
+        examsForYear.find(e => e.id === 'ex-test-2026') ||
+        examsForYear.find(e => e.name_bn && !e.name_bn.includes('প্রাক') && (e.name_bn.includes('নির্বাচনি') || e.name_bn.includes('নির্বাচনী') || e.name_bn.includes('টেস্ট'))) ||
+        examsForYear.find(e => e.exam_type === 'নির্বাচনি পরীক্ষা' || e.exam_type === 'নির্বাচনী পরীক্ষা');
       if (testExam) {
         setSelectedExamId(testExam.id);
         return;
@@ -82,29 +90,58 @@ export function PromotionPanel({
     }
   }, [examsForYear, activeMode]);
 
+  // Detect completely absent student across all subjects
+  const detectAllAbsent = (res) => {
+    if (!res) return false;
+    if (res.is_all_absent === true) return true;
+    const subs = Array.isArray(res.subjects) ? res.subjects : [];
+    if (subs.length > 0 && Number(res.total_marks || 0) === 0 && subs.every(s => s.absent === true)) return true;
+    return false;
+  };
+
   // ==================== LOAD DATA ====================
   const loadPromotionData = async () => {
     setIsLoading(true);
     try {
       const clsToFetch = currentClass;
-      
-      // 1. Fetch Students
-      const stdList = await api(`/students?class_name=${clsToFetch}`);
-      setAllStudents(Array.isArray(stdList) ? stdList : []);
+      const nextClsMap = { '6': '7', '7': '8', '8': '9', '9': '10', '10': '10' };
+      const nextCls = nextClsMap[clsToFetch] || '7';
+
+      // 1. Fetch Students & filter out students who already moved into this class for targetYear
+      const stdListRaw = await api(`/students?class_name=${clsToFetch}`);
+      const isAlreadyPromotedIntoCurrentClassForTargetYear = (s) => {
+        if (!targetYear || String(targetYear) === String(selectedYear)) return false;
+        if (String(s.academic_year || '') !== String(targetYear)) return false;
+        const hist = Array.isArray(s.extended_profile?.promotion_history) ? s.extended_profile.promotion_history : [];
+        return hist.some(h => h.action === 'promote' && String(h.to_year) === String(targetYear) && String(h.to_class) === String(clsToFetch));
+      };
+      const stdList = (Array.isArray(stdListRaw) ? stdListRaw : []).filter(s => !isAlreadyPromotedIntoCurrentClassForTargetYear(s));
+      setAllStudents(stdList);
+
+      try {
+        const targetStdRaw = await api(`/students?class_name=${nextCls}`);
+        const alreadyInTarget = (Array.isArray(targetStdRaw) ? targetStdRaw : []).filter(s =>
+          String(s.academic_year || '') === String(targetYear) &&
+          Array.isArray(s.extended_profile?.promotion_history) &&
+          s.extended_profile.promotion_history.some(h => h.action === 'promote' && String(h.to_year) === String(targetYear) && String(h.from_class) === String(clsToFetch))
+        ).length;
+        setExistingTargetCount(alreadyInTarget);
+      } catch (_) {
+        setExistingTargetCount(0);
+      }
 
       // 2. Fetch Subjects
       const subList = await api(`/subjects?class_name=${clsToFetch}`);
       setClassSubjects(Array.isArray(subList) ? subList : []);
 
-      // 3. Fetch Exam Summary / Results
+      // 3. Fetch Exam Summary / Results (force refresh to ensure all-absent & fail counts are up to date)
       let results = [];
       if (selectedExamId) {
         try {
-          const res = await api(`/results/summary?exam_id=${selectedExamId}&class_name=${clsToFetch}`);
+          const res = await api(`/results/summary?exam_id=${selectedExamId}&class_name=${clsToFetch}&force=1`);
           if (Array.isArray(res) && res.length) {
             results = res;
           } else {
-            // Process on the fly
             const p = await api('/results/process', {
               method: 'POST',
               body: JSON.stringify({ exam_id: selectedExamId, class_name: clsToFetch })
@@ -128,14 +165,19 @@ export function PromotionPanel({
         const candidateList = (stdList || []).map(student => {
           const res = resultMap.get(String(student.student_id)) || resultMap.get(String(student.id)) || {};
           const isPass = res.is_pass === true;
+          const isAllAbsent = !isPass && detectAllAbsent(res);
           const merit = res.merit || 999;
           const gpa = res.gpa || '0.00';
           const grade = res.final_grade || 'F';
           const totalMarks = res.total_marks || 0;
-          const failedCount = res.failed_count || (isPass ? 0 : 1);
           const failedSubjects = Array.isArray(res.failed_subjects) ? res.failed_subjects : [];
+          const failedCount = isPass
+            ? 0
+            : (failedSubjects.length > 0
+              ? failedSubjects.length
+              : (typeof res.failed_count === 'number' && res.failed_count > 0 ? res.failed_count : 1));
 
-          // Default state: passed get Merit Promoted; failed get Repeat
+          // Default state: passed get Merit Promoted; failed & all-absent get Repeat
           return {
             id: student.id,
             student_id: student.student_id,
@@ -148,12 +190,13 @@ export function PromotionPanel({
             final_grade: grade,
             total_marks: totalMarks,
             is_pass: isPass,
+            is_all_absent: isAllAbsent,
             failed_count: failedCount,
             failed_subjects: failedSubjects,
             promotion_action: isPass ? 'promote' : 'repeat',
             promotion_method: isPass ? 'merit' : 'repeat',
             head_teacher_approved: isPass, // automatically approved for merit
-            approval_note: isPass ? 'মেধানুযায়ী উত্তীর্ণ' : '',
+            approval_note: isPass ? 'মেধানুযায়ী উত্তীর্ণ' : (isAllAbsent ? 'সকল বিষয়ে অনুপস্থিত' : ''),
             new_roll: ''
           };
         });
@@ -241,28 +284,44 @@ export function PromotionPanel({
   }, [selectedYear, selectedExamId, currentClass, activeMode]);
 
   // ==================== ROLL NUMBER ASSIGNMENT LOGIC ====================
-  // Sort and assign roll numbers:
-  // 1. Merit promoted students: ranked by Merit Position (1..M)
-  // 2. Head Teacher Special Approval promoted students: ranked after merit (M+1..N)
-  // 3. Repeated students: no next class roll assigned (or retain old roll)
+  // Strictly ordered roll assignment:
+  // 1. Merit promoted passed students: ranked by Merit Position (1..M)
+  // 2. Head Teacher Special Approval promoted students, grouped by fail count (1 -> 2 -> 3 -> 4 -> 5 -> 6+),
+  //    each group sorted strictly by Total Marks Descending (মোট নাম্বারের ভিত্তিতে) -> current_roll asc
+  // 3. Repeated students: retain current roll
   const assignRollNumbers = (list) => {
-    // Partition students
     const meritPromoted = list.filter(s => s.promotion_action === 'promote' && s.promotion_method === 'merit');
     const specialPromoted = list.filter(s => s.promotion_action === 'promote' && s.promotion_method === 'special_approval');
     const repeatStudents = list.filter(s => s.promotion_action === 'repeat');
 
-    // Sort Merit Promoted by merit position asc -> total marks desc -> current roll asc
+    // Tier 0: Merit Promoted by merit position asc -> total marks desc -> current roll asc
     meritPromoted.sort((a, b) => {
       const mDiff = (a.merit_position || 999) - (b.merit_position || 999);
       if (mDiff !== 0) return mDiff;
-      const tDiff = (b.total_marks || 0) - (a.total_marks || 0);
+      const tDiff = (Number(b.total_marks) || 0) - (Number(a.total_marks) || 0);
       if (tDiff !== 0) return tDiff;
       return (Number(a.current_roll) || 0) - (Number(b.current_roll) || 0);
     });
 
-    // Sort Special Promoted by total marks desc -> current roll asc
+    // Tiers 1..5 (+ 6+): Special Promoted grouped by fail count asc (1 -> 2 -> 3 -> 4 -> 5), then Total Marks Desc
     specialPromoted.sort((a, b) => {
-      const tDiff = (b.total_marks || 0) - (a.total_marks || 0);
+      const absDiff = (a.is_all_absent ? 1 : 0) - (b.is_all_absent ? 1 : 0);
+      if (absDiff !== 0) return absDiff;
+      const fA = Number(a.failed_count) || 1;
+      const fB = Number(b.failed_count) || 1;
+      if (fA !== fB) return fA - fB;
+      const tDiff = (Number(b.total_marks) || 0) - (Number(a.total_marks) || 0);
+      if (tDiff !== 0) return tDiff;
+      return (Number(a.current_roll) || 0) - (Number(b.current_roll) || 0);
+    });
+
+    repeatStudents.sort((a, b) => {
+      const absDiff = (a.is_all_absent ? 1 : 0) - (b.is_all_absent ? 1 : 0);
+      if (absDiff !== 0) return absDiff;
+      const fA = Number(a.failed_count) || 1;
+      const fB = Number(b.failed_count) || 1;
+      if (fA !== fB) return fA - fB;
+      const tDiff = (Number(b.total_marks) || 0) - (Number(a.total_marks) || 0);
       if (tDiff !== 0) return tDiff;
       return (Number(a.current_roll) || 0) - (Number(b.current_roll) || 0);
     });
@@ -277,10 +336,9 @@ export function PromotionPanel({
     });
 
     repeatStudents.forEach(s => {
-      s.new_roll = s.current_roll; // keeps current roll for repeating
+      s.new_roll = s.current_roll;
     });
 
-    // Reconstruct list in original order or merit order
     return [...meritPromoted, ...specialPromoted, ...repeatStudents];
   };
 
@@ -358,12 +416,60 @@ export function PromotionPanel({
     setRoster(prev => prev.map(s => s.id === id ? { ...s, target_department: dept } : s));
   };
 
-  // Bulk Special Approval for students failing 1 or 2 subjects
+  // Sequential Head Teacher Special Approval by failed subject count (1, 2, 3, 4, 5)
+  const handleToggleApproveByFailCount = (failCountTier) => {
+    const eligible = roster.filter(s => !s.is_pass && !s.is_all_absent && Number(s.failed_count) === failCountTier);
+    if (!eligible.length) {
+      showNotification && showNotification(`${toBnDigits(failCountTier)} বিষয়ে অকৃতকার্য কোনো শিক্ষার্থী পাওয়া যায়নি।`, 'info');
+      return;
+    }
+    const allAlreadyApproved = eligible.every(s => s.promotion_action === 'promote' && s.head_teacher_approved);
+    const nextAction = allAlreadyApproved ? 'repeat' : 'promote';
+
+    setRoster(prev => {
+      const updated = prev.map(s => {
+        if (!s.is_pass && !s.is_all_absent && Number(s.failed_count) === failCountTier) {
+          if (nextAction === 'promote') {
+            return {
+              ...s,
+              head_teacher_approved: true,
+              promotion_action: 'promote',
+              promotion_method: 'special_approval',
+              approval_note: `প্রধান শিক্ষকের অনুমতিক্রমে ${toBnDigits(failCountTier)} বিষয়ে অকৃতকার্য (মোট নাম্বার ভিত্তিতে যুক্ত)`
+            };
+          }
+          return {
+            ...s,
+            head_teacher_approved: false,
+            promotion_action: 'repeat',
+            promotion_method: 'repeat',
+            approval_note: ''
+          };
+        }
+        return s;
+      });
+      return assignRollNumbers(updated);
+    });
+
+    if (nextAction === 'promote') {
+      showNotification && showNotification(
+        `প্রধান শিক্ষকের অনুমতিক্রমে ${toBnDigits(failCountTier)} বিষয়ে অকৃতকার্য ${toBnDigits(eligible.length)} জন শিক্ষার্থী মোট নাম্বারের ভিত্তিতে ${toBnDigits(targetYear)} শিক্ষাবর্ষের পরবর্তী শ্রেণিতে যুক্ত হয়েছে!`,
+        'success'
+      );
+    } else {
+      showNotification && showNotification(
+        `${toBnDigits(failCountTier)} বিষয়ে অকৃতকার্য ${toBnDigits(eligible.length)} জন শিক্ষার্থীর প্রমোশন প্রত্যাহার করা হয়েছে।`,
+        'info'
+      );
+    }
+  };
+
+  // Bulk Special Approval for students failing 1 or 2 subjects (excluding all-absent)
   const handleBulkApproveBorderline = () => {
     let approvedCount = 0;
     setRoster(prev => {
       const updated = prev.map(s => {
-        if (!s.is_pass && s.failed_count > 0 && s.failed_count <= 2) {
+        if (!s.is_pass && !s.is_all_absent && s.failed_count > 0 && s.failed_count <= 2) {
           approvedCount++;
           return {
             ...s,
@@ -571,9 +677,34 @@ export function PromotionPanel({
     window.print();
   };
 
+  // Step-by-step Tier Statistics for 2026 -> 2027 Promotion
+  const tierStats = useMemo(() => {
+    const merit = roster.filter(s => s.is_pass);
+    const tierMap = {};
+    [1, 2, 3, 4, 5].forEach(n => {
+      const list = roster.filter(s => !s.is_pass && !s.is_all_absent && Number(s.failed_count) === n);
+      tierMap[n] = {
+        total: list.length,
+        approved: list.filter(s => s.promotion_action === 'promote').length,
+        allApproved: list.length > 0 && list.every(s => s.promotion_action === 'promote' && s.head_teacher_approved)
+      };
+    });
+    const sixPlus = roster.filter(s => !s.is_pass && !s.is_all_absent && Number(s.failed_count) >= 6);
+    const allAbsent = roster.filter(s => !s.is_pass && s.is_all_absent);
+    return { meritCount: merit.length, tierMap, sixPlusCount: sixPlus.length, allAbsentCount: allAbsent.length };
+  }, [roster]);
+
   // Filtered Roster for View
   const filteredRoster = useMemo(() => {
     return roster.filter(item => {
+      if (tierFilter === 'merit' && !item.is_pass) return false;
+      if (['1', '2', '3', '4', '5'].includes(tierFilter)) {
+        if (item.is_pass || item.is_all_absent || Number(item.failed_count) !== Number(tierFilter)) return false;
+      }
+      if (tierFilter === '6+' && (item.is_pass || item.is_all_absent || Number(item.failed_count) < 6)) return false;
+      if (tierFilter === 'all_absent' && !item.is_all_absent) return false;
+      if (tierFilter === 'repeat' && item.promotion_action !== 'repeat') return false;
+
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
         const match = (item.name_bn || '').toLowerCase().includes(q) ||
@@ -584,7 +715,7 @@ export function PromotionPanel({
       }
       return true;
     });
-  }, [roster, searchQuery]);
+  }, [roster, searchQuery, tierFilter]);
   // Metrics
   const metrics = useMemo(() => {
     const total = roster.length;
@@ -675,6 +806,11 @@ export function PromotionPanel({
                 <label>পরবর্তী শ্রেণি (প্রমোশন):</label>
                 <div className="badge-target-class">
                   শ্রেণি <b>{toBnDigits(targetClass)}</b>
+                  {existingTargetCount > 0 && (
+                    <small style={{ display: 'block', fontSize: '10px', color: '#0369a1', fontWeight: 700 }}>
+                      (পূর্বে যুক্ত: {toBnDigits(existingTargetCount)} জন)
+                    </small>
+                  )}
                 </div>
               </div>
 
@@ -781,6 +917,131 @@ export function PromotionPanel({
             </div>
           </div>
 
+          {/* Step-by-step Sequential Promotion Panel (Merit -> 1 -> 2 -> 3 -> 4 -> 5 Fail by Total Marks) */}
+          <div
+            className="no-print"
+            style={{
+              background: '#ffffff',
+              border: '1px solid #cbd5e1',
+              borderRadius: '10px',
+              padding: '12px 14px',
+              marginBottom: '14px',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+              <div>
+                <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 800, color: '#0f172a' }}>
+                  🎯 {toBnDigits(selectedYear)} ➔ {toBnDigits(targetYear)} শিক্ষাবর্ষে ধাপে ধাপে প্রমোশন অনুমোদন (শ্রেণি {toBnDigits(currentClass)} ➔ {toBnDigits(targetClass)})
+                </h4>
+                <small style={{ color: '#475569', fontSize: '11.5px' }}>
+                  ক্রম: প্রথমে মেধা তালিকার কৃতকার্যরা (মেধাভিত্তিক) ➔ এরপর প্রধান শিক্ষকের অনুমতিক্রমে ১, ২, ৩, ৪, ৫ বিষয়ে অকৃতকার্যরা (প্রতিটি ধাপে মোট নাম্বারের ভিত্তিতে)
+                </small>
+              </div>
+              {tierStats.allAbsentCount > 0 && (
+                <span style={{ fontSize: '11.5px', background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '4px 10px', borderRadius: '999px', color: '#334155', fontWeight: 700 }}>
+                  🚫 সকল বিষয়ে অনুপস্থিত (আলাদা): {toBnDigits(tierStats.allAbsentCount)} জন
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '8px' }}>
+              <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '8px', padding: '8px 10px' }}>
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#166534' }}>ধাপ ০: মেধা তালিকা (কৃতকার্য)</div>
+                <div style={{ fontSize: '14px', fontWeight: 800, color: '#15803d', margin: '2px 0 4px 0' }}>
+                  {toBnDigits(tierStats.meritCount)} জন (মেধাভিত্তিক)
+                </div>
+                <span style={{ display: 'inline-block', fontSize: '10.5px', background: '#dcfce7', color: '#166534', padding: '2px 7px', borderRadius: '4px', fontWeight: 700 }}>
+                  ✓ স্বয়ংক্রিয়ভাবে যুক্ত
+                </span>
+              </div>
+
+              {[1, 2, 3, 4, 5].map(n => {
+                const st = tierStats.tierMap[n] || { total: 0, approved: 0, allApproved: false };
+                return (
+                  <div
+                    key={n}
+                    style={{
+                      background: st.approved > 0 ? '#fffbeb' : '#f8fafc',
+                      border: `1px solid ${st.allApproved ? '#f59e0b' : '#e2e8f0'}`,
+                      borderRadius: '8px',
+                      padding: '8px 10px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '5px'
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: '#78350f' }}>
+                        ধাপ {toBnDigits(n)}: {toBnDigits(n)} বিষয়ে অকৃতকার্য
+                      </div>
+                      <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+                        {toBnDigits(st.total)} জন <small style={{ fontWeight: 600, color: '#64748b' }}>(যুক্ত: {toBnDigits(st.approved)})</small>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={st.total === 0}
+                      onClick={() => handleToggleApproveByFailCount(n)}
+                      style={{
+                        border: 'none',
+                        borderRadius: '6px',
+                        padding: '5px 8px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: st.total > 0 ? 'pointer' : 'not-allowed',
+                        background: st.total === 0 ? '#e2e8f0' : st.allApproved ? '#d97706' : '#0284c7',
+                        color: st.total === 0 ? '#94a3b8' : '#ffffff'
+                      }}
+                      title={`প্রধান শিক্ষকের অনুমতিক্রমে ${toBnDigits(n)} বিষয়ে অকৃতকার্যদের মোট নাম্বারের ভিত্তিতে পরবর্তী শ্রেণিতে যুক্ত/প্রত্যাহার করুন`}
+                    >
+                      {st.total === 0
+                        ? 'শিক্ষার্থী নেই'
+                        : st.allApproved
+                          ? `✓ যুক্ত হয়েছে (সরান)`
+                          : `+ অনুমতিক্রমে যুক্ত করুন`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Tier Filter Pills */}
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0', alignItems: 'center' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#475569' }}>তালিকা ফিল্টার:</span>
+              {[
+                { key: 'all', label: `সবাই (${toBnDigits(roster.length)})` },
+                { key: 'merit', label: `মেধা কৃতকার্য (${toBnDigits(tierStats.meritCount)})` },
+                { key: '1', label: `১ বিষয় ফেল (${toBnDigits(tierStats.tierMap[1]?.total || 0)})` },
+                { key: '2', label: `২ বিষয় ফেল (${toBnDigits(tierStats.tierMap[2]?.total || 0)})` },
+                { key: '3', label: `৩ বিষয় ফেল (${toBnDigits(tierStats.tierMap[3]?.total || 0)})` },
+                { key: '4', label: `৪ বিষয় ফেল (${toBnDigits(tierStats.tierMap[4]?.total || 0)})` },
+                { key: '5', label: `৫ বিষয় ফেল (${toBnDigits(tierStats.tierMap[5]?.total || 0)})` },
+                { key: 'all_absent', label: `সকল বিষয়ে অনুপস্থিত (${toBnDigits(tierStats.allAbsentCount)})` },
+                { key: 'repeat', label: `অপেক্ষমাণ/Repeat (${toBnDigits(metrics.repeat)})` }
+              ].map(pill => (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => setTierFilter(pill.key)}
+                  style={{
+                    border: tierFilter === pill.key ? '1px solid #0b8050' : '1px solid #cbd5e1',
+                    background: tierFilter === pill.key ? '#0b8050' : '#f8fafc',
+                    color: tierFilter === pill.key ? '#ffffff' : '#334155',
+                    borderRadius: '999px',
+                    padding: '3px 10px',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Printable Official School Header (Only visible on print) */}
           <div className="print-official-header print-only">
             <h2>{MOCK_SCHOOL.nameBn || MOCK_SCHOOL.name || 'মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়'}</h2>
@@ -875,6 +1136,10 @@ export function PromotionPanel({
                           <td>
                             {row.is_pass ? (
                               <span className="status-badge-pass">✓ উত্তীর্ণ</span>
+                            ) : row.is_all_absent ? (
+                              <span className="status-badge-fail" style={{ background: '#e2e8f0', color: '#334155', borderColor: '#cbd5e1' }}>
+                                🚫 সকল বিষয়ে অনুপস্থিত
+                              </span>
                             ) : (
                               <span className="status-badge-fail">
                                 ⚠ {toBnDigits(row.failed_count)} বিষয়ে অকৃতকার্য

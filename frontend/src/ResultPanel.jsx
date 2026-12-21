@@ -200,7 +200,7 @@ export function ResultPanel({ sub, userRole }) {
   const [batchPrintMode, setBatchPrintMode] = useState('all'); // 'all' | 'range' | 'passed' | 'failed'
   const [batchRollFrom, setBatchRollFrom] = useState('');
   const [batchRollTo, setBatchRollTo] = useState('');
-  const [failedFilterMode, setFailedFilterMode] = useState('all'); // 'all' | '1' | '2' | '3+'
+  const [failedFilterMode, setFailedFilterMode] = useState('all'); // 'all' | '1' | '2' | '3' | '4' | '5' | '6+' | 'all_absent'
   const [signatureLayout, setSignatureLayout] = useState('auto'); // 'auto' | 'both' | 'preparer' | 'guardian'
 
   // Forms
@@ -1443,14 +1443,21 @@ export function ResultPanel({ sub, userRole }) {
     printWindow.document.close();
   };
 
-  // Dedicated Official Print for Department-wise Failed Students List
-  const handlePrintFailedList = () => {
+  // Dedicated Official Print & PDF for Failed Students List (supports 1..5 subjects & All-Absent)
+  const handlePrintFailedList = (modeOverride = null) => {
     if (!selectedExam) {
       showNotification('অনুগ্রহ করে আগে পরীক্ষা নির্বাচন করুন', 'error');
       return;
     }
-    if (!failedStudentsList.length) {
-      showNotification('নির্বাচিত বিভাগ/শ্রেণিতে কোনো অকৃতকার্য শিক্ষার্থী নেই', 'info');
+    const activePrintMode = typeof modeOverride === 'string' ? modeOverride : failedFilterMode;
+    const printList = filterFailedListByMode(activePrintMode);
+    if (!printList.length) {
+      const emptyMsg = activePrintMode === 'all_absent'
+        ? 'নির্বাচিত শ্রেণি ও বিভাগে সকল বিষয়ে অনুপস্থিত কোনো শিক্ষার্থী নেই'
+        : ['1', '2', '3', '4', '5'].includes(activePrintMode)
+          ? `${toBnDigits(activePrintMode)} বিষয়ে অকৃতকার্য কোনো শিক্ষার্থী পাওয়া যায়নি`
+          : 'নির্বাচিত বিভাগ/শ্রেণিতে কোনো অকৃতকার্য শিক্ষার্থী নেই';
+      showNotification(emptyMsg, 'info');
       return;
     }
 
@@ -1469,11 +1476,23 @@ export function ResultPanel({ sub, userRole }) {
     const failedCount = failedStudentsList.length;
     const failPercentage = totalStudents ? ((failedCount / totalStudents) * 100).toFixed(1) : '0';
 
-    const fail1Count = failedStudentsList.filter(s => (s.failed_count || (s.failed_subjects && s.failed_subjects.length) || 1) === 1).length;
-    const fail2Count = failedStudentsList.filter(s => (s.failed_count || (s.failed_subjects && s.failed_subjects.length) || 0) === 2).length;
-    const fail3PlusCount = failedStudentsList.filter(s => (s.failed_count || (s.failed_subjects && s.failed_subjects.length) || 0) >= 3).length;
+    const { c1, c2, c3, c4, c5, cAllAbsent } = failedCountBreakdown;
+    const modeTitle = activePrintMode === 'all_absent'
+      ? '🚫 সকল বিষয়ে অনুপস্থিত শিক্ষার্থীদের তালিকা (আলাদা খতিয়ান)'
+      : ['1', '2', '3', '4', '5'].includes(activePrintMode)
+        ? `⚠️ ${toBnDigits(activePrintMode)} বিষয়ে অকৃতকার্য শিক্ষার্থীদের তালিকা (মোট নাম্বারের ভিত্তিতে)`
+        : activePrintMode === '6+'
+          ? '⚠️ ৬ বা ততোধিক বিষয়ে অকৃতকার্য শিক্ষার্থীদের তালিকা (মোট নাম্বারের ভিত্তিতে)'
+          : '⚠️ অকৃতকার্য শিক্ষার্থীদের তালিকা ও প্রতিকারমূলক মূল্যায়ন খতিয়ান (মোট নাম্বারের ভিত্তিতে)';
+    const fileTag = activePrintMode === 'all_absent'
+      ? 'সকল_বিষয়ে_অনুপস্থিত'
+      : ['1', '2', '3', '4', '5'].includes(activePrintMode)
+        ? `${activePrintMode}_বিষয়ে_অকৃতকার্য`
+        : activePrintMode === '6+'
+          ? '৬_অধিক_বিষয়ে_অকৃতকার্য'
+          : 'অকৃতকার্য_তালিকা';
 
-    const rowsHtml = failedStudentsList.map((st, idx) => {
+    const rowsHtml = printList.map((st, idx) => {
       const slBn = toBnDigits(idx + 1);
       const rollBn = toBnDigits(st.roll_no);
       const nameBn = st.name_bn || '—';
@@ -1482,11 +1501,14 @@ export function ResultPanel({ sub, userRole }) {
       const phone = st.student?.guardian_phone || st.student?.phone || st.guardian_phone || '—';
       const totalMarks = st.total_marks !== undefined ? st.total_marks : '—';
       const gpa = st.gpa !== undefined ? st.gpa : '0.00';
+      const isAbs = activePrintMode === 'all_absent' || isStudentAllAbsent(st);
       const fails = getStudentFailedSubjectsSummary(st);
-      const failCountBn = toBnDigits(fails.length || st.failed_count || 1);
-      const failSubsText = fails.length
-        ? fails.map(f => `<b>${f.name}</b>` + (f.total !== '' ? ` (প্রাপ্ত: ${f.total})` : '') + (f.reason ? ` <small>[${f.reason}]</small>` : '')).join('<br>')
-        : (st.failed_subjects && st.failed_subjects.length ? st.failed_subjects.join(', ') : 'সকল বিষয়');
+      const failCountBn = isAbs ? 'সকল' : toBnDigits(getStudentFailedCount(st));
+      const failSubsText = isAbs
+        ? '<b>সকল বিষয়ে অনুপস্থিত</b>'
+        : (fails.length
+          ? fails.map(f => `<b>${f.name}</b>` + (f.total !== '' ? ` (প্রাপ্ত: ${f.total})` : '') + (f.reason ? ` <small>[${f.reason}]</small>` : '')).join('<br>')
+          : (st.failed_subjects && st.failed_subjects.length ? st.failed_subjects.join(', ') : 'সকল বিষয়'));
 
       return `
         <tr>
@@ -1495,10 +1517,10 @@ export function ResultPanel({ sub, userRole }) {
           <td style="text-align:center;font-size:10px;">${studentId}</td>
           <td style="text-align:left;padding-left:6px;"><b>${nameBn}</b></td>
           <td style="text-align:center;">${deptBn}</td>
-          <td style="text-align:center;"><span class="badge-fail-count">${failCountBn}টি</span></td>
+          <td style="text-align:center;"><span class="badge-fail-count" style="${isAbs ? 'background:#475569;' : ''}">${isAbs ? 'অনুপস্থিত' : `${failCountBn}টি`}</span></td>
           <td style="text-align:left;padding-left:6px;font-size:10px;line-height:1.4;">${failSubsText}</td>
           <td style="text-align:center;"><b>${totalMarks}</b></td>
-          <td style="text-align:center;color:#dc2626;font-weight:700;">${gpa}</td>
+          <td style="text-align:center;color:${isAbs ? '#475569' : '#dc2626'};font-weight:700;">${gpa}</td>
           <td style="text-align:center;font-size:10.5px;">${phone}</td>
           <td style="min-width:65px;">&nbsp;</td>
         </tr>
@@ -1509,7 +1531,7 @@ export function ResultPanel({ sub, userRole }) {
 <html lang="bn">
 <head>
   <meta charset="utf-8">
-  <title>অকৃতকার্য_তালিকা_${className}_${deptTitle}_${selectedYear}.pdf</title>
+  <title>${fileTag}_${className}_${deptTitle}_${selectedYear}.pdf</title>
   <style>
     @page {
       size: A4 portrait;
@@ -1697,7 +1719,7 @@ export function ResultPanel({ sub, userRole }) {
     </div>
 
     <div class="marksheet-exam-title-badge">
-      <span>⚠️ অকৃতকার্য শিক্ষার্থীদের তালিকা ও প্রতিকারমূলক মূল্যায়ন খতিয়ান</span>
+      <span>${modeTitle}</span>
     </div>
 
     <div class="meta-bar">
@@ -1705,16 +1727,19 @@ export function ResultPanel({ sub, userRole }) {
       <span><b>শ্রেণি:</b> ${toBnDigits(className)}</span>
       <span><b>বিভাগ/শাখা:</b> ${deptTitle}</span>
       <span><b>পরীক্ষা:</b> ${examTitle}</span>
+      <span><b>মোট তালিকাভুক্ত:</b> ${toBnDigits(printList.length)} জন</span>
       <span><b>তারিখ:</b> ${toBnDigits(new Date().toLocaleDateString('bn-BD'))}</span>
     </div>
 
-    <div class="stats-bar">
+    <div class="stats-bar" style="flex-wrap:wrap;gap:6px;">
       <span>মোট পরীক্ষার্থী: <b>${toBnDigits(totalStudents)} জন</b></span>
-      <span>মোট অকৃতকার্য: <b style="color:#b91c1c;">${toBnDigits(failedCount)} জন</b></span>
-      <span>অকৃতকার্যের হার: <b>${toBnDigits(failPercentage)}%</b></span>
-      <span>১ বিষয়ে ফেল: <b>${toBnDigits(fail1Count)} জন</b></span>
-      <span>২ বিষয়ে ফেল: <b>${toBnDigits(fail2Count)} জন</b></span>
-      <span>৩ বা ততোধিক বিষয়ে ফেল: <b>${toBnDigits(fail3PlusCount)} জন</b></span>
+      <span>মোট অকৃতকার্য (অনুপস্থিত বাদে): <b style="color:#b91c1c;">${toBnDigits(failedCount)} জন (${toBnDigits(failPercentage)}%)</b></span>
+      <span>১ বিষয়: <b>${toBnDigits(c1)}</b></span>
+      <span>২ বিষয়: <b>${toBnDigits(c2)}</b></span>
+      <span>৩ বিষয়: <b>${toBnDigits(c3)}</b></span>
+      <span>৪ বিষয়: <b>${toBnDigits(c4)}</b></span>
+      <span>৫ বিষয়: <b>${toBnDigits(c5)}</b></span>
+      <span>সকল বিষয়ে অনুপস্থিত (আলাদা): <b>${toBnDigits(cAllAbsent)} জন</b></span>
     </div>
 
     <table class="failed-table">
@@ -1773,9 +1798,10 @@ export function ResultPanel({ sub, userRole }) {
     printWindow.document.close();
   };
 
-  // Download Failed Students CSV
+  // Download Failed Students CSV (honors active filter & total marks ordering)
   const handleDownloadFailedCsv = () => {
-    if (!failedStudentsList.length) {
+    const targetList = displayedFailedStudents.length ? displayedFailedStudents : failedStudentsList;
+    if (!targetList.length) {
       showNotification('ডাউনলোড করার মতো কোনো অকৃতকার্য শিক্ষার্থী নেই', 'info');
       return;
     }
@@ -1788,18 +1814,21 @@ export function ResultPanel({ sub, userRole }) {
       return str;
     };
     const headers = ['SL', 'Roll', 'Student_ID', 'Student_Name', 'Department', 'Failed_Count', 'Failed_Subjects', 'Total_Marks', 'GPA', 'Grade', 'Guardian_Phone'];
-    const rows = failedStudentsList.map((st, idx) => {
+    const rows = targetList.map((st, idx) => {
       const fails = getStudentFailedSubjectsSummary(st);
-      const failSubsText = fails.length
-        ? fails.map(f => `${f.name}${f.total !== '' ? ` (${f.total})` : ''}`).join('; ')
-        : (st.failed_subjects || []).join('; ');
+      const isAbs = isStudentAllAbsent(st);
+      const failSubsText = isAbs
+        ? 'সকল বিষয়ে অনুপস্থিত'
+        : fails.length
+          ? fails.map(f => `${f.name}${f.total !== '' ? ` (${f.total})` : ''}`).join('; ')
+          : (st.failed_subjects || []).join('; ');
       return [
         idx + 1,
         escapeCsv(st.roll_no),
         escapeCsv(st.student_id),
         escapeCsv(st.name_bn || st.name_en),
         escapeCsv(st.department || 'সাধারণ'),
-        escapeCsv(fails.length || st.failed_count || 1),
+        escapeCsv(isAbs ? 'All Absent' : getStudentFailedCount(st)),
         escapeCsv(failSubsText),
         escapeCsv(st.total_marks),
         escapeCsv(st.gpa),
@@ -3200,32 +3229,6 @@ export function ResultPanel({ sub, userRole }) {
     return filteredProcessedResults.filter(s => s.is_pass && s.final_grade !== 'F' && s.result_status === 'উত্তীর্ণ');
   }, [filteredProcessedResults]);
 
-  // Failed Students List: filtered for failed/unsuccessful students
-  const failedStudentsList = useMemo(() => {
-    return filteredProcessedResults
-      .filter(s => !s.is_pass || s.final_grade === 'F' || s.result_status !== 'উত্তীর্ণ')
-      .sort((a, b) => {
-        const rA = Number(a.roll_no) || 0;
-        const rB = Number(b.roll_no) || 0;
-        if (rA !== rB) return rA - rB;
-        return (a.student_id || '').localeCompare(b.student_id || '');
-      });
-  }, [filteredProcessedResults]);
-
-  // Displayed Failed Students with sub-filter
-  const displayedFailedStudents = useMemo(() => {
-    if (failedFilterMode === '1') {
-      return failedStudentsList.filter(s => (s.failed_count || (s.failed_subjects && s.failed_subjects.length) || 1) === 1);
-    }
-    if (failedFilterMode === '2') {
-      return failedStudentsList.filter(s => (s.failed_count || (s.failed_subjects && s.failed_subjects.length) || 0) === 2);
-    }
-    if (failedFilterMode === '3+') {
-      return failedStudentsList.filter(s => (s.failed_count || (s.failed_subjects && s.failed_subjects.length) || 0) >= 3);
-    }
-    return failedStudentsList;
-  }, [failedStudentsList, failedFilterMode]);
-
   const getStudentFailedSubjectsSummary = (st) => {
     if (!st) return [];
     if (Array.isArray(st.subjects) && st.subjects.length > 0) {
@@ -3264,16 +3267,85 @@ export function ResultPanel({ sub, userRole }) {
       }
     }
     if (Array.isArray(st.failed_subjects) && st.failed_subjects.length > 0) {
-      return st.failed_subjects.map(name => ({
-        name,
-        code: '',
-        total: '',
-        grade: 'F',
-        reason: ''
-      }));
+      return st.failed_subjects.map(name => ({ name, total: '', grade: 'F', reason: '' }));
     }
     return [];
   };
+
+  const isStudentAllAbsent = (st) => {
+    if (!st) return false;
+    if (st.is_all_absent === true) return true;
+    if (Array.isArray(st.subjects) && st.subjects.length > 0 && Number(st.total_marks || 0) === 0) {
+      if (st.subjects.every(sub => sub.absent === true)) return true;
+    }
+    return false;
+  };
+
+  const getStudentFailedCount = (st) => {
+    if (!st) return 0;
+    const fails = getStudentFailedSubjectsSummary(st);
+    if (fails.length > 0) return fails.length;
+    if (typeof st.failed_count === 'number' && st.failed_count > 0) return st.failed_count;
+    if (Array.isArray(st.failed_subjects) && st.failed_subjects.length > 0) return st.failed_subjects.length;
+    return (!st.is_pass || st.final_grade === 'F' || st.result_status !== 'উত্তীর্ণ') ? 1 : 0;
+  };
+
+  // All-Absent Students List: separated out of Failed List
+  const allAbsentStudentsList = useMemo(() => {
+    return filteredProcessedResults
+      .filter(s => (!s.is_pass || s.final_grade === 'F' || s.result_status !== 'উত্তীর্ণ') && isStudentAllAbsent(s))
+      .sort((a, b) => {
+        const rA = Number(a.roll_no) || 0;
+        const rB = Number(b.roll_no) || 0;
+        if (rA !== rB) return rA - rB;
+        return (a.student_id || '').localeCompare(b.student_id || '');
+      });
+  }, [filteredProcessedResults]);
+
+  // Failed Students List (excluding All-Absent students), sorted by Total Marks Descending
+  const failedStudentsList = useMemo(() => {
+    return filteredProcessedResults
+      .filter(s => (!s.is_pass || s.final_grade === 'F' || s.result_status !== 'উত্তীর্ণ') && !isStudentAllAbsent(s))
+      .sort((a, b) => {
+        const mDiff = (Number(b.total_marks) || 0) - (Number(a.total_marks) || 0);
+        if (mDiff !== 0) return mDiff;
+        const rA = Number(a.roll_no) || 0;
+        const rB = Number(b.roll_no) || 0;
+        if (rA !== rB) return rA - rB;
+        return (a.student_id || '').localeCompare(b.student_id || '');
+      });
+  }, [filteredProcessedResults]);
+
+  const failedCountBreakdown = useMemo(() => {
+    const counts = { c1: 0, c2: 0, c3: 0, c4: 0, c5: 0, c6Plus: 0, cAllAbsent: allAbsentStudentsList.length };
+    failedStudentsList.forEach(s => {
+      const cnt = getStudentFailedCount(s);
+      if (cnt === 1) counts.c1++;
+      else if (cnt === 2) counts.c2++;
+      else if (cnt === 3) counts.c3++;
+      else if (cnt === 4) counts.c4++;
+      else if (cnt === 5) counts.c5++;
+      else if (cnt >= 6) counts.c6Plus++;
+    });
+    return counts;
+  }, [failedStudentsList, allAbsentStudentsList]);
+
+  const filterFailedListByMode = (mode) => {
+    if (mode === 'all_absent') return allAbsentStudentsList;
+    if (['1', '2', '3', '4', '5'].includes(String(mode))) {
+      const targetCnt = Number(mode);
+      return failedStudentsList.filter(s => getStudentFailedCount(s) === targetCnt);
+    }
+    if (mode === '6+') {
+      return failedStudentsList.filter(s => getStudentFailedCount(s) >= 6);
+    }
+    return failedStudentsList;
+  };
+
+  // Displayed Failed Students with sub-filter (sorted by total marks desc, or roll asc for all_absent)
+  const displayedFailedStudents = useMemo(() => {
+    return filterFailedListByMode(failedFilterMode);
+  }, [failedStudentsList, allAbsentStudentsList, failedFilterMode]);
 
   const currentStudentResult = useMemo(() => {
     if (!filteredProcessedResults.length) return null;
@@ -5507,58 +5579,137 @@ export function ResultPanel({ sub, userRole }) {
           </div>
 
           {/* Summary KPI Badges */}
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', padding: '12px 16px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-            <div style={{ flex: '1 1 130px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 12px', textAlign: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', padding: '12px 16px', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <div style={{ flex: '1 1 110px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 10px', textAlign: 'center' }}>
               <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>মোট পরীক্ষার্থী</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: '#0f172a' }}>{toBnDigits(filteredProcessedResults.length)} জন</div>
+              <div style={{ fontSize: '17px', fontWeight: 800, color: '#0f172a' }}>{toBnDigits(filteredProcessedResults.length)} জন</div>
             </div>
-            <div style={{ flex: '1 1 130px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '8px 12px', textAlign: 'center' }}>
-              <div style={{ fontSize: '11px', color: '#991b1b', fontWeight: 600 }}>মোট অকৃতকার্য</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: '#dc2626' }}>{toBnDigits(failedStudentsList.length)} জন</div>
+            <div style={{ flex: '1 1 125px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '8px 10px', textAlign: 'center' }}>
+              <div style={{ fontSize: '11px', color: '#991b1b', fontWeight: 600 }}>মোট অকৃতকার্য (উপস্থিত)</div>
+              <div style={{ fontSize: '17px', fontWeight: 800, color: '#dc2626' }}>{toBnDigits(failedStudentsList.length)} জন</div>
             </div>
-            <div style={{ flex: '1 1 130px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 12px', textAlign: 'center' }}>
+            <div style={{ flex: '1 1 95px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 10px', textAlign: 'center' }}>
               <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>অকৃতকার্যের হার</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: '#b91c1c' }}>
+              <div style={{ fontSize: '17px', fontWeight: 800, color: '#b91c1c' }}>
                 {toBnDigits(filteredProcessedResults.length ? ((failedStudentsList.length / filteredProcessedResults.length) * 100).toFixed(1) : '0')}%
               </div>
             </div>
-            <div style={{ flex: '1 1 130px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 12px', textAlign: 'center' }}>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>১ বিষয়ে ফেল</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: '#d97706' }}>
-                {toBnDigits(failedStudentsList.filter(s => (s.failed_count || (s.failed_subjects && s.failed_subjects.length) || 1) === 1).length)} জন
+            {[
+              { key: '1', label: '১ বিষয়ে ফেল', val: failedCountBreakdown.c1, color: '#d97706' },
+              { key: '2', label: '২ বিষয়ে ফেল', val: failedCountBreakdown.c2, color: '#ea580c' },
+              { key: '3', label: '৩ বিষয়ে ফেল', val: failedCountBreakdown.c3, color: '#dc2626' },
+              { key: '4', label: '৪ বিষয়ে ফেল', val: failedCountBreakdown.c4, color: '#b91c1c' },
+              { key: '5', label: '৫ বিষয়ে ফেল', val: failedCountBreakdown.c5, color: '#991b1b' }
+            ].map(item => (
+              <div
+                key={item.key}
+                onClick={() => setFailedFilterMode(item.key)}
+                style={{
+                  flex: '1 1 90px',
+                  background: failedFilterMode === item.key ? '#fff7ed' : '#fff',
+                  border: failedFilterMode === item.key ? `2px solid ${item.color}` : '1px solid #e2e8f0',
+                  borderRadius: '8px',
+                  padding: '8px 8px',
+                  textAlign: 'center',
+                  cursor: 'pointer'
+                }}
+                title={`${item.label} ফিল্টার করতে ক্লিক করুন`}
+              >
+                <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>{item.label}</div>
+                <div style={{ fontSize: '17px', fontWeight: 800, color: item.color }}>{toBnDigits(item.val)} জন</div>
               </div>
-            </div>
-            <div style={{ flex: '1 1 130px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 12px', textAlign: 'center' }}>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>২ বিষয়ে ফেল</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: '#ea580c' }}>
-                {toBnDigits(failedStudentsList.filter(s => (s.failed_count || (s.failed_subjects && s.failed_subjects.length) || 0) === 2).length)} জন
-              </div>
-            </div>
-            <div style={{ flex: '1 1 130px', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '8px 12px', textAlign: 'center' }}>
-              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 600 }}>৩+ বিষয়ে ফেল</div>
-              <div style={{ fontSize: '18px', fontWeight: 800, color: '#dc2626' }}>
-                {toBnDigits(failedStudentsList.filter(s => (s.failed_count || (s.failed_subjects && s.failed_subjects.length) || 0) >= 3).length)} জন
-              </div>
+            ))}
+            <div
+              onClick={() => setFailedFilterMode('all_absent')}
+              style={{
+                flex: '1 1 130px',
+                background: failedFilterMode === 'all_absent' ? '#f1f5f9' : '#f8fafc',
+                border: failedFilterMode === 'all_absent' ? '2px solid #475569' : '1px solid #cbd5e1',
+                borderRadius: '8px',
+                padding: '8px 10px',
+                textAlign: 'center',
+                cursor: 'pointer'
+              }}
+              title="সকল বিষয়ে অনুপস্থিত আলাদা তালিকা দেখুন"
+            >
+              <div style={{ fontSize: '11px', color: '#475569', fontWeight: 700 }}>সকল বিষয়ে অনুপস্থিত (আলাদা)</div>
+              <div style={{ fontSize: '17px', fontWeight: 800, color: '#334155' }}>{toBnDigits(failedCountBreakdown.cAllAbsent)} জন</div>
             </div>
           </div>
 
-          {/* Sub-filter Bar */}
-          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', background: '#fff', borderBottom: '1px solid #f1f5f9', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>🔍 ফিল্টার:</span>
-              <select
-                value={failedFilterMode}
-                onChange={(e) => setFailedFilterMode(e.target.value)}
-                style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
-              >
-                <option value="all">সকল অকৃতকার্য শিক্ষার্থী ({toBnDigits(failedStudentsList.length)} জন)</option>
-                <option value="1">শুধুমাত্র ১ বিষয়ে ফেল</option>
-                <option value="2">শুধুমাত্র ২ বিষয়ে ফেল</option>
-                <option value="3+">৩ বা ততোধিক বিষয়ে ফেল</option>
-              </select>
+          {/* Sub-filter Bar & Separate 1..5 Failed + All-Absent Print/PDF Strip */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '10px 16px', background: '#fff', borderBottom: '1px solid #f1f5f9' }}>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>🔍 ফিল্টার:</span>
+                <select
+                  value={failedFilterMode}
+                  onChange={(e) => setFailedFilterMode(e.target.value)}
+                  style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', fontWeight: 600 }}
+                >
+                  <option value="all">সকল অকৃতকার্য (অনুপস্থিত বাদে — {toBnDigits(failedStudentsList.length)} জন)</option>
+                  <option value="1">১ বিষয়ে অকৃতকার্য ({toBnDigits(failedCountBreakdown.c1)} জন)</option>
+                  <option value="2">২ বিষয়ে অকৃতকার্য ({toBnDigits(failedCountBreakdown.c2)} জন)</option>
+                  <option value="3">৩ বিষয়ে অকৃতকার্য ({toBnDigits(failedCountBreakdown.c3)} জন)</option>
+                  <option value="4">৪ বিষয়ে অকৃতকার্য ({toBnDigits(failedCountBreakdown.c4)} জন)</option>
+                  <option value="5">৫ বিষয়ে অকৃতকার্য ({toBnDigits(failedCountBreakdown.c5)} জন)</option>
+                  <option value="6+">৬ বা ততোধিক বিষয়ে অকৃতকার্য ({toBnDigits(failedCountBreakdown.c6Plus)} জন)</option>
+                  <option value="all_absent">🚫 সকল বিষয়ে অনুপস্থিত ({toBnDigits(failedCountBreakdown.cAllAbsent)} জন)</option>
+                </select>
+                <span style={{ fontSize: '11px', color: '#0369a1', background: '#f0f9ff', padding: '3px 8px', borderRadius: '6px', border: '1px solid #bae6fd' }}>
+                  {failedFilterMode === 'all_absent' ? 'রোল ক্রমানুসারে বিন্যস্ত' : 'মোট নাম্বারের ভিত্তিতে (সর্বোচ্চ থেকে সর্বনিম্ন)'}
+                </span>
+              </div>
+              <div style={{ fontSize: '12px', color: '#64748b' }}>
+                প্রদর্শিত হচ্ছে: <b>{toBnDigits(displayedFailedStudents.length)}</b> জন
+              </div>
             </div>
-            <div style={{ fontSize: '12px', color: '#64748b' }}>
-              প্রদর্শিত হচ্ছে: <b>{toBnDigits(displayedFailedStudents.length)}</b> জন
+
+            {/* Category-wise Quick Separate Print/PDF Buttons (1..5 Subjects & All-Absent) */}
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', paddingTop: '4px' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#334155', marginRight: '4px' }}>🖨️ আলাদা প্রিন্ট / PDF:</span>
+              {['1', '2', '3', '4', '5'].map(cnt => {
+                const countVal = failedCountBreakdown[`c${cnt}`] || 0;
+                return (
+                  <button
+                    key={cnt}
+                    type="button"
+                    className="btn-modern-action"
+                    disabled={countVal === 0}
+                    onClick={() => handlePrintFailedList(cnt)}
+                    style={{
+                      fontSize: '11.5px',
+                      padding: '4px 10px',
+                      background: countVal > 0 ? '#fff1f2' : '#f8fafc',
+                      color: countVal > 0 ? '#991b1b' : '#94a3b8',
+                      border: `1px solid ${countVal > 0 ? '#fda4af' : '#e2e8f0'}`,
+                      fontWeight: 700,
+                      opacity: countVal > 0 ? 1 : 0.65
+                    }}
+                    title={`${toBnDigits(cnt)} বিষয়ে অকৃতকার্য শিক্ষার্থীদের তালিকা মোট নাম্বারের ভিত্তিতে আলাদা প্রিন্ট/PDF করুন`}
+                  >
+                    🖨️ {toBnDigits(cnt)} বিষয় PDF ({toBnDigits(countVal)})
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className="btn-modern-action"
+                disabled={failedCountBreakdown.cAllAbsent === 0}
+                onClick={() => handlePrintFailedList('all_absent')}
+                style={{
+                  fontSize: '11.5px',
+                  padding: '4px 10px',
+                  background: failedCountBreakdown.cAllAbsent > 0 ? '#f1f5f9' : '#f8fafc',
+                  color: failedCountBreakdown.cAllAbsent > 0 ? '#1e293b' : '#94a3b8',
+                  border: `1px solid ${failedCountBreakdown.cAllAbsent > 0 ? '#94a3b8' : '#e2e8f0'}`,
+                  fontWeight: 700,
+                  opacity: failedCountBreakdown.cAllAbsent > 0 ? 1 : 0.65
+                }}
+                title="সকল বিষয়ে অনুপস্থিত শিক্ষার্থীদের আলাদা তালিকা প্রিন্ট/PDF করুন"
+              >
+                🚫 সকল বিষয়ে অনুপস্থিত PDF ({toBnDigits(failedCountBreakdown.cAllAbsent)})
+              </button>
             </div>
           </div>
 
@@ -5581,8 +5732,9 @@ export function ResultPanel({ sub, userRole }) {
               </thead>
               <tbody>
                 {displayedFailedStudents.map((x, idx) => {
+                  const isAbs = isStudentAllAbsent(x);
                   const fails = getStudentFailedSubjectsSummary(x);
-                  const failCount = fails.length || x.failed_count || 1;
+                  const failCount = getStudentFailedCount(x);
                   const phone = x.student?.guardian_phone || x.student?.phone || x.guardian_phone || '';
                   return (
                     <tr key={x.id || x.student_id}>
@@ -5592,12 +5744,25 @@ export function ResultPanel({ sub, userRole }) {
                       <td><b>{x.name_bn}</b></td>
                       <td><span className="sub-tag-compulsory">{x.department || 'সাধারণ'}</span></td>
                       <td>
-                        <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 700, background: '#fee2e2', color: '#991b1b', border: '1px solid #fecaca' }}>
-                          {toBnDigits(failCount)}টি বিষয়
+                        <span style={{
+                          display: 'inline-block',
+                          padding: '2px 8px',
+                          borderRadius: '12px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          background: isAbs ? '#e2e8f0' : '#fee2e2',
+                          color: isAbs ? '#334155' : '#991b1b',
+                          border: `1px solid ${isAbs ? '#cbd5e1' : '#fecaca'}`
+                        }}>
+                          {isAbs ? 'সকল অনুপস্থিত' : `${toBnDigits(failCount)}টি বিষয়`}
                         </span>
                       </td>
                       <td>
-                        {fails.length > 0 ? (
+                        {isAbs ? (
+                          <span style={{ fontSize: '11.5px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '3px 8px', color: '#334155', fontWeight: 700 }}>
+                            🚫 সকল বিষয়ে অনুপস্থিত
+                          </span>
+                        ) : fails.length > 0 ? (
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                             {fails.map((f, i) => (
                               <div key={i} style={{ fontSize: '11px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '4px', padding: '3px 6px', color: '#991b1b', textAlign: 'left' }}>
@@ -5613,7 +5778,7 @@ export function ResultPanel({ sub, userRole }) {
                         )}
                       </td>
                       <td><b>{x.total_marks}</b> <small className="text-muted">/ {x.total_full_marks}</small></td>
-                      <td><b style={{ fontSize: '15px', color: '#dc2626' }}>{x.gpa}</b></td>
+                      <td><b style={{ fontSize: '15px', color: isAbs ? '#475569' : '#dc2626' }}>{x.gpa}</b></td>
                       <td><span className="grade-pill grade-fail">{x.final_grade || 'F'}</span></td>
                       <td>
                         {phone ? (
@@ -5627,7 +5792,7 @@ export function ResultPanel({ sub, userRole }) {
                     </tr>
                   );
                 })}
-                {!failedStudentsList.length && (
+                {!failedStudentsList.length && !allAbsentStudentsList.length && (
                   <tr>
                     <td colSpan="11" className="empty-table-cell" style={{ padding: '32px 16px', background: '#f0fdf4', color: '#166534' }}>
                       <div style={{ fontSize: '24px', marginBottom: '8px' }}>🎉</div>
@@ -5636,16 +5801,73 @@ export function ResultPanel({ sub, userRole }) {
                     </td>
                   </tr>
                 )}
-                {failedStudentsList.length > 0 && !displayedFailedStudents.length && (
+                {(failedStudentsList.length > 0 || allAbsentStudentsList.length > 0) && !displayedFailedStudents.length && (
                   <tr>
                     <td colSpan="11" className="empty-table-cell">
-                      নির্বাচিত ফিল্টারে কোনো অকৃতকার্য শিক্ষার্থী পাওয়া যায়নি।
+                      {failedFilterMode === 'all_absent'
+                        ? 'নির্বাচিত শ্রেণি ও বিভাগে সকল বিষয়ে অনুপস্থিত কোনো শিক্ষার্থী নেই।'
+                        : 'নির্বাচিত ফিল্টারে কোনো অকৃতকার্য শিক্ষার্থী পাওয়া যায়নি।'}
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
           </div>
+
+          {/* Separated All-Absent Section (when viewing Failed List) */}
+          {allAbsentStudentsList.length > 0 && failedFilterMode !== 'all_absent' && (
+            <div style={{ margin: '18px 16px 8px 16px', border: '1px solid #cbd5e1', borderRadius: '10px', overflow: 'hidden', background: '#f8fafc' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', padding: '10px 14px', background: '#e2e8f0', borderBottom: '1px solid #cbd5e1' }}>
+                <div>
+                  <h4 style={{ margin: 0, fontSize: '14px', color: '#1e293b', fontWeight: 800 }}>
+                    🚫 সকল বিষয়ে অনুপস্থিত শিক্ষার্থী ({toBnDigits(allAbsentStudentsList.length)} জন) — অকৃতকার্য তালিকা থেকে আলাদা
+                  </h4>
+                  <small style={{ color: '#475569' }}>কোনো বিষয়ের পরীক্ষায় অংশগ্রহণ না করায় এদের মূল অকৃতকার্য তালিকা থেকে পৃথক রাখা হয়েছে।</small>
+                </div>
+                <button
+                  type="button"
+                  className="btn-modern-secondary"
+                  onClick={() => handlePrintFailedList('all_absent')}
+                  style={{ fontSize: '12px', padding: '5px 12px', fontWeight: 700 }}
+                >
+                  🖨️ অনুপস্থিত তালিকা PDF / প্রিন্ট
+                </button>
+              </div>
+              <div className="table-responsive-wrapper">
+                <table className="modern-exam-table" style={{ marginBottom: 0 }}>
+                  <thead>
+                    <tr>
+                      <th style={{ width: '45px' }}>ক্র.</th>
+                      <th style={{ width: '55px' }}>রোল</th>
+                      <th style={{ width: '95px' }}>Student ID</th>
+                      <th>শিক্ষার্থীর নাম</th>
+                      <th>বিভাগ/গ্রুপ</th>
+                      <th>অবস্থা</th>
+                      <th>মোট নম্বর</th>
+                      <th>অভিভাবকের ফোন</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {allAbsentStudentsList.map((ax, aIdx) => {
+                      const phone = ax.student?.guardian_phone || ax.student?.phone || ax.guardian_phone || '';
+                      return (
+                        <tr key={ax.id || ax.student_id}>
+                          <td><span className="text-muted">{toBnDigits(aIdx + 1)}</span></td>
+                          <td><span className="roll-pill">{toBnDigits(ax.roll_no || '—')}</span></td>
+                          <td><span className="code-pill">{ax.student_id}</span></td>
+                          <td><b>{ax.name_bn}</b></td>
+                          <td><span className="sub-tag-compulsory">{ax.department || 'সাধারণ'}</span></td>
+                          <td><span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '10px', background: '#e2e8f0', color: '#334155', fontWeight: 700, fontSize: '11px' }}>সকল বিষয়ে অনুপস্থিত</span></td>
+                          <td><b>{toBnDigits(ax.total_marks || 0)}</b></td>
+                          <td>{phone ? <a href={`tel:${phone}`} style={{ color: '#0369a1', fontWeight: 600 }}>{phone}</a> : <span className="text-muted">—</span>}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {/* Official 4-signature strip for Failed List card view */}
           <div style={{
@@ -6573,6 +6795,20 @@ export function ResultPanel({ sub, userRole }) {
             </>
           )}
         </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* 12. STUDENT PROMOTION & SSC FORM FILL-UP TAB                              */}
+      {/* ========================================================================= */}
+      {tab === 'promotion' && (
+        <PromotionPanel
+          selectedYear={selectedYear}
+          academicYears={academicYears}
+          exams={exams}
+          selectedExam={selectedExam}
+          className={className}
+          showNotification={showNotification}
+        />
       )}
     </div>
   );

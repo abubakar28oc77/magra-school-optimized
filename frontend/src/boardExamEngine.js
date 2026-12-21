@@ -229,6 +229,7 @@ export function getFinalGradeFromGpa(gpaNum) {
 export function calculateSubjectGrade(subject, markRecord = {}) {
   const full = Number(subject.full_marks) || 100;
 
+  const hasEntryField = (val) => val !== '' && val !== null && val !== undefined;
   const hasMarks = Number(markRecord?.written) > 0 || Number(markRecord?.mcq) > 0 || Number(markRecord?.practical) > 0 || Number(markRecord?.total) > 0;
   const isExplicitAbsent = !hasMarks && markRecord && (
     markRecord.absent === true ||
@@ -237,6 +238,11 @@ export function calculateSubjectGrade(subject, markRecord = {}) {
     markRecord.absent === 'হ্যাঁ' ||
     markRecord.absent === 1 ||
     markRecord.absent === '1'
+  );
+  const hasPresentEntry = !!(
+    markRecord &&
+    !isExplicitAbsent &&
+    (hasEntryField(markRecord.written) || hasEntryField(markRecord.mcq) || hasEntryField(markRecord.practical) || Number(markRecord.total) > 0)
   );
 
   if (!markRecord || isExplicitAbsent) {
@@ -259,6 +265,7 @@ export function calculateSubjectGrade(subject, markRecord = {}) {
       gp: 0.0,
       is_pass: false,
       absent: !!isExplicitAbsent,
+      has_present_entry: false,
       fail_reason: isExplicitAbsent ? 'অনুপস্থিত' : ''
     };
   }
@@ -365,6 +372,7 @@ export function calculateSubjectGrade(subject, markRecord = {}) {
     gp,
     is_pass,
     absent: false,
+    has_present_entry: hasPresentEntry,
     fail_reason: failParts.length ? failParts.join(', ') : ''
   };
 }
@@ -943,6 +951,15 @@ export function processClassResults(students, subjects, marksList, className, ex
       englishFailReasons.push(`ইংরেজি মোট (${englishCombinedTotal} < ${toBnDigits(rules.englishTotalPass)})`);
     }
 
+    const hasPaperPresent = (rec, isAbs) => !!(
+      rec &&
+      !isAbs &&
+      ((rec.written !== '' && rec.written !== null && rec.written !== undefined) ||
+       (rec.mcq !== '' && rec.mcq !== null && rec.mcq !== undefined) ||
+       (rec.practical !== '' && rec.practical !== null && rec.practical !== undefined) ||
+       Number(rec.total) > 0)
+    );
+
     const subjectEvals = applicableSubjects.map(sub => {
       if (String(sub.code) === '101') {
         return {
@@ -965,6 +982,7 @@ export function processClassResults(students, subjects, marksList, className, ex
           gp: banglaGp,
           is_pass: isBanglaPass,
           absent: is101Absent,
+          has_present_entry: hasPaperPresent(rec101, is101Absent),
           fail_reason: is101Absent ? 'অনুপস্থিত' : banglaFailReasons.join(', '),
           is_combined: true,
           combined_title: 'বাংলা (১ম ও ২য় পত্র)',
@@ -995,6 +1013,7 @@ export function processClassResults(students, subjects, marksList, className, ex
           gp: banglaGp,
           is_pass: isBanglaPass,
           absent: is102Absent,
+          has_present_entry: hasPaperPresent(rec102, is102Absent),
           fail_reason: is102Absent ? 'অনুপস্থিত' : banglaFailReasons.join(', '),
           is_combined: true,
           combined_title: 'বাংলা (১ম ও ২য় পত্র)',
@@ -1025,6 +1044,7 @@ export function processClassResults(students, subjects, marksList, className, ex
           gp: englishGp,
           is_pass: isEnglishPass,
           absent: is107Absent,
+          has_present_entry: hasPaperPresent(rec107, is107Absent),
           fail_reason: is107Absent ? 'অনুপস্থিত' : englishFailReasons.join(', '),
           is_combined: true,
           combined_title: 'ইংরেজি (১ম ও ২য় পত্র)',
@@ -1053,6 +1073,7 @@ export function processClassResults(students, subjects, marksList, className, ex
           gp: englishGp,
           is_pass: isEnglishPass,
           absent: is108Absent,
+          has_present_entry: hasPaperPresent(rec108, is108Absent),
           fail_reason: is108Absent ? 'অনুপস্থিত' : englishFailReasons.join(', '),
           is_combined: true,
           combined_title: 'ইংরেজি (১ম ও ২য় পত্র)',
@@ -1081,6 +1102,22 @@ export function processClassResults(students, subjects, marksList, className, ex
       subjects: subjectEvals,
       ...overall
     };
+  });
+
+  // Detect students who were completely absent across all subjects (sits no exam)
+  const classHasAnyPresentMark = studentResults.some(sr =>
+    Array.isArray(sr.subjects) && sr.subjects.some(s => s.has_present_entry === true)
+  );
+  studentResults.forEach(sr => {
+    const subs = Array.isArray(sr.subjects) ? sr.subjects : [];
+    const hasAnyPresent = subs.some(s => s.has_present_entry === true);
+    const hasAnyAbsent = subs.some(s => s.absent === true);
+    const allSubjectsAbsent = subs.length > 0 && subs.every(s => s.absent === true);
+    sr.is_all_absent = !!(
+      subs.length > 0 &&
+      Number(sr.total_marks || 0) === 0 &&
+      (allSubjectsAbsent || (!hasAnyPresent && (hasAnyAbsent || classHasAnyPresentMark)))
+    );
   });
 
   // Assign Merit Ranks:
