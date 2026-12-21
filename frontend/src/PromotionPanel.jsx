@@ -35,6 +35,22 @@ export function PromotionPanel({
   const [isExecuting, setIsExecuting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
+  // Fallback master data if props arrived empty (e.g. direct deep link)
+  const [fallbackYears, setFallbackYears] = useState([]);
+  const [fallbackExams, setFallbackExams] = useState([]);
+
+  useEffect(() => {
+    if (!academicYears || !academicYears.length) {
+      api('/academic-years').then(res => { if (Array.isArray(res)) setFallbackYears(res); }).catch(() => {});
+    }
+    if (!exams || !exams.length) {
+      api('/exams').then(res => { if (Array.isArray(res)) setFallbackExams(res); }).catch(() => {});
+    }
+  }, [academicYears, exams]);
+
+  const effectiveAcademicYears = (academicYears && academicYears.length) ? academicYears : fallbackYears;
+  const effectiveExams = (exams && exams.length) ? exams : fallbackExams;
+
   // Computed next target class
   const targetClass = useMemo(() => {
     const nextMap = { '6': '7', '7': '8', '8': '9', '9': '10', '10': '10' };
@@ -58,8 +74,8 @@ export function PromotionPanel({
 
   // Filter exams for selected year
   const examsForYear = useMemo(() => {
-    return (exams || []).filter(e => String(e.academic_year) === String(selectedYear));
-  }, [exams, selectedYear]);
+    return (effectiveExams || []).filter(e => String(e.academic_year) === String(selectedYear));
+  }, [effectiveExams, selectedYear]);
 
   // Auto-pick exam: default to Annual for 6-9 and Test for 10
   useEffect(() => {
@@ -327,15 +343,21 @@ export function PromotionPanel({
     });
 
     let currentRoll = 1;
-    meritPromoted.forEach(s => {
+    meritPromoted.forEach((s, idx) => {
+      s.tier_serial = idx + 1;
       s.new_roll = currentRoll++;
     });
 
+    const specialTierCounts = {};
     specialPromoted.forEach(s => {
+      const fcKey = s.is_all_absent ? 'absent' : String(Number(s.failed_count) || 1);
+      specialTierCounts[fcKey] = (specialTierCounts[fcKey] || 0) + 1;
+      s.tier_serial = specialTierCounts[fcKey];
       s.new_roll = currentRoll++;
     });
 
     repeatStudents.forEach(s => {
+      s.tier_serial = null;
       s.new_roll = s.current_roll;
     });
 
@@ -770,7 +792,7 @@ export function PromotionPanel({
               <div className="context-item">
                 <label>শিক্ষাবর্ষ (চলমান):</label>
                 <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)}>
-                  {academicYears.map(ay => (
+                  {effectiveAcademicYears.map(ay => (
                     <option key={ay.id || ay.year} value={ay.year}>
                       {ay.title_bn || ay.year} {ay.is_current ? '★' : ''}
                     </option>
@@ -1143,6 +1165,11 @@ export function PromotionPanel({
                             ) : (
                               <span className="status-badge-fail">
                                 ⚠ {toBnDigits(row.failed_count)} বিষয়ে অকৃতকার্য
+                                {isSpecial && row.tier_serial ? (
+                                  <small style={{ display: 'inline-block', marginLeft: '5px', background: '#fef3c7', color: '#92400e', padding: '1px 5px', borderRadius: '4px', fontWeight: 800 }}>
+                                    সিরিয়াল #{toBnDigits(row.tier_serial)}
+                                  </small>
+                                ) : null}
                                 <small className="d-block text-muted">
                                   {row.failed_subjects.slice(0, 2).join(', ')}
                                 </small>

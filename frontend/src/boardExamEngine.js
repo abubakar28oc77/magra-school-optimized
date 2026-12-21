@@ -1104,10 +1104,11 @@ export function processClassResults(students, subjects, marksList, className, ex
     };
   });
 
-  // Detect students who were completely absent across all subjects (sits no exam)
+  // Detect students who were completely absent across all subjects (sits no exam / 0 total marks)
   const classHasAnyPresentMark = studentResults.some(sr =>
     Array.isArray(sr.subjects) && sr.subjects.some(s => s.has_present_entry === true)
   );
+  const classHasAnyPositiveMark = studentResults.some(sr => Number(sr.total_marks || 0) > 0);
   studentResults.forEach(sr => {
     const subs = Array.isArray(sr.subjects) ? sr.subjects : [];
     const hasAnyPresent = subs.some(s => s.has_present_entry === true);
@@ -1116,7 +1117,8 @@ export function processClassResults(students, subjects, marksList, className, ex
     sr.is_all_absent = !!(
       subs.length > 0 &&
       Number(sr.total_marks || 0) === 0 &&
-      (allSubjectsAbsent || (!hasAnyPresent && (hasAnyAbsent || classHasAnyPresentMark)))
+      (allSubjectsAbsent || hasAnyAbsent || !hasAnyPresent || classHasAnyPositiveMark) &&
+      (allSubjectsAbsent || hasAnyAbsent || classHasAnyPresentMark || classHasAnyPositiveMark)
     );
   });
 
