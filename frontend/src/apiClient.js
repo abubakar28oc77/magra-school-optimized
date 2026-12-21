@@ -2862,12 +2862,19 @@ function handleMockRequest(path, opts = {}) {
     c10Students.forEach(s => {
       const r = Number(s.roll_no);
       studentById.set(s.id, s);
-      if (s.student_id) studentById.set(s.student_id, s);
-      if (s.student_code) studentById.set(s.student_code, s);
-      const d = (s.department || '').toLowerCase();
+      studentById.set(String(s.id).toLowerCase(), s);
+      if (s.student_id) {
+        studentById.set(s.student_id, s);
+        studentById.set(String(s.student_id).toLowerCase(), s);
+      }
+      if (s.student_code) {
+        studentById.set(s.student_code, s);
+        studentById.set(String(s.student_code).toLowerCase(), s);
+      }
+      const d = (s.department || '').replace(/\u09AF\u09BC/g, '\u09DF').toLowerCase();
       if (d.includes('বিজ্ঞান') || d.includes('sci')) sciByRoll.set(r, s);
       else if (d.includes('মানবিক') || d.includes('hum')) humByRoll.set(r, s);
-      else if (d.includes('ব্যবসায়') || d.includes('com') || d.includes('bs')) bsByRoll.set(r, s);
+      else if (d.includes('ব্যবসায়') || d.includes('ব্যবসা') || d.includes('business') || d.includes('com') || d.includes('bs')) bsByRoll.set(r, s);
     });
 
     // Ensure aliases for Science Roll 38 (id: stu-10-sci-37, student_id: STU-10-SCI-37)
@@ -2893,7 +2900,7 @@ function handleMockRequest(path, opts = {}) {
         .trim();
 
       const matchedAnySt = allStudentsById.get(String(rec.student_id || '').toLowerCase()) ||
-                           allStudentsById.get(String(rec.student_code || '').toLowerCase());
+        allStudentsById.get(String(rec.student_code || '').toLowerCase());
       const subIdClsMatch = String(rec.subject_id || '').match(/^sub-(10|9|8|7|6)-/i);
       const stIdClsMatch = String(rec.student_id || rec.student_code || '').match(/-(10|0?9|0?8|0?7|0?6)-/i);
       const rawCls = rec.class_name || matchedAnySt?.class_name || (subIdClsMatch ? subIdClsMatch[1] : '') || (stIdClsMatch ? String(Number(stIdClsMatch[1])) : '');
@@ -2906,7 +2913,10 @@ function handleMockRequest(path, opts = {}) {
       }
 
       const subName = String(rec.subject_name || '').toLowerCase();
-      const currSt = studentById.get(rec.student_id) || studentById.get(rec.student_code);
+      const currSt = studentById.get(rec.student_id) ||
+                     studentById.get(String(rec.student_id || '').toLowerCase()) ||
+                     studentById.get(rec.student_code) ||
+                     studentById.get(String(rec.student_code || '').toLowerCase());
 
       const recDept = String(rec.department || '').toLowerCase();
       const recCode = String(rec.student_code || '').toLowerCase();
@@ -2956,7 +2966,7 @@ function handleMockRequest(path, opts = {}) {
         }
 
         if (rollNum > 0) {
-          const d = currSt ? (currSt.department || '').toLowerCase() : '';
+          const d = currSt ? (currSt.department || '').replace(/\u09AF\u09BC/g, '\u09DF').toLowerCase() : '';
           if ((isHum || recExplicitHum) && !d.includes('মানবিক') && !d.includes('hum')) {
             const realHumSt = humByRoll.get(rollNum);
             if (realHumSt) {
@@ -2984,7 +2994,7 @@ function handleMockRequest(path, opts = {}) {
               rec.class_name = '10';
               rec.roll_no = realSciSt.roll_no;
             }
-          } else if ((isBs || recExplicitBs) && !d.includes('ব্যবসায়') && !d.includes('bs') && !d.includes('com')) {
+          } else if ((isBs || recExplicitBs) && !d.includes('ব্যবসায়') && !d.includes('ব্যবসা') && !d.includes('business') && !d.includes('bs') && !d.includes('com')) {
             const realBsSt = bsByRoll.get(rollNum);
             if (realBsSt) {
               rec.student_id = realBsSt.id;

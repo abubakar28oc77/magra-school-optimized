@@ -562,11 +562,13 @@ export function getStudentApplicableSubjects(student, allSubjects, marksMap = nu
   }
 
   // Classes 9-10 (SSC Pattern)
-  const stDept = (student.department || student.group_name || student.group || 'বিজ্ঞান').trim();
+  const rawStDept = (student.department || student.group_name || student.group || 'বিজ্ঞান').trim().replace(/\u09AF\u09BC/g, '\u09DF');
+  const stDeptLow = rawStDept.toLowerCase();
+  const stIdLow = String(student.id || student.student_id || '').toLowerCase();
   const stRel = (student.religion || '').trim();
 
-  const isHumanities = stDept.includes('মানবিক') || stDept.toLowerCase().includes('humanities') || stDept.includes('আর্টস');
-  const isBusiness = stDept.includes('ব্যবসায়') || stDept.toLowerCase().includes('commerce') || stDept.includes('বাণিজ্য');
+  const isHumanities = rawStDept.includes('মানবিক') || stDeptLow.includes('humanities') || rawStDept.includes('আর্টস') || stDeptLow.includes('arts') || stIdLow.includes('-hum-');
+  const isBusiness = rawStDept.includes('ব্যবসায়') || rawStDept.includes('ব্যবসা') || stDeptLow.includes('commerce') || stDeptLow.includes('business') || rawStDept.includes('বাণিজ্য') || /(^|[^a-z])(bs|bstu)([^a-z]|$)/.test(stDeptLow) || stIdLow.includes('-bs-') || stIdLow.includes('-bstu-');
   const isScience = !isHumanities && !isBusiness; // Default is Science
 
   // Determine student's 4th subject:
@@ -811,10 +813,10 @@ export function processClassResults(students, subjects, marksList, className, ex
     const sId = String(student.id || '').toLowerCase();
     const stRollId = String(student.student_id || '').toLowerCase();
     const sRoll = String(student.roll_no !== undefined && student.roll_no !== null ? student.roll_no : '');
-    const rawDept = String(student.department || student.group_name || student.group || student.section || '').toLowerCase();
+    const rawDept = String(student.department || student.group_name || student.group || student.section || '').replace(/\u09AF\u09BC/g, '\u09DF').toLowerCase();
     const isHum = rawDept.includes('মানবিক') || rawDept.includes('hum') || rawDept.includes('arts') || sId.includes('hum') || stRollId.includes('hum');
     const isSci = (rawDept.includes('বিজ্ঞান') || rawDept.includes('sci') || sId.includes('sci') || stRollId.includes('sci')) && !isHum;
-    const isBs = (rawDept.includes('ব্যবসায়') || rawDept.includes('ব্যবসা') || rawDept.includes('com') || rawDept.includes('bs') || sId.includes('bs') || stRollId.includes('bs')) && !isHum && !isSci;
+    const isBs = (rawDept.includes('ব্যবসায়') || rawDept.includes('ব্যবসা') || rawDept.includes('business') || rawDept.includes('com') || /(^|[^a-z])(bs|bstu)([^a-z]|$)/.test(rawDept) || sId.includes('bs') || stRollId.includes('bs')) && !isHum && !isSci;
     const deptPrefix = isHum ? 'hum' : (isSci ? 'sci' : (isBs ? 'bs' : ''));
 
     const getRec = (sub) => {

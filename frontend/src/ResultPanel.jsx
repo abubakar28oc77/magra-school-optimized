@@ -69,9 +69,11 @@ export function isSubjectApplicableToStudent(subject, student) {
 
   // 3. Classes 9-10 (SSC pattern)
   // Check 4th subject choice for Science (126 vs 134)
-  const stDept = (student.department || student.group_name || student.group || 'বিজ্ঞান').trim();
-  const isHumanities = stDept.includes('মানবিক') || stDept.toLowerCase().includes('humanities') || stDept.includes('আর্টস');
-  const isBusiness = stDept.includes('ব্যবসায়') || stDept.toLowerCase().includes('commerce') || stDept.includes('বাণিজ্য');
+  const rawStDept = (student.department || student.group_name || student.group || 'বিজ্ঞান').trim().replace(/\u09AF\u09BC/g, '\u09DF');
+  const stDeptLow = rawStDept.toLowerCase();
+  const stIdLow = String(student.id || student.student_id || '').toLowerCase();
+  const isHumanities = rawStDept.includes('মানবিক') || stDeptLow.includes('humanities') || rawStDept.includes('আর্টস') || stDeptLow.includes('arts') || stIdLow.includes('-hum-');
+  const isBusiness = rawStDept.includes('ব্যবসায়') || rawStDept.includes('ব্যবসা') || stDeptLow.includes('commerce') || stDeptLow.includes('business') || rawStDept.includes('বাণিজ্য') || /(^|[^a-z])(bs|bstu)([^a-z]|$)/.test(stDeptLow) || stIdLow.includes('-bs-') || stIdLow.includes('-bstu-');
   const isScience = !isHumanities && !isBusiness;
 
   if (isScience && (subCode === '126' || subCode === '134')) {
@@ -596,7 +598,6 @@ export function ResultPanel({ sub, userRole }) {
         const found4th = st.subjects.find(s => 
           ['126', '134', '151'].includes(String(s.code)) ||
           String(s.name_bn || '').includes('উচ্চতর') ||
-          String(s.name_bn || '').includes('গণিত') ||
           String(s.name_bn || '').includes('কৃষি') ||
           String(s.name_bn || '').includes('গার্হস্থ্য')
         );
@@ -2316,6 +2317,69 @@ export function ResultPanel({ sub, userRole }) {
         return n.includes('1st') || n.includes('১ম') || n.includes('১') || n.includes('1') || n.includes('i') || n.includes('first') || !n.includes('2');
       };
 
+      // Canonical subject alias matcher (handles short codes like ICT/154, full English Board names like INFORMATION AND COMMUNICATION TECHNOLOGY, ECONOMICS, MATHEMATICS vs HIGHER MATHEMATICS)
+      const SUBJECT_CSV_ALIASES = {
+        '109': ['mathematics', 'math', 'generalmath', 'generalmathematics', 'গণিত', 'সাধারনগণিত'],
+        '110': ['geographyandenvironment', 'geography', 'ভুগোলওপরিবেশ', 'ভূগোলওপরিবেশ', 'ভূগোল', 'ভুগোল'],
+        '111': ['islamandmoraleducation', 'islamandmoral', 'islam', 'ইসলামওনৈতিকশিক্ষা', 'ইসলামধর্ম'],
+        '112': ['hindureligionandmoraleducation', 'hindureligion', 'hindu', 'হিন্দুধর্মওনৈতিকশিক্ষা', 'হিন্দুধর্ম'],
+        '126': ['highermathematics', 'highermath', 'উচ্চতরগণিত'],
+        '127': ['generalscience', 'বিজ্ঞানসাধারন', 'সাধারণবিজ্ঞান', 'বিজ্ঞান'],
+        '134': ['agriculturestudies', 'agriculturalstudies', 'agriculture', 'কৃষিশিক্ষা', 'কৃষি'],
+        '136': ['physics', 'পদার্থবিজ্ঞান', 'পদার্থ'],
+        '137': ['chemistry', 'রসায়ন'],
+        '138': ['biology', 'জিববিজ্ঞান', 'জীববিজ্ঞান'],
+        '140': ['civicsandcitizenship', 'civics', 'পৌরনিতিওনাগরিকতা', 'পৌরনীতিওনাগরিকতা', 'পৌরনীতি'],
+        '141': ['economics', 'econ', 'অর্থনিতি', 'অর্থনীতি'],
+        '143': ['businessentrepreneurship', 'entrepreneurship', 'ব্যবসায়উদ্যোগ'],
+        '146': ['accounting', 'হিসাববিজ্ঞান'],
+        '150': ['bangladeshandglobalstudies', 'bgs', 'বাংলাদেশওবিশ্বপরিচয়', 'বাবিপ্র'],
+        '151': ['homescience', 'গার্হস্থ্যবিজ্ঞান', 'গার্হস্থ্য'],
+        '152': ['financeandbanking', 'financebanking', 'finance', 'ফিন্যান্সওব্যাংকিং', 'ফিন্যান্স'],
+        '153': ['historyofbangladeshandworldcivilization', 'historyofbdworldciv', 'history', 'বাংলাদেশেরইতিহাসওবিশ্বসভ্যতা', 'ইতিহাস'],
+        '154': ['ict', 'informationandcommunicationtechnology', 'informationcommunicationtechnology', 'infocomtech', 'তথ্যওযোগাযোগপ্রযুক্তি', 'তথ্যপ্রযুক্তি', 'আইসিটি']
+      };
+
+      const matchesSubjectText = (sub, rawText, allowShortTokens = false) => {
+        if (!sub || !rawText) return false;
+        const code = String(sub.code || '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).trim();
+        const codeBn = toBnDigits(code);
+        const rawLow = String(rawText).toLowerCase();
+        const normText = normBn(rawLow);
+        if (!normText) return false;
+
+        if (code === '101') return isBangla1st(rawText);
+        if (code === '102') return isBangla2nd(rawText);
+        if (code === '107') return isEnglish1st(rawText);
+        if (code === '108') return isEnglish2nd(rawText);
+
+        // Guard 109 (Mathematics) vs 126 (Higher Mathematics) and 127 (General Science) vs 151 (Home Science) / 134 (Agriculture)
+        if (code === '109' && (normText.includes('higher') || normText.includes('উচ্চতর'))) return false;
+        if (code === '127' && (normText.includes('home') || normText.includes('গার্হস্থ্য') || normText.includes('agri') || normText.includes('কৃষি'))) return false;
+
+        // Exact/token code match
+        const rawAscii = rawLow.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d));
+        if (code && (new RegExp(`(?:^|[^\\d])${code}(?:[^\\d]|$)`).test(rawAscii) || normText.includes(code) || normText.includes(codeBn))) {
+          return true;
+        }
+
+        const subCleanName = normBn(sub.name_bn || '');
+        const subCleanEn = normBn(sub.name_en || '');
+        if (subCleanName.length >= 4 && (normText.includes(subCleanName) || subCleanName.includes(normText))) return true;
+        if (subCleanEn.length >= 4 && (normText.includes(subCleanEn) || subCleanEn.includes(normText))) return true;
+
+        const aliases = SUBJECT_CSV_ALIASES[code] || [];
+        return aliases.some(alias => {
+          const na = normBn(alias);
+          if (!na) return false;
+          if (na.length <= 3) {
+            if (!allowShortTokens) return false;
+            return new RegExp(`(?:^|[^a-z0-9\\u0980-\\u09ff])${alias}(?:[^a-z0-9\\u0980-\\u09ff]|$)`, 'i').test(rawLow) || normText === na;
+          }
+          return normText.includes(na) || na.includes(normText);
+        });
+      };
+
       const findHeaderIdx = (aliases, excludeIdxSet = null) => {
         const normAliases = aliases.map(a => normBn(a));
         const exactIdx = cleanHeaders.findIndex((h, idx) => {
@@ -2360,11 +2424,11 @@ export function ResultPanel({ sub, userRole }) {
       };
 
       const resolveDeptLabel = (raw) => {
-        const val = String(raw || '').trim().toLowerCase();
+        const val = String(raw || '').trim().replace(/\u09AF\u09BC/g, '\u09DF').toLowerCase();
         if (!val || val === 'সাধারণ' || val === 'general' || val === 'all' || val === 'সকল বিভাগ') return '';
         if (val.includes('মানবিক') || val.includes('hum') || val.includes('arts')) return 'মানবিক';
-        if (val.includes('ব্যবসায়') || val.includes('ব্যবসা') || val.includes('commerce') || val.includes('business') || val.includes('bstu') || /(^|[-_\s])bs([-_\s]|$)/.test(val)) return 'ব্যবসায় শিক্ষা';
-        if (val.includes('বিজ্ঞান') || val.includes('science') || /(^|[-_\s])sci([-_\s]|$)/.test(val)) return 'বিজ্ঞান';
+        if (val.includes('ব্যবসায়') || val.includes('ব্যবসা') || val.includes('commerce') || val.includes('business') || val.includes('bstu') || /(^|[-_.\s])bs([-_.\s]|$)/.test(val)) return 'ব্যবসায় শিক্ষা';
+        if (val.includes('বিজ্ঞান') || val.includes('science') || /(^|[-_.\s])sci([-_.\s]|$)/.test(val)) return 'বিজ্ঞান';
         return '';
       };
 
@@ -2510,19 +2574,32 @@ export function ResultPanel({ sub, userRole }) {
           studentLookup.set('id:stu-10-sci-37'.toUpperCase(), st);
         }
 
-        const dept = (st.department || st.group_name || st.group || st.section || '').toLowerCase();
+        const dept = (st.department || st.group_name || st.group || st.section || '').replace(/\u09AF\u09BC/g, '\u09DF').toLowerCase();
+        const canonDept = (dept.includes('মানবিক') || dept.includes('hum') || dept.includes('arts')) ? 'মানবিক'
+          : (dept.includes('ব্যবসায়') || dept.includes('ব্যবসা') || dept.includes('com') || dept.includes('business') || dept.includes('bs')) ? 'ব্যবসায় শিক্ষা'
+          : (dept.includes('বিজ্ঞান') || dept.includes('sci')) ? 'বিজ্ঞান' : '';
 
         if (st.name_bn) {
           const nBn = st.name_bn.trim().toLowerCase();
+          const nBnClean = st.name_bn.replace(/\s+/g, '').toLowerCase();
           studentLookup.set(`name:${nBn}`, st);
-          studentLookup.set(`name_clean:${st.name_bn.replace(/\s+/g, '').toLowerCase()}`, st);
+          studentLookup.set(`name_clean:${nBnClean}`, st);
           if (dept) studentLookup.set(`dept_name:${dept}_${nBn}`, st);
+          if (canonDept) {
+            studentLookup.set(`dept_name:${canonDept}_${nBn}`, st);
+            studentLookup.set(`dept_name_clean:${canonDept}_${nBnClean}`, st);
+          }
         }
         if (st.name_en) {
           const nEn = st.name_en.trim().toLowerCase();
+          const nEnClean = st.name_en.replace(/\s+/g, '').toLowerCase();
           studentLookup.set(`name:${nEn}`, st);
-          studentLookup.set(`name_clean:${st.name_en.replace(/\s+/g, '').toLowerCase()}`, st);
+          studentLookup.set(`name_clean:${nEnClean}`, st);
           if (dept) studentLookup.set(`dept_name:${dept}_${nEn}`, st);
+          if (canonDept) {
+            studentLookup.set(`dept_name:${canonDept}_${nEn}`, st);
+            studentLookup.set(`dept_name_clean:${canonDept}_${nEnClean}`, st);
+          }
         }
 
         if (st.roll_no !== undefined && st.roll_no !== null) {
@@ -2585,29 +2662,20 @@ export function ResultPanel({ sub, userRole }) {
         const subCleanName = (sub.name_bn || '').toLowerCase().replace(/[\s_\-]+/g, '');
         const subCleanEn = (sub.name_en || '').toLowerCase().replace(/[\s_\-]+/g, '');
 
-        let wCol = -1, mCol = -1, pCol = -1;
+        let wCol = -1, mCol = -1, pCol = -1, totCol = -1;
 
         cleanHeaders.forEach((h, colIdx) => {
           if (metadataCols.has(colIdx)) return;
-          let hasSubRef = false;
-          if (sub.code === '101') {
-            hasSubRef = isBangla1st(rawHeaders[colIdx]) || isBangla1st(h);
-          } else if (sub.code === '102') {
-            hasSubRef = isBangla2nd(rawHeaders[colIdx]) || isBangla2nd(h);
-          } else if (sub.code === '107') {
-            hasSubRef = isEnglish1st(rawHeaders[colIdx]) || isEnglish1st(h);
-          } else if (sub.code === '108') {
-            hasSubRef = isEnglish2nd(rawHeaders[colIdx]) || isEnglish2nd(h);
-          } else {
-            hasSubRef = h.includes(code) || h.includes(codeBn) ||
-              (subCleanName.length >= 4 && (h.includes(normBn(subCleanName)) || normBn(subCleanName).includes(h))) ||
-              (subCleanEn.length >= 4 && (h.includes(normBn(subCleanEn)) || normBn(subCleanEn).includes(h)));
-          }
+          const isGradeCol = h.includes('grade') || h.includes('গ্রেড') || h === 'gpa' || h.includes('(gp)');
+          if (isGradeCol) return;
+
+          const hasSubRef = matchesSubjectText(sub, rawHeaders[colIdx], true);
           if (!hasSubRef) return;
 
           const isPrac = h.includes('practical') || h.includes('prac') || h.includes(normBn('ব্যবহারিক'));
           const isMcq = h.includes('mcq') || h.includes(normBn('এমসিকিউ')) || h.includes(normBn('বহুনির্বাচনি')) || h.includes(normBn('বহুনির্বাচনী')) || h.includes(normBn('নৈর্ব্যক্তিক'));
           const isWritten = h.includes('cq') || h.includes('written') || h.includes(normBn('লিখিত')) || h.includes(normBn('সৃজনশীল')) || h.includes(normBn('রচনামূলক')) || h.includes(normBn('তত্ত্বীয়')) || h.includes(normBn('তত্ত্বীয়'));
+          const isTotal = h.includes('total') || h.includes(normBn('মোট'));
 
           if (isPrac) {
             pCol = colIdx;
@@ -2615,6 +2683,8 @@ export function ResultPanel({ sub, userRole }) {
             mCol = colIdx;
           } else if (isWritten) {
             wCol = colIdx;
+          } else if (isTotal) {
+            totCol = colIdx;
           } else {
             if (sub.mcq_max === 0 && sub.practical_max === 0) {
               wCol = colIdx;
@@ -2623,6 +2693,10 @@ export function ResultPanel({ sub, userRole }) {
             }
           }
         });
+
+        if (wCol === -1 && mCol === -1 && pCol === -1 && totCol !== -1) {
+          wCol = totCol;
+        }
 
         if (wCol !== -1 || mCol !== -1 || pCol !== -1) {
           subjectColumnsMap.set(sub.id, {
@@ -2770,11 +2844,7 @@ export function ResultPanel({ sub, userRole }) {
             if (codeMatches.length) fnameSub = pickBestSubjectMatch(codeMatches);
           }
           if (!fnameSub) {
-            const nameMatches = classSubjects.filter(s => {
-              const sBn = normBn(s.name_bn || '');
-              const sEn = normBn(s.name_en || '');
-              return (sBn.length >= 4 && normFname.includes(sBn)) || (sEn.length >= 4 && normFname.includes(sEn));
-            });
+            const nameMatches = classSubjects.filter(s => matchesSubjectText(s, fnameAscii, true));
             if (nameMatches.length) fnameSub = pickBestSubjectMatch(nameMatches);
           }
         }
@@ -2813,14 +2883,9 @@ export function ResultPanel({ sub, userRole }) {
 
         // Fallback: If writtenIdx is still -1, scan unassigned numeric headers or headers matching targetSubject
         if (writtenIdx === -1 && targetSubject) {
-          const subNameNorm = normBn(targetSubject.name_bn || '');
-          const subEnNorm = normBn(targetSubject.name_en || '');
-          const subCodeNorm = normBn(String(targetSubject.code || ''));
           const foundCol = cleanHeaders.findIndex((h, idx) => {
             if (idx === rollIdx || idx === idIdx || idx === nameIdx || idx === deptIdx || idx === classIdx || idx === subjectCodeIdx || idx === subjectNameIdx || idx === mcqIdx || idx === practicalIdx) return false;
-            return (subCodeNorm && h.includes(subCodeNorm)) ||
-                   (subNameNorm && (h.includes(subNameNorm) || subNameNorm.includes(h))) ||
-                   (subEnNorm && (h.includes(subEnNorm) || subEnNorm.includes(h)));
+            return matchesSubjectText(targetSubject, rawHeaders[idx], true);
           });
           if (foundCol !== -1) {
             writtenIdx = foundCol;
@@ -2847,7 +2912,6 @@ export function ResultPanel({ sub, userRole }) {
           const rawRowCode = subjectCodeIdx !== -1 && row[subjectCodeIdx] ? String(row[subjectCodeIdx]).trim() : '';
           const rowCode = rawRowCode.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).trim();
           const rowSubName = subjectNameIdx !== -1 && row[subjectNameIdx] ? String(row[subjectNameIdx]).trim() : '';
-          const normRowSubName = normBn(rowSubName);
 
           if (rowCode) {
             const codeMatches = classSubjects.filter(s => String(s.code) === rowCode || String(s.code).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)) === rowCode);
@@ -2855,24 +2919,9 @@ export function ResultPanel({ sub, userRole }) {
                           pickBestSubjectMatch(subjects.filter(s => (String(s.code) === rowCode || String(s.code).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)) === rowCode) && String(s.class_name) === effectiveClass));
             if (found) rowSub = found;
           } else if (rowSubName) {
-            if (isBangla2nd(rowSubName)) {
-              rowSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '102')) || rowSub;
-            } else if (isBangla1st(rowSubName)) {
-              rowSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '101')) || rowSub;
-            } else if (isEnglish2nd(rowSubName)) {
-              rowSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '108')) || rowSub;
-            } else if (isEnglish1st(rowSubName)) {
-              rowSub = pickBestSubjectMatch(classSubjects.filter(s => String(s.code) === '107')) || rowSub;
-            } else {
-              const nameMatches = classSubjects.filter(s => {
-                const sBn = normBn(s.name_bn || '');
-                const sEn = normBn(s.name_en || '');
-                return (sBn && (sBn.includes(normRowSubName) || normRowSubName.includes(sBn))) ||
-                       (sEn && (sEn.includes(normRowSubName) || normRowSubName.includes(sEn)));
-              });
-              const found = pickBestSubjectMatch(nameMatches);
-              if (found) rowSub = found;
-            }
+            const aliasMatches = classSubjects.filter(s => matchesSubjectText(s, rowSubName, true));
+            const found = pickBestSubjectMatch(aliasMatches);
+            if (found) rowSub = found;
           }
 
           if (!rowSub) rowSub = targetSubject || currentSubjectObj;
@@ -2912,21 +2961,23 @@ export function ResultPanel({ sub, userRole }) {
             targetDept = effectiveDept.toLowerCase();
           }
 
+          const normTargetDept = targetDept.replace(/\u09AF\u09BC/g, '\u09DF');
           let normDeptKey = '';
-          if (targetDept.includes('বিজ্ঞান') || targetDept.includes('sci') || idVal.includes('-sci-')) normDeptKey = 'বিজ্ঞান';
-          else if (targetDept.includes('মানবিক') || targetDept.includes('hum') || targetDept.includes('arts') || idVal.includes('-hum-')) normDeptKey = 'মানবিক';
-          else if (targetDept.includes('ব্যবসায়') || targetDept.includes('ব্যবসা') || targetDept.includes('com') || targetDept.includes('bs') || idVal.includes('-bs-')) normDeptKey = 'ব্যবসায় শিক্ষা';
+          if (normTargetDept.includes('বিজ্ঞান') || normTargetDept.includes('sci') || idVal.includes('-sci-')) normDeptKey = 'বিজ্ঞান';
+          else if (normTargetDept.includes('মানবিক') || normTargetDept.includes('hum') || normTargetDept.includes('arts') || idVal.includes('-hum-')) normDeptKey = 'মানবিক';
+          else if (normTargetDept.includes('ব্যবসায়') || normTargetDept.includes('ব্যবসা') || normTargetDept.includes('business') || normTargetDept.includes('com') || normTargetDept.includes('bs') || idVal.includes('-bs-')) normDeptKey = 'ব্যবসায় শিক্ষা';
 
-          const deptPrio = normDeptKey ? getStudentGroupPriority({ department: normDeptKey }) : (targetDept ? getStudentGroupPriority({ department: targetDept }) : 99);
+          const deptPrio = normDeptKey ? getStudentGroupPriority({ department: normDeptKey }) : (normTargetDept ? getStudentGroupPriority({ department: normTargetDept }) : 99);
 
           const matchedStudent = (idVal && studentLookup.get(`id:${idVal}`)) ||
                                  (nameVal && normDeptKey && studentLookup.get(`dept_name:${normDeptKey}_${nameVal}`)) ||
-                                 (nameVal && studentLookup.get(`name:${nameVal}`)) ||
-                                 (nameClean && studentLookup.get(`name_clean:${nameClean}`)) ||
+                                 (nameClean && normDeptKey && studentLookup.get(`dept_name_clean:${normDeptKey}_${nameClean}`)) ||
                                  (rollVal && normDeptKey && (studentLookup.get(`roll_${normDeptKey}_${rollVal}`) || studentLookup.get(`roll_${normDeptKey}_${Number(rollVal)}`))) ||
-                                 (rollVal && targetDept && studentLookup.get(`dept_roll:${targetDept}_${rollVal}`)) ||
+                                 (rollVal && normTargetDept && studentLookup.get(`dept_roll:${normTargetDept}_${rollVal}`)) ||
                                  (idVal && studentLookup.get(`id:${idVal.replace(/-/g, '')}`)) ||
                                  (rollVal && deptPrio < 4 && studentLookup.get(`prio_roll:${deptPrio}_${rollVal}`)) ||
+                                 (nameVal && studentLookup.get(`name:${nameVal}`)) ||
+                                 (nameClean && studentLookup.get(`name_clean:${nameClean}`)) ||
                                  (!normDeptKey && rollVal && studentLookup.get(`roll:${rollVal}`));
 
           if (!matchedStudent) continue;
@@ -3408,12 +3459,12 @@ export function ResultPanel({ sub, userRole }) {
     '140': 'CIVICS AND CITIZENSHIP',
     '141': 'ECONOMICS',
     '142': 'CIVICS AND CITIZENSHIP',
-    '143': 'HISTORY OF BANGLADESH AND WORLD CIVILIZATION',
+    '143': 'BUSINESS ENTREPRENEURSHIP',
     '146': 'ACCOUNTING',
     '147': 'FINANCE AND BANKING',
     '150': 'BANGLADESH AND GLOBAL STUDIES',
     '151': 'HOME SCIENCE',
-    '152': 'BUSINESS ENTREPRENEURSHIP',
+    '152': 'FINANCE AND BANKING',
     '153': 'HISTORY OF BANGLADESH AND WORLD CIVILIZATION',
     '154': 'INFORMATION AND COMMUNICATION TECHNOLOGY'
   };
