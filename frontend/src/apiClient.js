@@ -10,6 +10,41 @@ try {
     if (!Array.isArray(curMarks) || curMarks.length < 500) {
       localStorage.setItem('magra_db_marks', JSON.stringify(AUTHENTIC_TEST_MARKS));
     }
+    // One-time purge of pre-reset Class 6 marks & cached Class 6 result sheets (leaves Classes 7-10 untouched)
+    try {
+      if (!localStorage.getItem(CLASS6_MARKS_RESET_DONE_KEY)) {
+        const curStudentsForPurge = JSON.parse(localStorage.getItem('magra_db_students') || '[]');
+        const c6IdSet = buildClass6StudentIdSet(Array.isArray(curStudentsForPurge) && curStudentsForPurge.length ? curStudentsForPurge : MOCK_STUDENTS);
+        const rawMarksForPurge = JSON.parse(localStorage.getItem('magra_db_marks') || '[]');
+        if (Array.isArray(rawMarksForPurge)) {
+          const filteredMarks = rawMarksForPurge.filter(m => !isPreResetClass6Mark(m, c6IdSet));
+          if (filteredMarks.length !== rawMarksForPurge.length) {
+            localStorage.setItem('magra_db_marks', JSON.stringify(filteredMarks));
+          }
+        }
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('magra_db_results_') && (k.endsWith('_6') || k.endsWith('_৬') || k.endsWith('_৬ষ্ঠ'))) {
+            localStorage.removeItem(k);
+          }
+        }
+        ['magra_db_half_yearly_results', 'magra_db_annual_results'].forEach(rk => {
+          try {
+            const arr = JSON.parse(localStorage.getItem(rk) || '[]');
+            if (Array.isArray(arr)) {
+              const kept = arr.filter(item => {
+                if (!item) return false;
+                const cn = String(item.class_name || '').trim();
+                const id = String(item.id || '').toLowerCase();
+                return !['6', '৬', '৬ষ্ঠ'].includes(cn) && !id.startsWith('hy-live-6-') && !id.startsWith('an-live-6-');
+              });
+              if (kept.length !== arr.length) localStorage.setItem(rk, JSON.stringify(kept));
+            }
+          } catch (_) { }
+        });
+        localStorage.setItem(CLASS6_MARKS_RESET_DONE_KEY, new Date().toISOString());
+      }
+    } catch (_) { }
     const curTeachers = JSON.parse(localStorage.getItem('magra_db_teachers') || '[]');
     if (!Array.isArray(curTeachers) || curTeachers.length < 15 || !curTeachers.some(t => t.extended_profile?.education?.length > 0)) {
       localStorage.setItem('magra_db_teachers', JSON.stringify(MOCK_TEACHERS));
@@ -224,7 +259,16 @@ import {
   normalizeClassCode
 } from './mockData.js';
 import { saveTeacherCustomPhoto, getTeacherCustomPhoto, compressImageToDataUrl, isAssistantHeadPhoto } from './photoStorage.js';
-import { getSupabaseConfig, supabaseRequest, pushKeyToCloud, recordStudentDeletions, clearStudentDeletions } from './supabaseClient.js';
+import {
+  getSupabaseConfig,
+  supabaseRequest,
+  pushKeyToCloud,
+  recordStudentDeletions,
+  clearStudentDeletions,
+  CLASS6_MARKS_RESET_DONE_KEY,
+  buildClass6StudentIdSet,
+  isPreResetClass6Mark
+} from './supabaseClient.js';
 import { processClassResults, generateResultAnalytics, toBnDigits, areExamsEquivalent, healDhakaBoardSubjects } from './boardExamEngine.js';
 import { DEFAULT_CLASS_ROUTINES, DEFAULT_EXAM_ROUTINES, DEFAULT_PERIODS } from './routineData.js';
 import { SEED_BOOKS, SEED_LOANS, SEED_DAMAGED } from './libraryData.js';
@@ -2914,9 +2958,9 @@ function handleMockRequest(path, opts = {}) {
 
       const subName = String(rec.subject_name || '').toLowerCase();
       const currSt = studentById.get(rec.student_id) ||
-                     studentById.get(String(rec.student_id || '').toLowerCase()) ||
-                     studentById.get(rec.student_code) ||
-                     studentById.get(String(rec.student_code || '').toLowerCase());
+        studentById.get(String(rec.student_id || '').toLowerCase()) ||
+        studentById.get(rec.student_code) ||
+        studentById.get(String(rec.student_code || '').toLowerCase());
 
       const recDept = String(rec.department || '').toLowerCase();
       const recCode = String(rec.student_code || '').toLowerCase();

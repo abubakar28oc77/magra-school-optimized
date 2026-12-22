@@ -31,6 +31,51 @@ export function cleanSupabaseUrl(url) {
     .trim();
 }
 
+export const CLASS6_MARKS_RESET_CUTOFF_MS = Date.parse('2026-12-22T12:55:00.000Z');
+export const CLASS6_MARKS_RESET_DONE_KEY = 'magra_c6_marks_purged_20261222_v1';
+
+export function buildClass6StudentIdSet(studentsList = null) {
+  const idSet = new Set();
+  let list = Array.isArray(studentsList) ? studentsList : null;
+  if (!list && typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem('magra_db_students') || '[]');
+      if (Array.isArray(parsed)) list = parsed;
+    } catch { }
+  }
+  (list || []).forEach(s => {
+    if (!s) return;
+    const rawCls = String(s.class_name || '').trim().toLowerCase();
+    const normCls = rawCls.replace(/^(class|শ্রেণি|শ্রেণী)\s*/i, '').replace(/[thstndrdমষ্ঠর্থ]/gi, '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).trim();
+    if (normCls === '6' || rawCls === 'six' || rawCls === '৬' || rawCls === '৬ষ্ঠ') {
+      if (s.id) idSet.add(String(s.id).trim().toLowerCase());
+      if (s.student_id) idSet.add(String(s.student_id).trim().toLowerCase());
+      if (s.student_code) idSet.add(String(s.student_code).trim().toLowerCase());
+    }
+  });
+  return idSet;
+}
+
+export function isClass6MarkRecord(m, class6IdSet = null) {
+  if (!m) return false;
+  const rawCls = String(m.class_name || '').trim().toLowerCase();
+  const normCls = rawCls.replace(/^(class|শ্রেণি|শ্রেণী)\s*/i, '').replace(/[thstndrdমষ্ঠর্থ]/gi, '').replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).trim();
+  if (normCls === '6' || rawCls === 'six' || rawCls === '৬' || rawCls === '৬ষ্ঠ') return true;
+  const subId = String(m.subject_id || '').trim().toLowerCase();
+  if (/^sub-(?:6|06)-/.test(subId)) return true;
+  const stId = String(m.student_id || '').trim().toLowerCase();
+  const stCode = String(m.student_code || '').trim().toLowerCase();
+  if (class6IdSet && ((stId && class6IdSet.has(stId)) || (stCode && class6IdSet.has(stCode)))) return true;
+  if (/-(?:6|06)-/.test(stId) || /-(?:6|06)-/.test(stCode)) return true;
+  return false;
+}
+
+export function isPreResetClass6Mark(m, class6IdSet = null) {
+  if (!isClass6MarkRecord(m, class6IdSet)) return false;
+  const ts = m.updated_at ? (Date.parse(m.updated_at) || 0) : 0;
+  return ts < CLASS6_MARKS_RESET_CUTOFF_MS;
+}
+
 export function getSupabaseConfig() {
   const env = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : {};
   let url = (localStorage.getItem(STORAGE_KEY_URL) || env.VITE_SUPABASE_URL || DEFAULT_URL || '').trim();
@@ -666,19 +711,26 @@ export async function pullAllFromCloud() {
           };
           const hasPos = (m) => Boolean(m && !m.absent && (Number(m.total) > 0 || Number(m.written) > 0 || Number(m.mcq) > 0 || Number(m.practical) > 0));
 
+          const class6IdSet = buildClass6StudentIdSet();
           const mergedMap = new Map();
           const cloudKeySet = new Set();
+          let purgedCloudLegacy6 = false;
           r.value.forEach(cm => {
             if (!cm || cm.is_auto_seed) return;
+            if (isPreResetClass6Mark(cm, class6IdSet)) {
+              purgedCloudLegacy6 = true;
+              return;
+            }
             const k = getMarkKey(cm);
             if (!k) return;
             cloudKeySet.add(k);
             mergedMap.set(k, cm);
           });
 
-          let localHasUnsynced = false;
+          let localHasUnsynced = purgedCloudLegacy6;
           localArr.forEach(lm => {
             if (!lm || lm.is_auto_seed) return;
+            if (isPreResetClass6Mark(lm, class6IdSet)) return;
             const k = getMarkKey(lm);
             if (!k) return;
             const cm = mergedMap.get(k);
