@@ -1414,19 +1414,19 @@ export function ResultPanel({ sub, userRole }) {
   <div class="signatures-grid">
     <div>
       <div class="signature-space"></div>
-      <div class="signature-item">শ্রেণি শিক্ষকের স্বাক্ষর</div>
-    </div>
-    <div>
-      <div class="signature-space"></div>
-      <div class="signature-item">যাচাইকারীর স্বাক্ষর</div>
-    </div>
-    <div>
-      <div class="signature-space"></div>
       <div class="signature-item">প্রস্তুতকারীর স্বাক্ষর</div>
     </div>
     <div>
       <div class="signature-space"></div>
-      <div class="signature-item">প্রধান শিক্ষকের স্বাক্ষর ও সীল</div>
+      <div class="signature-item">শ্রেণি শিক্ষকের স্বাক্ষর</div>
+    </div>
+    <div>
+      <div class="signature-space"></div>
+      <div class="signature-item">পরীক্ষা কমিটির আহ্বায়কের স্বাক্ষর</div>
+    </div>
+    <div>
+      <div class="signature-space"></div>
+      <div class="signature-item">প্রধান শিক্ষকের স্বাক্ষর ও সিলমোহর</div>
     </div>
   </div>
 
