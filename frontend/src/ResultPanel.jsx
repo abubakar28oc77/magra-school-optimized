@@ -2202,6 +2202,419 @@ export function ResultPanel({ sub, userRole }) {
     printWindow.document.close();
   };
 
+  // Compute At-a-Glance summary stats (Passed Grade distribution & Failed 1..6+ count distribution)
+  const computeAtAGlanceStats = (list = []) => {
+    const arr = Array.isArray(list) ? list : [];
+    const total = arr.length;
+    const passedList = arr.filter(s => s && s.is_pass && s.final_grade !== 'F' && s.result_status === 'উত্তীর্ণ');
+    const absentList = arr.filter(s => s && (!s.is_pass || s.final_grade === 'F' || s.result_status !== 'উত্তীর্ণ') && isStudentAllAbsent(s));
+    const failedList = arr.filter(s => s && (!s.is_pass || s.final_grade === 'F' || s.result_status !== 'উত্তীর্ণ') && !isStudentAllAbsent(s));
+
+    const grades = { 'A+': 0, 'A': 0, 'A-': 0, 'B': 0, 'C': 0, 'D': 0 };
+    passedList.forEach(s => {
+      const g = (s.final_grade || '').trim();
+      if (Object.prototype.hasOwnProperty.call(grades, g)) grades[g]++;
+      else grades.D++;
+    });
+
+    const failCounts = { c1: 0, c2: 0, c3: 0, c4: 0, c5: 0, c6Plus: 0 };
+    failedList.forEach(s => {
+      const cnt = getStudentFailedCount(s);
+      if (cnt === 1) failCounts.c1++;
+      else if (cnt === 2) failCounts.c2++;
+      else if (cnt === 3) failCounts.c3++;
+      else if (cnt === 4) failCounts.c4++;
+      else if (cnt === 5) failCounts.c5++;
+      else if (cnt >= 6) failCounts.c6Plus++;
+    });
+
+    const passed = passedList.length;
+    const absent = absentList.length;
+    const failed = failedList.length;
+    const present = Math.max(0, total - absent);
+    const passRateAll = total > 0 ? ((passed / total) * 100).toFixed(1) : '0.0';
+    const passRatePresent = present > 0 ? ((passed / present) * 100).toFixed(1) : '0.0';
+
+    return { total, present, absent, passed, failed, grades, failCounts, passRateAll, passRatePresent };
+  };
+
+  // Dedicated Official Print & PDF for At-a-Glance Result Sheet (2 Types: passed_grades | failed_counts)
+  const handlePrintAtAGlanceSheet = (sheetType = 'passed_grades') => {
+    if (!selectedExam) {
+      showNotification('অনুগ্রহ করে আগে পরীক্ষা নির্বাচন করুন', 'error');
+      return;
+    }
+    if (!filteredProcessedResults.length) {
+      showNotification('এক নজরে ফলাফল শিট প্রিন্টের জন্য কোনো শিক্ষার্থীর প্রসেসকৃত ফলাফল পাওয়া যায়নি', 'info');
+      return;
+    }
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('পপ-আপ উইন্ডো ব্লক করা হয়েছে। দয়া করে ব্রাউজারের পপ-আপ অনুমোদন করুন।');
+      window.print();
+      return;
+    }
+
+    const isGradeSheet = sheetType !== 'failed_counts';
+    const examTitle = selectedExamObj ? selectedExamObj.name_bn : 'পরীক্ষা';
+    const isAllDepts = !isSSC || !department || department === 'all' || department === 'সকল বিভাগ';
+    const deptTitle = isSSC && !isAllDepts ? `${department} বিভাগ` : 'সকল বিভাগ/শাখা';
+
+    const stats = computeAtAGlanceStats(filteredProcessedResults);
+    const deptBreakdowns = (isSSC && isAllDepts)
+      ? ['বিজ্ঞান', 'মানবিক', 'ব্যবসায় শিক্ষা'].map(dName => ({
+          name: dName,
+          ...computeAtAGlanceStats(processedResults.filter(r => matchesStudentGroup(r.student || r, dName)))
+        })).filter(d => d.total > 0)
+      : [];
+
+    const gradeRowsMeta = [
+      { grade: 'A+', gp: '৫.০০', range: '৮০% - ১০০%', note: 'অসাধারণ (Outstanding)' },
+      { grade: 'A', gp: '৪.০০', range: '৭০% - ৭৯%', note: 'অতি উত্তম (Excellent)' },
+      { grade: 'A-', gp: '৩.৫০', range: '৬০% - ৬৯%', note: 'উত্তম (Very Good)' },
+      { grade: 'B', gp: '৩.০০', range: '৫০% - ৫৯%', note: 'সন্তোষজনক (Good)' },
+      { grade: 'C', gp: '২.০০', range: '৪০% - ৪৯%', note: 'চলতি মান (Satisfactory)' },
+      { grade: 'D', gp: '১.০০', range: '৩৩% - ৩৯%', note: 'সাধারণ পাস (Pass)' }
+    ];
+
+    const failRowsMeta = [
+      { key: 'c1', label: '১ বিষয়ে অকৃতকার্য সংখ্যা', note: '১টি বিষয়ে অকৃতকার্য (পুনঃমূল্যায়ন/বিবেচনাযোগ্য)' },
+      { key: 'c2', label: '২ বিষয়ে অকৃতকার্য সংখ্যা', note: '২টি বিষয়ে অকৃতকার্য (সংশোধনমূলক সহায়তা আবশ্যক)' },
+      { key: 'c3', label: '৩ বিষয়ে অকৃতকার্য সংখ্যা', note: '৩টি বিষয়ে অকৃতকার্য (বিশেষ তত্ত্বাবধান প্রয়োজন)' },
+      { key: 'c4', label: '৪ বিষয়ে অকৃতকার্য সংখ্যা', note: '৪টি বিষয়ে অকৃতকার্য' },
+      { key: 'c5', label: '৫ বিষয়ে অকৃতকার্য সংখ্যা', note: '৫টি বিষয়ে অকৃতকার্য' },
+      { key: 'c6Plus', label: '৬+ বিষয়ে অকৃতকার্য সংখ্যা', note: '৬ বা ততোধিক বিষয়ে অকৃতকার্য' }
+    ];
+
+    const sheetTitle = isGradeSheet
+      ? `📊 এক নজরে ফলাফল শিট — সকল বিষয়ে উত্তীর্ণ গ্রেড-ভিত্তিক হিসাব (${examTitle})`
+      : `⚠️ এক নজরে ফলাফল শিট — অকৃতকার্য সংখ্যা-ভিত্তিক হিসাব (১–৬+ বিষয়) — ${examTitle}`;
+
+    const fileTag = isGradeSheet
+      ? `এক_নজরে_গ্রেড_ভিত্তিক_শ্রেণি_${className}_${selectedYear}`
+      : `এক_নজরে_অকৃতকার্য_সংখ্যা_শ্রেণি_${className}_${selectedYear}`;
+
+    const mainTableHtml = isGradeSheet
+      ? `
+        <h3 class="sec-title">১. সকল বিষয়ে পাস করা শিক্ষার্থীদের গ্রেড-ভিত্তিক হিসাব</h3>
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th style="width:45px;">ক্র.</th>
+              <th style="width:90px;">লেটার গ্রেড</th>
+              <th style="width:85px;">গ্রেড পয়েন্ট</th>
+              <th style="width:110px;">নম্বর সীমা</th>
+              <th style="width:115px;">উত্তীর্ণ সংখ্যা</th>
+              <th style="width:110px;">উত্তীর্ণদের মধ্যে %</th>
+              <th style="width:110px;">মোট শিক্ষার্থীর %</th>
+              <th style="text-align:left;padding-left:8px;">মন্তব্য</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${gradeRowsMeta.map((row, idx) => {
+              const cnt = stats.grades[row.grade] || 0;
+              const pctOfPass = stats.passed > 0 ? ((cnt / stats.passed) * 100).toFixed(1) : '0.0';
+              const pctOfTotal = stats.total > 0 ? ((cnt / stats.total) * 100).toFixed(1) : '0.0';
+              return `
+                <tr>
+                  <td><b>${toBnDigits(idx + 1)}</b></td>
+                  <td><span class="grade-chip ${row.grade === 'A+' ? 'chip-aplus' : ''}">${row.grade}</span></td>
+                  <td><b>${row.gp}</b></td>
+                  <td>${row.range}</td>
+                  <td><b style="font-size:13px;color:#0f172a;">${toBnDigits(cnt)} জন</b></td>
+                  <td>${toBnDigits(pctOfPass)}%</td>
+                  <td>${toBnDigits(pctOfTotal)}%</td>
+                  <td style="text-align:left;padding-left:8px;">${row.note}</td>
+                </tr>
+              `;
+            }).join('')}
+            <tr class="total-row">
+              <td colspan="4" style="text-align:right;padding-right:10px;"><b>✅ সকল বিষয়ে সর্বমোট উত্তীর্ণ (A+ থেকে D):</b></td>
+              <td><b style="font-size:13.5px;color:#047857;">${toBnDigits(stats.passed)} জন</b></td>
+              <td><b>${stats.passed > 0 ? '১০০.০' : '০.০'}%</b></td>
+              <td><b>${toBnDigits(stats.passRateAll)}%</b></td>
+              <td style="text-align:left;padding-left:8px;"><b>অংশগ্রহণকারীদের মধ্যে পাস: ${toBnDigits(stats.passRatePresent)}%</b></td>
+            </tr>
+            <tr style="background:#fffbeb;">
+              <td colspan="4" style="text-align:right;padding-right:10px;">অকৃতকার্য (পরীক্ষায় অংশগ্রহণকারীদের মধ্যে):</td>
+              <td><b style="color:#b91c1c;">${toBnDigits(stats.failed)} জন</b></td>
+              <td>—</td>
+              <td>${toBnDigits(stats.total > 0 ? ((stats.failed / stats.total) * 100).toFixed(1) : '0.0')}%</td>
+              <td style="text-align:left;padding-left:8px;">১ বা ততোধিক বিষয়ে অকৃতকার্য</td>
+            </tr>
+            <tr style="background:#f8fafc;">
+              <td colspan="4" style="text-align:right;padding-right:10px;">সকল বিষয়ে অনুপস্থিত:</td>
+              <td><b style="color:#475569;">${toBnDigits(stats.absent)} জন</b></td>
+              <td>—</td>
+              <td>${toBnDigits(stats.total > 0 ? ((stats.absent / stats.total) * 100).toFixed(1) : '0.0')}%</td>
+              <td style="text-align:left;padding-left:8px;">পরীক্ষায় অংশ নেয়নি</td>
+            </tr>
+            <tr style="background:#e2e8f0;">
+              <td colspan="4" style="text-align:right;padding-right:10px;"><b>সর্বমোট শিক্ষার্থী (উত্তীর্ণ + অকৃতকার্য + অনুপস্থিত):</b></td>
+              <td><b>${toBnDigits(stats.total)} জন</b></td>
+              <td>—</td>
+              <td><b>১০০.০%</b></td>
+              <td style="text-align:left;padding-left:8px;">মোট অংশগ্রহণকারী: ${toBnDigits(stats.present)} জন</td>
+            </tr>
+          </tbody>
+        </table>
+      `
+      : `
+        <h3 class="sec-title">১. বিষয়-সংখ্যার ভিত্তিতে অকৃতকার্য শিক্ষার্থীদের হিসাব (১ থেকে ৬+ বিষয়)</h3>
+        <table class="summary-table">
+          <thead>
+            <tr>
+              <th style="width:45px;">ক্র.</th>
+              <th style="text-align:left;padding-left:10px;width:210px;">অকৃতকার্য ক্যাটাগরি</th>
+              <th style="width:115px;">শিক্ষার্থী সংখ্যা</th>
+              <th style="width:115px;">মোট অকৃতকার্যের %</th>
+              <th style="width:115px;">মোট শিক্ষার্থীর %</th>
+              <th style="text-align:left;padding-left:8px;">মন্তব্য</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${failRowsMeta.map((row, idx) => {
+              const cnt = stats.failCounts[row.key] || 0;
+              const pctOfFailed = stats.failed > 0 ? ((cnt / stats.failed) * 100).toFixed(1) : '0.0';
+              const pctOfTotal = stats.total > 0 ? ((cnt / stats.total) * 100).toFixed(1) : '0.0';
+              return `
+                <tr>
+                  <td><b>${toBnDigits(idx + 1)}</b></td>
+                  <td style="text-align:left;padding-left:10px;"><b>${row.label}</b></td>
+                  <td><b style="font-size:13px;color:${cnt > 0 ? '#991b1b' : '#64748b'};">${toBnDigits(cnt)} জন</b></td>
+                  <td>${toBnDigits(pctOfFailed)}%</td>
+                  <td>${toBnDigits(pctOfTotal)}%</td>
+                  <td style="text-align:left;padding-left:8px;">${row.note}</td>
+                </tr>
+              `;
+            }).join('')}
+            <tr class="total-row" style="background:#fef2f2;">
+              <td colspan="2" style="text-align:right;padding-right:10px;"><b>⚠️ সর্বমোট অকৃতকার্য (১–৬+ বিষয়, অনুপস্থিত বাদে):</b></td>
+              <td><b style="font-size:13.5px;color:#b91c1c;">${toBnDigits(stats.failed)} জন</b></td>
+              <td><b>${stats.failed > 0 ? '১০০.০' : '০.০'}%</b></td>
+              <td><b>${toBnDigits(stats.total > 0 ? ((stats.failed / stats.total) * 100).toFixed(1) : '0.0')}%</b></td>
+              <td style="text-align:left;padding-left:8px;">অংশগ্রহণকারী ${toBnDigits(stats.present)} জনের মধ্যে</td>
+            </tr>
+            <tr style="background:#f8fafc;">
+              <td colspan="2" style="text-align:right;padding-right:10px;">🚫 সকল বিষয়ে অনুপস্থিত (আলাদা):</td>
+              <td><b style="color:#475569;">${toBnDigits(stats.absent)} জন</b></td>
+              <td>—</td>
+              <td>${toBnDigits(stats.total > 0 ? ((stats.absent / stats.total) * 100).toFixed(1) : '0.0')}%</td>
+              <td style="text-align:left;padding-left:8px;">সকল বিষয়ে অনুপস্থিত</td>
+            </tr>
+            <tr style="background:#ecfdf5;">
+              <td colspan="2" style="text-align:right;padding-right:10px;">✅ সকল বিষয়ে উত্তীর্ণ শিক্ষার্থী:</td>
+              <td><b style="color:#047857;">${toBnDigits(stats.passed)} জন</b></td>
+              <td>—</td>
+              <td><b>${toBnDigits(stats.passRateAll)}%</b></td>
+              <td style="text-align:left;padding-left:8px;">অংশগ্রহণকারীদের মধ্যে পাস: ${toBnDigits(stats.passRatePresent)}%</td>
+            </tr>
+            <tr style="background:#e2e8f0;">
+              <td colspan="2" style="text-align:right;padding-right:10px;"><b>সর্বমোট শিক্ষার্থী:</b></td>
+              <td><b>${toBnDigits(stats.total)} জন</b></td>
+              <td>—</td>
+              <td><b>১০০.০%</b></td>
+              <td style="text-align:left;padding-left:8px;">মোট উত্তীর্ণ + অকৃতকার্য + অনুপস্থিত</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+
+    const deptTableHtml = deptBreakdowns.length > 0
+      ? (isGradeSheet
+        ? `
+          <h3 class="sec-title" style="margin-top:16px;">২. বিভাগভিত্তিক সকল বিষয়ে উত্তীর্ণ গ্রেড-ভিত্তিক হিসাব</h3>
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th style="text-align:left;padding-left:8px;">বিভাগ / শাখা</th>
+                <th>মোট</th>
+                <th>অংশগ্রহণ</th>
+                <th>অনুপস্থিত</th>
+                <th>A+</th>
+                <th>A</th>
+                <th>A-</th>
+                <th>B</th>
+                <th>C</th>
+                <th>D</th>
+                <th>মোট উত্তীর্ণ</th>
+                <th>পাসের হার</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${deptBreakdowns.map(d => `
+                <tr>
+                  <td style="text-align:left;padding-left:8px;"><b>${d.name}</b></td>
+                  <td>${toBnDigits(d.total)}</td>
+                  <td>${toBnDigits(d.present)}</td>
+                  <td>${toBnDigits(d.absent)}</td>
+                  <td><b>${toBnDigits(d.grades['A+'])}</b></td>
+                  <td>${toBnDigits(d.grades['A'])}</td>
+                  <td>${toBnDigits(d.grades['A-'])}</td>
+                  <td>${toBnDigits(d.grades['B'])}</td>
+                  <td>${toBnDigits(d.grades['C'])}</td>
+                  <td>${toBnDigits(d.grades['D'])}</td>
+                  <td><b style="color:#047857;">${toBnDigits(d.passed)}</b></td>
+                  <td><b>${toBnDigits(d.passRateAll)}%</b></td>
+                </tr>
+              `).join('')}
+              <tr class="total-row">
+                <td style="text-align:left;padding-left:8px;"><b>সর্বমোট</b></td>
+                <td><b>${toBnDigits(stats.total)}</b></td>
+                <td><b>${toBnDigits(stats.present)}</b></td>
+                <td><b>${toBnDigits(stats.absent)}</b></td>
+                <td><b>${toBnDigits(stats.grades['A+'])}</b></td>
+                <td><b>${toBnDigits(stats.grades['A'])}</b></td>
+                <td><b>${toBnDigits(stats.grades['A-'])}</b></td>
+                <td><b>${toBnDigits(stats.grades['B'])}</b></td>
+                <td><b>${toBnDigits(stats.grades['C'])}</b></td>
+                <td><b>${toBnDigits(stats.grades['D'])}</b></td>
+                <td><b style="color:#047857;">${toBnDigits(stats.passed)}</b></td>
+                <td><b>${toBnDigits(stats.passRateAll)}%</b></td>
+              </tr>
+            </tbody>
+          </table>
+        `
+        : `
+          <h3 class="sec-title" style="margin-top:16px;">২. বিভাগভিত্তিক অকৃতকার্য সংখ্যা-ভিত্তিক হিসাব (১–৬+ বিষয়)</h3>
+          <table class="summary-table">
+            <thead>
+              <tr>
+                <th style="text-align:left;padding-left:8px;">বিভাগ / শাখা</th>
+                <th>মোট</th>
+                <th>অংশগ্রহণ</th>
+                <th>উত্তীর্ণ</th>
+                <th>১ বিষয়</th>
+                <th>২ বিষয়</th>
+                <th>৩ বিষয়</th>
+                <th>৪ বিষয়</th>
+                <th>৫ বিষয়</th>
+                <th>৬+ বিষয়</th>
+                <th>মোট অকৃতকার্য</th>
+                <th>অনুপস্থিত</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${deptBreakdowns.map(d => `
+                <tr>
+                  <td style="text-align:left;padding-left:8px;"><b>${d.name}</b></td>
+                  <td>${toBnDigits(d.total)}</td>
+                  <td>${toBnDigits(d.present)}</td>
+                  <td style="color:#047857;"><b>${toBnDigits(d.passed)}</b></td>
+                  <td>${toBnDigits(d.failCounts.c1)}</td>
+                  <td>${toBnDigits(d.failCounts.c2)}</td>
+                  <td>${toBnDigits(d.failCounts.c3)}</td>
+                  <td>${toBnDigits(d.failCounts.c4)}</td>
+                  <td>${toBnDigits(d.failCounts.c5)}</td>
+                  <td>${toBnDigits(d.failCounts.c6Plus)}</td>
+                  <td><b style="color:#b91c1c;">${toBnDigits(d.failed)}</b></td>
+                  <td>${toBnDigits(d.absent)}</td>
+                </tr>
+              `).join('')}
+              <tr class="total-row" style="background:#fef2f2;">
+                <td style="text-align:left;padding-left:8px;"><b>সর্বমোট</b></td>
+                <td><b>${toBnDigits(stats.total)}</b></td>
+                <td><b>${toBnDigits(stats.present)}</b></td>
+                <td><b style="color:#047857;">${toBnDigits(stats.passed)}</b></td>
+                <td><b>${toBnDigits(stats.failCounts.c1)}</b></td>
+                <td><b>${toBnDigits(stats.failCounts.c2)}</b></td>
+                <td><b>${toBnDigits(stats.failCounts.c3)}</b></td>
+                <td><b>${toBnDigits(stats.failCounts.c4)}</b></td>
+                <td><b>${toBnDigits(stats.failCounts.c5)}</b></td>
+                <td><b>${toBnDigits(stats.failCounts.c6Plus)}</b></td>
+                <td><b style="color:#b91c1c;">${toBnDigits(stats.failed)}</b></td>
+                <td><b>${toBnDigits(stats.absent)}</b></td>
+              </tr>
+            </tbody>
+          </table>
+        `)
+      : '';
+
+    const content = `<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <title>${fileTag}.pdf</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm 12mm 14mm 12mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: 'SolaimanLipi', 'Kalpurush', 'Nikosh', 'Arial', sans-serif; margin: 0; padding: 0; color: #0f172a; background: #fff; font-size: 11.5px; }
+    .print-container { width: 100%; max-width: 100%; margin: 0 auto; }
+    .transcript-official-header { text-align: center; margin-bottom: 6px; }
+    .transcript-school-name { font-size: 23px; font-weight: 900; color: #0b8050; margin: 0 0 2px 0; line-height: 1.15; }
+    .transcript-school-line { font-size: 12px; color: #334155; font-weight: 600; line-height: 1.35; margin: 0; }
+    .transcript-school-eiin { font-size: 11.5px; color: #0f172a; font-weight: 700; line-height: 1.35; margin: 0; }
+    .marksheet-exam-title-badge { text-align: center; margin: 8px 0 10px 0; }
+    .marksheet-exam-title-badge span { display: inline-block; background: ${isGradeSheet ? '#0b8050' : '#991b1b'}; color: #fff; padding: 5px 20px; border-radius: 9999px; font-size: 12.5px; font-weight: 800; }
+    .meta-bar { display: flex; justify-content: space-between; flex-wrap: wrap; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 6px 12px; margin-bottom: 10px; font-size: 11.5px; gap: 8px; }
+    .stats-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: ${isGradeSheet ? '#ecfdf5' : '#fef2f2'}; border: 1px solid ${isGradeSheet ? '#a7f3d0' : '#fecaca'}; border-radius: 5px; padding: 7px 12px; margin-bottom: 12px; font-size: 11.5px; }
+    .sec-title { font-size: 13px; font-weight: 800; color: #0f172a; margin: 6px 0 6px 0; border-left: 4px solid ${isGradeSheet ? '#0b8050' : '#dc2626'}; padding-left: 8px; }
+    table.summary-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 8px; }
+    table.summary-table th { background: ${isGradeSheet ? '#e2e8f0' : '#fee2e2'}; color: #0f172a; font-weight: 800; border: 1px solid #94a3b8; padding: 6px 5px; text-align: center; }
+    table.summary-table td { border: 1px solid #94a3b8; padding: 6px 5px; text-align: center; vertical-align: middle; }
+    table.summary-table tr.total-row { background: #ecfdf5; font-weight: 700; }
+    .grade-chip { display: inline-block; padding: 2px 9px; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-weight: 800; font-size: 12px; }
+    .grade-chip.chip-aplus { background: #0b8050; color: #fff; }
+    .signatures-grid { display: flex; justify-content: space-between; margin-top: 42px; padding: 0 10px; page-break-inside: avoid; }
+    .sig-col { text-align: center; width: 23%; }
+    .sig-dots { border-top: 1px dashed #64748b; margin-bottom: 4px; }
+    .sig-title { font-size: 11px; font-weight: 600; color: #334155; }
+    .no-print-bar { position: sticky; top: 0; z-index: 1000; background: #0f172a; color: #fff; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .no-print-bar .btn-action { border: none; padding: 6px 14px; border-radius: 5px; font-weight: 700; cursor: pointer; font-size: 12px; }
+    @media print { .no-print-bar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="no-print-bar">
+    <div><b>${sheetTitle} — PDF ও প্রিন্ট প্রিভিউ</b></div>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="btn-action" style="background:#0284c7;color:#fff;" onclick="window.print()">📥 PDF ডাউনলোড / সেভ করুন</button>
+      <button type="button" class="btn-action" style="background:#059669;color:#fff;" onclick="window.print()">🖨️ প্রিন্ট করুন</button>
+      <button type="button" class="btn-action" onclick="window.close()" style="background:#e2e8f0;color:#0f172a;">✕ বন্ধ করুন</button>
+    </div>
+  </div>
+  <div class="print-container">
+    <div class="transcript-official-header">
+      <h1 class="transcript-school-name">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</h1>
+      <div class="transcript-school-line">ডাকঘর: মগড়া, উপজেলা: কালিহাতী, জেলা: টাঙ্গাইল</div>
+      <div class="transcript-school-line">স্থাপিত: ১৯৪৬</div>
+      <div class="transcript-school-eiin">EIIN: 114290</div>
+    </div>
+    <div class="marksheet-exam-title-badge"><span>${sheetTitle}</span></div>
+    <div class="meta-bar">
+      <span><b>শিক্ষাবর্ষ:</b> ${toBnDigits(selectedYear)}</span>
+      <span><b>শ্রেণি:</b> শ্রেণি ${toBnDigits(className)}</span>
+      <span><b>বিভাগ/শাখা:</b> ${deptTitle}</span>
+      <span><b>পরীক্ষা:</b> ${examTitle}</span>
+      <span><b>তারিখ:</b> ${toBnDigits(new Date().toLocaleDateString('bn-BD'))}</span>
+    </div>
+    <div class="stats-bar">
+      <span>মোট শিক্ষার্থী: <b>${toBnDigits(stats.total)} জন</b></span>
+      <span>অংশগ্রহণকারী: <b>${toBnDigits(stats.present)} জন</b></span>
+      <span>উত্তীর্ণ: <b style="color:#047857;">${toBnDigits(stats.passed)} জন</b></span>
+      <span>অকৃতকার্য (১–৬+ বিষয়): <b style="color:#b91c1c;">${toBnDigits(stats.failed)} জন</b></span>
+      <span>সকল বিষয়ে অনুপস্থিত: <b>${toBnDigits(stats.absent)} জন</b></span>
+      <span>পাসের হার: <b>${toBnDigits(stats.passRateAll)}%</b></span>
+    </div>
+    ${mainTableHtml}
+    ${deptTableHtml}
+    <div class="signatures-grid">
+      <div class="sig-col"><div class="sig-dots"></div><div class="sig-title">প্রস্তুতকারীর স্বাক্ষর</div></div>
+      <div class="sig-col"><div class="sig-dots"></div><div class="sig-title">শ্রেণি শিক্ষকের স্বাক্ষর</div></div>
+      <div class="sig-col"><div class="sig-dots"></div><div class="sig-title">পরীক্ষা কমিটির আহ্বায়কের স্বাক্ষর</div></div>
+      <div class="sig-col"><div class="sig-dots"></div><div class="sig-title">প্রধান শিক্ষকের স্বাক্ষর ও সিলমোহর</div></div>
+    </div>
+  </div>
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 450); };</script>
+</body>
+</html>`;
+
+    printWindow.document.open();
+    printWindow.document.write(content);
+    printWindow.document.close();
+  };
+
   // Download Merit List CSV
   const handleDownloadMeritCsv = () => {
     const passedList = filteredProcessedResults.filter(s => s.is_pass && s.final_grade !== 'F' && s.result_status === 'উত্তীর্ণ');
@@ -4559,6 +4972,27 @@ export function ResultPanel({ sub, userRole }) {
                   🖨️ প্রিন্ট
                 </button>
               </div>
+            ) : tab === 'analysis' ? (
+              <div style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn-modern-primary"
+                  style={{ background: '#0b8050', color: '#fff', borderColor: '#0b8050', fontWeight: 700 }}
+                  onClick={() => handlePrintAtAGlanceSheet('passed_grades')}
+                  title="সকল বিষয়ে পাস করা গ্রেড-ভিত্তিক এক নজরে ফলাফল শিট প্রিন্ট/PDF করুন"
+                >
+                  📥 এক নজরে শিট (গ্রেড) PDF
+                </button>
+                <button
+                  type="button"
+                  className="btn-modern-primary"
+                  style={{ background: '#b91c1c', color: '#fff', borderColor: '#b91c1c', fontWeight: 700 }}
+                  onClick={() => handlePrintAtAGlanceSheet('failed_counts')}
+                  title="১, ২, ৩, ৪, ৫ ও ৬+ বিষয়ে অকৃতকার্য সংখ্যার এক নজরে ফলাফল শিট প্রিন্ট/PDF করুন"
+                >
+                  📥 এক নজরে শিট (১–৬+ ফেল) PDF
+                </button>
+              </div>
             ) : null}
           </div>
         </div>
@@ -6841,33 +7275,100 @@ export function ResultPanel({ sub, userRole }) {
                 ফলাফল বিশ্লেষণ প্রস্তুত করুন
               </button>
             </div>
-          ) : (
+          ) : (() => {
+            const glance = computeAtAGlanceStats(filteredProcessedResults);
+            return (
             <>
               <div className="report-cards">
-                <div><b>{toBnDigits(analysis.overall?.students || 0)}</b><span>পরীক্ষার্থী</span></div>
-                <div><b>{toBnDigits(analysis.overall?.passed || 0)}</b><span>উত্তীর্ণ</span></div>
-                <div><b>{toBnDigits(analysis.overall?.failed || 0)}</b><span>অকৃতকার্য</span></div>
-                <div><b>{toBnDigits(analysis.overall?.pass_rate || 0)}%</b><span>পাসের হার</span></div>
-                <div><b>{toBnDigits(analysis.overall?.avg_gpa || 0)}</b><span>গড় GPA</span></div>
-                <div><b>{toBnDigits(analysis.overall?.gpa5_count || 0)}</b><span>GPA 5.0 (A+)</span></div>
+                <div><b>{toBnDigits(glance.total)}</b><span>মোট শিক্ষার্থী</span></div>
+                <div><b>{toBnDigits(glance.passed)}</b><span>সকল বিষয়ে উত্তীর্ণ</span></div>
+                <div><b>{toBnDigits(glance.failed)}</b><span>অকৃতকার্য (১–৬+ বিষয়)</span></div>
+                <div><b>{toBnDigits(glance.absent)}</b><span>সকল বিষয়ে অনুপস্থিত</span></div>
+                <div><b>{toBnDigits(glance.passRateAll)}%</b><span>পাসের হার</span></div>
+                <div><b>{toBnDigits(glance.grades['A+'])}</b><span>GPA 5.0 (A+)</span></div>
               </div>
 
-              {/* Grade distribution */}
-              {analysis.grade_distribution && (
-                <div className="exam-card-form" style={{ marginTop: '16px' }}>
-                  <h4>🎯 গ্রেড বণ্টন (Grade Distribution)</h4>
-                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '10px' }}>
-                    {Object.entries(analysis.grade_distribution).map(([gr, cnt]) => (
-                      <div key={gr} style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '8px 16px', textAlign: 'center', minWidth: '80px' }}>
-                        <span style={{ fontSize: '13px', color: '#64748b', fontWeight: 600 }}>গ্রেড {gr}</span>
-                        <div style={{ fontSize: '18px', fontWeight: 800, color: gr === 'A+' ? '#0b8050' : gr === 'F' ? '#dc2626' : '#1e293b' }}>
-                          {toBnDigits(cnt)} জন
+              {/* At a Glance 2-Type Print / PDF Cards */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px', marginTop: '16px' }}>
+                {/* Type 1: Passed Grade-wise */}
+                <div className="exam-card-form" style={{ margin: 0, borderTop: '4px solid #0b8050' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
+                    <div>
+                      <h4 style={{ margin: '0 0 4px 0', color: '#065f46' }}>🎯 এক নজরে শিট-১: সকল বিষয়ে উত্তীর্ণ গ্রেড-ভিত্তিক হিসাব</h4>
+                      <div style={{ fontSize: '12px', color: '#64748b' }}>সকল বিষয়ে পাস করা শিক্ষার্থীদের গ্রেড (A+ থেকে D) অনুযায়ী সংখ্যা</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        type="button"
+                        className="btn-modern-primary"
+                        style={{ background: '#0b8050', borderColor: '#0b8050', fontSize: '12px', padding: '6px 12px', fontWeight: 700 }}
+                        onClick={() => handlePrintAtAGlanceSheet('passed_grades')}
+                      >
+                        📥 PDF / 🖨️ প্রিন্ট
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '12px' }}>
+                    {['A+', 'A', 'A-', 'B', 'C', 'D'].map((gr) => (
+                      <div key={gr} style={{ background: gr === 'A+' ? '#ecfdf5' : '#f8fafc', border: `1px solid ${gr === 'A+' ? '#6ee7b7' : '#cbd5e1'}`, borderRadius: '8px', padding: '8px 14px', textAlign: 'center', minWidth: '72px' }}>
+                        <span style={{ fontSize: '12px', color: '#475569', fontWeight: 700 }}>গ্রেড {gr}</span>
+                        <div style={{ fontSize: '17px', fontWeight: 800, color: gr === 'A+' ? '#0b8050' : '#1e293b' }}>
+                          {toBnDigits(glance.grades[gr] || 0)} জন
                         </div>
                       </div>
                     ))}
+                    <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '8px', padding: '8px 14px', textAlign: 'center', minWidth: '90px' }}>
+                      <span style={{ fontSize: '12px', color: '#065f46', fontWeight: 700 }}>মোট উত্তীর্ণ</span>
+                      <div style={{ fontSize: '17px', fontWeight: 800, color: '#047857' }}>
+                        {toBnDigits(glance.passed)} জন
+                      </div>
+                    </div>
                   </div>
                 </div>
-              )}
+
+                {/* Type 2: Failed 1..6+ subject count-wise */}
+                <div className="exam-card-form" style={{ margin: 0, borderTop: '4px solid #b91c1c' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
+                    <div>
+                      <h4 style={{ margin: '0 0 4px 0', color: '#991b1b' }}>⚠️ এক নজরে শিট-২: অকৃতকার্য সংখ্যা-ভিত্তিক হিসাব (১–৬+ বিষয়)</h4>
+                      <div style={{ fontSize: '12px', color: '#64748b' }}>১, ২, ৩, ৪, ৫ ও ৬+ বিষয়ে অকৃতকার্য শিক্ষার্থীদের সংখ্যা (অনুপস্থিত আলাদা)</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <button
+                        type="button"
+                        className="btn-modern-primary"
+                        style={{ background: '#b91c1c', borderColor: '#b91c1c', fontSize: '12px', padding: '6px 12px', fontWeight: 700 }}
+                        onClick={() => handlePrintAtAGlanceSheet('failed_counts')}
+                      >
+                        📥 PDF / 🖨️ প্রিন্ট
+                      </button>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginTop: '12px' }}>
+                    {[
+                      { k: 'c1', label: '১ বিষয়ে ফেল' },
+                      { k: 'c2', label: '২ বিষয়ে ফেল' },
+                      { k: 'c3', label: '৩ বিষয়ে ফেল' },
+                      { k: 'c4', label: '৪ বিষয়ে ফেল' },
+                      { k: 'c5', label: '৫ বিষয়ে ফেল' },
+                      { k: 'c6Plus', label: '৬+ বিষয়ে ফেল' }
+                    ].map(({ k, label }) => (
+                      <div key={k} style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '8px 12px', textAlign: 'center', minWidth: '82px' }}>
+                        <span style={{ fontSize: '12px', color: '#7f1d1d', fontWeight: 700 }}>{label}</span>
+                        <div style={{ fontSize: '17px', fontWeight: 800, color: '#b91c1c' }}>
+                          {toBnDigits(glance.failCounts[k] || 0)} জন
+                        </div>
+                      </div>
+                    ))}
+                    <div style={{ background: '#fff1f2', border: '1px solid #fda4af', borderRadius: '8px', padding: '8px 12px', textAlign: 'center', minWidth: '90px' }}>
+                      <span style={{ fontSize: '12px', color: '#881337', fontWeight: 700 }}>মোট অকৃতকার্য</span>
+                      <div style={{ fontSize: '17px', fontWeight: 800, color: '#991b1b' }}>
+                        {toBnDigits(glance.failed)} জন
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
               <div className="exam-card-table" style={{ marginTop: '16px' }}>
                 <div className="card-header-styled">
@@ -6908,7 +7409,8 @@ export function ResultPanel({ sub, userRole }) {
                 </div>
               </div>
             </>
-          )}
+            );
+          })()}
         </div>
       )}
 
