@@ -2256,13 +2256,14 @@ export function ResultPanel({ sub, userRole }) {
       return;
     }
 
-    const isGradeSheet = sheetType !== 'failed_counts';
+    const isCombinedSheet = sheetType === 'combined';
+    const isGradeSheet = sheetType === 'passed_grades';
     const examTitle = selectedExamObj ? selectedExamObj.name_bn : 'পরীক্ষা';
     const isAllDepts = !isSSC || !department || department === 'all' || department === 'সকল বিভাগ';
     const deptTitle = isSSC && !isAllDepts ? `${department} বিভাগ` : 'সকল বিভাগ/শাখা';
 
     const stats = computeAtAGlanceStats(filteredProcessedResults);
-    const deptBreakdowns = (isSSC && isAllDepts)
+    const deptBreakdowns = (!isCombinedSheet && isSSC && isAllDepts)
       ? ['বিজ্ঞান', 'মানবিক', 'ব্যবসায় শিক্ষা'].map(dName => ({
           name: dName,
           ...computeAtAGlanceStats(processedResults.filter(r => matchesStudentGroup(r.student || r, dName)))
@@ -2287,15 +2288,109 @@ export function ResultPanel({ sub, userRole }) {
       { key: 'c6Plus', label: '৬+ বিষয়ে অকৃতকার্য সংখ্যা', note: '৬ বা ততোধিক বিষয়ে অকৃতকার্য' }
     ];
 
-    const sheetTitle = isGradeSheet
-      ? `📊 এক নজরে ফলাফল শিট — সকল বিষয়ে উত্তীর্ণ গ্রেড-ভিত্তিক হিসাব (${examTitle})`
-      : `⚠️ এক নজরে ফলাফল শিট — অকৃতকার্য সংখ্যা-ভিত্তিক হিসাব (১–৬+ বিষয়) — ${examTitle}`;
+    const sheetTitle = isCombinedSheet
+      ? `📋 এক নজরে শিট-৩: সমন্বিত পূর্ণাঙ্গ ফলাফল শিট (${examTitle})`
+      : isGradeSheet
+        ? `📊 এক নজরে ফলাফল শিট — সকল বিষয়ে উত্তীর্ণ গ্রেড-ভিত্তিক হিসাব (${examTitle})`
+        : `⚠️ এক নজরে ফলাফল শিট — অকৃতকার্য সংখ্যা-ভিত্তিক হিসাব (১–৬+ বিষয়) — ${examTitle}`;
 
-    const fileTag = isGradeSheet
-      ? `এক_নজরে_গ্রেড_ভিত্তিক_শ্রেণি_${className}_${selectedYear}`
-      : `এক_নজরে_অকৃতকার্য_সংখ্যা_শ্রেণি_${className}_${selectedYear}`;
+    const fileTag = isCombinedSheet
+      ? `এক_নজরে_শিট_৩_সমন্বিত_শ্রেণি_${className}_${selectedYear}`
+      : isGradeSheet
+        ? `এক_নজরে_গ্রেড_ভিত্তিক_শ্রেণি_${className}_${selectedYear}`
+        : `এক_নজরে_অকৃতকার্য_সংখ্যা_শ্রেণি_${className}_${selectedYear}`;
 
-    const mainTableHtml = isGradeSheet
+    const mainTableHtml = isCombinedSheet
+      ? `
+        <table class="summary-table combined-table">
+          <thead>
+            <tr>
+              <th style="width:36px;">ক্র.</th>
+              <th style="text-align:left;padding-left:8px;">গ্রেড / অকৃতকার্য ক্যাটাগরি ও বিবরণ</th>
+              <th style="width:125px;">GP ও নম্বর সীমা</th>
+              <th style="width:95px;">শিক্ষার্থী সংখ্যা</th>
+              <th style="width:95px;">স্ব-ক্যাটাগরি %</th>
+              <th style="width:95px;">মোট শিক্ষার্থীর %</th>
+              <th style="text-align:left;padding-left:8px;">মন্তব্য</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="group-subhead-pass">
+              <td colspan="7" style="text-align:left;padding:5px 8px;font-weight:800;color:#065f46;background:#ecfdf5;">
+                ১. সকল বিষয়ে পাস করা শিক্ষার্থীদের গ্রেড-ভিত্তিক হিসাব
+              </td>
+            </tr>
+            ${gradeRowsMeta.map((row, idx) => {
+              const cnt = stats.grades[row.grade] || 0;
+              const pctOfPass = stats.passed > 0 ? ((cnt / stats.passed) * 100).toFixed(1) : '0.0';
+              const pctOfTotal = stats.total > 0 ? ((cnt / stats.total) * 100).toFixed(1) : '0.0';
+              return `
+                <tr>
+                  <td><b>${toBnDigits(idx + 1)}</b></td>
+                  <td style="text-align:left;padding-left:8px;"><span class="grade-chip ${row.grade === 'A+' ? 'chip-aplus' : ''}">${row.grade}</span></td>
+                  <td><b>${row.gp}</b> <small style="color:#475569;">(${row.range})</small></td>
+                  <td><b style="color:#0f172a;">${toBnDigits(cnt)} জন</b></td>
+                  <td>${toBnDigits(pctOfPass)}%</td>
+                  <td>${toBnDigits(pctOfTotal)}%</td>
+                  <td style="text-align:left;padding-left:8px;">${row.note}</td>
+                </tr>
+              `;
+            }).join('')}
+            <tr class="total-row">
+              <td colspan="3" style="text-align:right;padding-right:10px;"><b>✅ সকল বিষয়ে সর্বমোট উত্তীর্ণ (A+ থেকে D):</b></td>
+              <td><b style="color:#047857;">${toBnDigits(stats.passed)} জন</b></td>
+              <td><b>${stats.passed > 0 ? '১০০.০' : '০.০'}%</b></td>
+              <td><b>${toBnDigits(stats.passRateAll)}%</b></td>
+              <td style="text-align:left;padding-left:8px;"><b>অংশগ্রহণকারীদের মধ্যে পাস: ${toBnDigits(stats.passRatePresent)}%</b></td>
+            </tr>
+            <tr class="group-subhead-fail">
+              <td colspan="7" style="text-align:left;padding:5px 8px;font-weight:800;color:#991b1b;background:#fef2f2;">
+                ২. বিষয়-সংখ্যার ভিত্তিতে অকৃতকার্য শিক্ষার্থীদের হিসাব (১ থেকে ৬+ বিষয়)
+              </td>
+            </tr>
+            ${failRowsMeta.map((row, idx) => {
+              const cnt = stats.failCounts[row.key] || 0;
+              const pctOfFailed = stats.failed > 0 ? ((cnt / stats.failed) * 100).toFixed(1) : '0.0';
+              const pctOfTotal = stats.total > 0 ? ((cnt / stats.total) * 100).toFixed(1) : '0.0';
+              return `
+                <tr>
+                  <td><b>${toBnDigits(idx + 7)}</b></td>
+                  <td style="text-align:left;padding-left:8px;"><b>${row.label}</b></td>
+                  <td>—</td>
+                  <td><b style="color:${cnt > 0 ? '#991b1b' : '#64748b'};">${toBnDigits(cnt)} জন</b></td>
+                  <td>${toBnDigits(pctOfFailed)}%</td>
+                  <td>${toBnDigits(pctOfTotal)}%</td>
+                  <td style="text-align:left;padding-left:8px;">${row.note}</td>
+                </tr>
+              `;
+            }).join('')}
+            <tr style="background:#fef2f2;">
+              <td colspan="3" style="text-align:right;padding-right:10px;"><b>⚠️ সর্বমোট অকৃতকার্য (১–৬+ বিষয়, অনুপস্থিত বাদে):</b></td>
+              <td><b style="color:#b91c1c;">${toBnDigits(stats.failed)} জন</b></td>
+              <td><b>${stats.failed > 0 ? '১০০.০' : '০.০'}%</b></td>
+              <td><b>${toBnDigits(stats.total > 0 ? ((stats.failed / stats.total) * 100).toFixed(1) : '0.0')}%</b></td>
+              <td style="text-align:left;padding-left:8px;">অংশগ্রহণকারী ${toBnDigits(stats.present)} জনের মধ্যে</td>
+            </tr>
+            <tr style="background:#f8fafc;">
+              <td><b>১৩</b></td>
+              <td style="text-align:left;padding-left:8px;"><b>🚫 সকল বিষয়ে অনুপস্থিত সংখ্যা</b></td>
+              <td>—</td>
+              <td><b style="color:#475569;">${toBnDigits(stats.absent)} জন</b></td>
+              <td>—</td>
+              <td>${toBnDigits(stats.total > 0 ? ((stats.absent / stats.total) * 100).toFixed(1) : '0.0')}%</td>
+              <td style="text-align:left;padding-left:8px;">পরীক্ষায় অংশ নেয়নি</td>
+            </tr>
+            <tr style="background:#e2e8f0;font-weight:800;">
+              <td colspan="3" style="text-align:right;padding-right:10px;"><b>📊 সর্বমোট শিক্ষার্থী:</b></td>
+              <td><b style="font-size:12.5px;color:#0f172a;">${toBnDigits(stats.total)} জন</b></td>
+              <td>—</td>
+              <td><b>১০০.০%</b></td>
+              <td style="text-align:left;padding-left:8px;">উত্তীর্ণ + অকৃতকার্য + অনুপস্থিত (অংশগ্রহণকারী: ${toBnDigits(stats.present)} জন)</td>
+            </tr>
+          </tbody>
+        </table>
+      `
+      : isGradeSheet
       ? `
         <h3 class="sec-title">১. সকল বিষয়ে পাস করা শিক্ষার্থীদের গ্রেড-ভিত্তিক হিসাব</h3>
         <table class="summary-table">
@@ -2537,26 +2632,26 @@ export function ResultPanel({ sub, userRole }) {
   <meta charset="utf-8">
   <title>${fileTag}.pdf</title>
   <style>
-    @page { size: A4 portrait; margin: 12mm 12mm 14mm 12mm; }
+    @page { size: A4 portrait; margin: ${isCombinedSheet ? '9mm 10mm 10mm 10mm' : '12mm 12mm 14mm 12mm'}; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { font-family: 'SolaimanLipi', 'Kalpurush', 'Nikosh', 'Arial', sans-serif; margin: 0; padding: 0; color: #0f172a; background: #fff; font-size: 11.5px; }
+    body { font-family: 'SolaimanLipi', 'Kalpurush', 'Nikosh', 'Arial', sans-serif; margin: 0; padding: 0; color: #0f172a; background: #fff; font-size: ${isCombinedSheet ? '10.5px' : '11.5px'}; }
     .print-container { width: 100%; max-width: 100%; margin: 0 auto; }
-    .transcript-official-header { text-align: center; margin-bottom: 6px; }
-    .transcript-school-name { font-size: 23px; font-weight: 900; color: #0b8050; margin: 0 0 2px 0; line-height: 1.15; }
-    .transcript-school-line { font-size: 12px; color: #334155; font-weight: 600; line-height: 1.35; margin: 0; }
-    .transcript-school-eiin { font-size: 11.5px; color: #0f172a; font-weight: 700; line-height: 1.35; margin: 0; }
-    .marksheet-exam-title-badge { text-align: center; margin: 8px 0 10px 0; }
-    .marksheet-exam-title-badge span { display: inline-block; background: ${isGradeSheet ? '#0b8050' : '#991b1b'}; color: #fff; padding: 5px 20px; border-radius: 9999px; font-size: 12.5px; font-weight: 800; }
-    .meta-bar { display: flex; justify-content: space-between; flex-wrap: wrap; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 6px 12px; margin-bottom: 10px; font-size: 11.5px; gap: 8px; }
-    .stats-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: ${isGradeSheet ? '#ecfdf5' : '#fef2f2'}; border: 1px solid ${isGradeSheet ? '#a7f3d0' : '#fecaca'}; border-radius: 5px; padding: 7px 12px; margin-bottom: 12px; font-size: 11.5px; }
+    .transcript-official-header { text-align: center; margin-bottom: ${isCombinedSheet ? '4px' : '6px'}; }
+    .transcript-school-name { font-size: ${isCombinedSheet ? '21px' : '23px'}; font-weight: 900; color: #0b8050; margin: 0 0 2px 0; line-height: 1.15; }
+    .transcript-school-line { font-size: 11.5px; color: #334155; font-weight: 600; line-height: 1.3; margin: 0; }
+    .transcript-school-eiin { font-size: 11px; color: #0f172a; font-weight: 700; line-height: 1.3; margin: 0; }
+    .marksheet-exam-title-badge { text-align: center; margin: ${isCombinedSheet ? '5px 0 7px 0' : '8px 0 10px 0'}; }
+    .marksheet-exam-title-badge span { display: inline-block; background: ${isCombinedSheet ? '#1d4ed8' : isGradeSheet ? '#0b8050' : '#991b1b'}; color: #fff; padding: 4px 18px; border-radius: 9999px; font-size: 12px; font-weight: 800; }
+    .meta-bar { display: flex; justify-content: space-between; flex-wrap: wrap; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: ${isCombinedSheet ? '5px 10px' : '6px 12px'}; margin-bottom: ${isCombinedSheet ? '7px' : '10px'}; font-size: 11px; gap: 8px; }
+    .stats-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: ${isCombinedSheet ? '#eff6ff' : isGradeSheet ? '#ecfdf5' : '#fef2f2'}; border: 1px solid ${isCombinedSheet ? '#bfdbfe' : isGradeSheet ? '#a7f3d0' : '#fecaca'}; border-radius: 5px; padding: ${isCombinedSheet ? '5px 10px' : '7px 12px'}; margin-bottom: ${isCombinedSheet ? '8px' : '12px'}; font-size: 11px; }
     .sec-title { font-size: 13px; font-weight: 800; color: #0f172a; margin: 6px 0 6px 0; border-left: 4px solid ${isGradeSheet ? '#0b8050' : '#dc2626'}; padding-left: 8px; }
-    table.summary-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-bottom: 8px; }
-    table.summary-table th { background: ${isGradeSheet ? '#e2e8f0' : '#fee2e2'}; color: #0f172a; font-weight: 800; border: 1px solid #94a3b8; padding: 6px 5px; text-align: center; }
-    table.summary-table td { border: 1px solid #94a3b8; padding: 6px 5px; text-align: center; vertical-align: middle; }
+    table.summary-table { width: 100%; border-collapse: collapse; font-size: ${isCombinedSheet ? '10.5px' : '11.5px'}; margin-bottom: 8px; }
+    table.summary-table th { background: ${isCombinedSheet ? '#dbeafe' : isGradeSheet ? '#e2e8f0' : '#fee2e2'}; color: #0f172a; font-weight: 800; border: 1px solid #94a3b8; padding: ${isCombinedSheet ? '5px 4px' : '6px 5px'}; text-align: center; }
+    table.summary-table td { border: 1px solid #94a3b8; padding: ${isCombinedSheet ? '4px 4px' : '6px 5px'}; text-align: center; vertical-align: middle; }
     table.summary-table tr.total-row { background: #ecfdf5; font-weight: 700; }
-    .grade-chip { display: inline-block; padding: 2px 9px; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-weight: 800; font-size: 12px; }
+    .grade-chip { display: inline-block; padding: 1px 8px; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-weight: 800; font-size: 11.5px; }
     .grade-chip.chip-aplus { background: #0b8050; color: #fff; }
-    .signatures-grid { display: flex; justify-content: space-between; margin-top: 42px; padding: 0 10px; page-break-inside: avoid; }
+    .signatures-grid { display: flex; justify-content: space-between; margin-top: ${isCombinedSheet ? '26px' : '42px'}; padding: 0 10px; page-break-inside: avoid; }
     .sig-col { text-align: center; width: 23%; }
     .sig-dots { border-top: 1px dashed #64748b; margin-bottom: 4px; }
     .sig-title { font-size: 11px; font-weight: 600; color: #334155; }
@@ -4992,6 +5087,15 @@ export function ResultPanel({ sub, userRole }) {
                 >
                   📥 এক নজরে শিট (১–৬+ ফেল) PDF
                 </button>
+                <button
+                  type="button"
+                  className="btn-modern-primary"
+                  style={{ background: '#1d4ed8', color: '#fff', borderColor: '#1d4ed8', fontWeight: 700 }}
+                  onClick={() => handlePrintAtAGlanceSheet('combined')}
+                  title="উত্তীর্ণ গ্রেড, অকৃতকার্য (১–৬+), অনুপস্থিত ও সর্বমোট এক টেবিলে এক নজরে শিট-৩ প্রিন্ট/PDF করুন"
+                >
+                  📥 এক নজরে শিট-৩ PDF
+                </button>
               </div>
             ) : null}
           </div>
@@ -7367,6 +7471,29 @@ export function ResultPanel({ sub, userRole }) {
                       </div>
                     </div>
                   </div>
+                </div>
+              </div>
+
+              {/* Type 3: Combined Single-Table At-a-Glance Sheet */}
+              <div className="exam-card-form" style={{ marginTop: '16px', borderTop: '4px solid #1d4ed8', background: '#f8fafc' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <div>
+                    <h4 style={{ margin: '0 0 4px 0', color: '#1e3a8a' }}>📋 এক নজরে শিট-৩: সমন্বিত পূর্ণাঙ্গ শিট (একই টেবিলে উত্তীর্ণ গ্রেড + অকৃতকার্য ১–৬+ + অনুপস্থিত + সর্বমোট)</h4>
+                    <div style={{ fontSize: '12.5px', color: '#475569' }}>
+                      মোট উত্তীর্ণ: <b style={{ color: '#047857' }}>{toBnDigits(glance.passed)} জন</b> |
+                      অকৃতকার্য (১–৬+ বিষয়): <b style={{ color: '#b91c1c' }}> {toBnDigits(glance.failed)} জন</b> |
+                      সকল বিষয়ে অনুপস্থিত: <b style={{ color: '#475569' }}> {toBnDigits(glance.absent)} জন</b> |
+                      সর্বমোট শিক্ষার্থী: <b> {toBnDigits(glance.total)} জন</b>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-modern-primary"
+                    style={{ background: '#1d4ed8', borderColor: '#1d4ed8', fontSize: '12.5px', padding: '7px 14px', fontWeight: 700 }}
+                    onClick={() => handlePrintAtAGlanceSheet('combined')}
+                  >
+                    📥 শিট-৩ PDF / 🖨️ প্রিন্ট
+                  </button>
                 </div>
               </div>
 
