@@ -860,13 +860,13 @@ import{r as e}from"./rolldown-runtime-hePW80VL.js";import{A as t,D as n,E as r,L
         <table class="summary-table combined-table">
           <thead>
             <tr>
-              <th style="width:36px;">ক্র.</th>
-              <th style="text-align:left;padding-left:8px;">গ্রেড / অকৃতকার্য ক্যাটাগরি ও বিবরণ</th>
-              <th style="width:125px;">GP ও নম্বর সীমা</th>
-              <th style="width:95px;">শিক্ষার্থী সংখ্যা</th>
-              <th style="width:95px;">স্ব-ক্যাটাগরি %</th>
-              <th style="width:95px;">মোট শিক্ষার্থীর %</th>
-              <th style="text-align:left;padding-left:8px;">মন্তব্য</th>
+              <th style="width:28px;">ক্র.</th>
+              <th style="text-align:left;padding-left:6px;min-width:175px;white-space:nowrap;">গ্রেড / অকৃতকার্য ক্যাটাগরি ও বিবরণ</th>
+              <th style="width:86px;font-size:10px;">GP ও নম্বর সীমা</th>
+              <th style="width:68px;font-size:10px;">শিক্ষার্থী সংখ্যা</th>
+              <th style="width:68px;font-size:10px;">স্ব-ক্যাটাগরি %</th>
+              <th style="width:68px;font-size:10px;">মোট শিক্ষার্থীর %</th>
+              <th style="text-align:left;padding-left:6px;">মন্তব্য</th>
             </tr>
           </thead>
           <tbody>
@@ -878,20 +878,20 @@ import{r as e}from"./rolldown-runtime-hePW80VL.js";import{A as t,D as n,E as r,L
             ${u.map((e,n)=>{let r=c.grades[e.grade]||0,i=c.passed>0?(r/c.passed*100).toFixed(1):`0.0`,a=c.total>0?(r/c.total*100).toFixed(1):`0.0`;return`
                 <tr>
                   <td><b>${t(n+1)}</b></td>
-                  <td style="text-align:left;padding-left:8px;"><span class="grade-chip ${e.grade===`A+`?`chip-aplus`:``}">${e.grade}</span></td>
-                  <td><b>${e.gp}</b> <small style="color:#475569;">(${e.range})</small></td>
-                  <td><b style="color:#0f172a;">${t(r)} জন</b></td>
+                  <td style="text-align:left;padding-left:6px;white-space:nowrap;"><span class="grade-chip ${e.grade===`A+`?`chip-aplus`:``}">${e.grade}</span></td>
+                  <td style="font-size:9.5px;line-height:1.2;"><b>${e.gp}</b><br><span style="color:#475569;">(${e.range.replace(/\s+/g,``)})</span></td>
+                  <td style="white-space:nowrap;"><b style="color:#0f172a;">${t(r)} জন</b></td>
                   <td>${t(i)}%</td>
                   <td>${t(a)}%</td>
-                  <td style="text-align:left;padding-left:8px;">${e.note}</td>
+                  <td style="text-align:left;padding-left:6px;">${e.note}</td>
                 </tr>
               `}).join(``)}
             <tr class="total-row">
-              <td colspan="3" style="text-align:right;padding-right:10px;"><b>✅ সকল বিষয়ে সর্বমোট উত্তীর্ণ (A+ থেকে D):</b></td>
-              <td><b style="color:#047857;">${t(c.passed)} জন</b></td>
+              <td colspan="3" style="text-align:right;padding-right:8px;"><b>✅ সকল বিষয়ে সর্বমোট উত্তীর্ণ (A+ থেকে D):</b></td>
+              <td style="white-space:nowrap;"><b style="color:#047857;">${t(c.passed)} জন</b></td>
               <td><b>${c.passed>0?`১০০.০`:`০.০`}%</b></td>
               <td><b>${t(c.passRateAll)}%</b></td>
-              <td style="text-align:left;padding-left:8px;"><b>অংশগ্রহণকারীদের মধ্যে পাস: ${t(c.passRatePresent)}%</b></td>
+              <td style="text-align:left;padding-left:6px;"><b>অংশগ্রহণকারীদের মধ্যে পাস: ${t(c.passRatePresent)}%</b></td>
             </tr>
             <tr class="group-subhead-fail">
               <td colspan="7" style="text-align:left;padding:5px 8px;font-weight:800;color:#991b1b;background:#fef2f2;">
@@ -901,36 +901,36 @@ import{r as e}from"./rolldown-runtime-hePW80VL.js";import{A as t,D as n,E as r,L
             ${d.map((e,n)=>{let r=c.failCounts[e.key]||0,i=c.failed>0?(r/c.failed*100).toFixed(1):`0.0`,a=c.total>0?(r/c.total*100).toFixed(1):`0.0`;return`
                 <tr>
                   <td><b>${t(n+7)}</b></td>
-                  <td style="text-align:left;padding-left:8px;"><b>${e.label}</b></td>
+                  <td style="text-align:left;padding-left:6px;white-space:nowrap;"><b>${e.label}</b></td>
                   <td>—</td>
-                  <td><b style="color:${r>0?`#991b1b`:`#64748b`};">${t(r)} জন</b></td>
+                  <td style="white-space:nowrap;"><b style="color:${r>0?`#991b1b`:`#64748b`};">${t(r)} জন</b></td>
                   <td>${t(i)}%</td>
                   <td>${t(a)}%</td>
-                  <td style="text-align:left;padding-left:8px;">${e.note}</td>
+                  <td style="text-align:left;padding-left:6px;">${e.note}</td>
                 </tr>
               `}).join(``)}
             <tr style="background:#fef2f2;">
-              <td colspan="3" style="text-align:right;padding-right:10px;"><b>⚠️ সর্বমোট অকৃতকার্য (১–৬+ বিষয়, অনুপস্থিত বাদে):</b></td>
-              <td><b style="color:#b91c1c;">${t(c.failed)} জন</b></td>
+              <td colspan="3" style="text-align:right;padding-right:8px;"><b>⚠️ সর্বমোট অকৃতকার্য (১–৬+ বিষয়, অনুপস্থিত বাদে):</b></td>
+              <td style="white-space:nowrap;"><b style="color:#b91c1c;">${t(c.failed)} জন</b></td>
               <td><b>${c.failed>0?`১০০.০`:`০.০`}%</b></td>
               <td><b>${t(c.total>0?(c.failed/c.total*100).toFixed(1):`0.0`)}%</b></td>
-              <td style="text-align:left;padding-left:8px;">অংশগ্রহণকারী ${t(c.present)} জনের মধ্যে</td>
+              <td style="text-align:left;padding-left:6px;">অংশগ্রহণকারী ${t(c.present)} জনের মধ্যে</td>
             </tr>
             <tr style="background:#f8fafc;">
               <td><b>১৩</b></td>
-              <td style="text-align:left;padding-left:8px;"><b>🚫 সকল বিষয়ে অনুপস্থিত সংখ্যা</b></td>
+              <td style="text-align:left;padding-left:6px;white-space:nowrap;"><b>🚫 সকল বিষয়ে অনুপস্থিত সংখ্যা</b></td>
               <td>—</td>
-              <td><b style="color:#475569;">${t(c.absent)} জন</b></td>
+              <td style="white-space:nowrap;"><b style="color:#475569;">${t(c.absent)} জন</b></td>
               <td>—</td>
               <td>${t(c.total>0?(c.absent/c.total*100).toFixed(1):`0.0`)}%</td>
-              <td style="text-align:left;padding-left:8px;">পরীক্ষায় অংশ নেয়নি</td>
+              <td style="text-align:left;padding-left:6px;">পরীক্ষায় অংশ নেয়নি</td>
             </tr>
             <tr style="background:#e2e8f0;font-weight:800;">
-              <td colspan="3" style="text-align:right;padding-right:10px;"><b>📊 সর্বমোট শিক্ষার্থী:</b></td>
-              <td><b style="font-size:12.5px;color:#0f172a;">${t(c.total)} জন</b></td>
+              <td colspan="3" style="text-align:right;padding-right:8px;"><b>📊 সর্বমোট শিক্ষার্থী:</b></td>
+              <td style="white-space:nowrap;"><b style="font-size:12px;color:#0f172a;">${t(c.total)} জন</b></td>
               <td>—</td>
               <td><b>১০০.০%</b></td>
-              <td style="text-align:left;padding-left:8px;">উত্তীর্ণ + অকৃতকার্য + অনুপস্থিত (অংশগ্রহণকারী: ${t(c.present)} জন)</td>
+              <td style="text-align:left;padding-left:6px;">উত্তীর্ণ + অকৃতকার্য + অনুপস্থিত (অংশগ্রহণকারী: ${t(c.present)} জন)</td>
             </tr>
           </tbody>
         </table>
