@@ -2651,7 +2651,7 @@ export function ResultPanel({ sub, userRole }) {
     table.summary-table tr.total-row { background: #ecfdf5; font-weight: 700; }
     .grade-chip { display: inline-block; padding: 1px 8px; border-radius: 4px; background: #e2e8f0; color: #0f172a; font-weight: 800; font-size: 11.5px; }
     .grade-chip.chip-aplus { background: #0b8050; color: #fff; }
-    .signatures-grid { display: flex; justify-content: space-between; margin-top: ${isCombinedSheet ? '26px' : '42px'}; padding: 0 10px; page-break-inside: avoid; }
+    .signatures-grid { display: flex; justify-content: space-between; margin-top: ${isCombinedSheet ? '56px' : '84px'}; padding: 0 10px; page-break-inside: avoid; }
     .sig-col { text-align: center; width: 23%; }
     .sig-dots { border-top: 1px dashed #64748b; margin-bottom: 4px; }
     .sig-title { font-size: 11px; font-weight: 600; color: #334155; }
@@ -2694,6 +2694,144 @@ export function ResultPanel({ sub, userRole }) {
     </div>
     ${mainTableHtml}
     ${deptTableHtml}
+    <div class="signatures-grid">
+      <div class="sig-col"><div class="sig-dots"></div><div class="sig-title">প্রস্তুতকারীর স্বাক্ষর</div></div>
+      <div class="sig-col"><div class="sig-dots"></div><div class="sig-title">শ্রেণি শিক্ষকের স্বাক্ষর</div></div>
+      <div class="sig-col"><div class="sig-dots"></div><div class="sig-title">পরীক্ষা কমিটির আহ্বায়কের স্বাক্ষর</div></div>
+      <div class="sig-col"><div class="sig-dots"></div><div class="sig-title">প্রধান শিক্ষকের স্বাক্ষর ও সিলমোহর</div></div>
+    </div>
+  </div>
+  <script>window.onload = function() { setTimeout(function() { window.print(); }, 450); };</script>
+</body>
+</html>`;
+
+    printWindow.document.open();
+    printWindow.document.write(content);
+    printWindow.document.close();
+  };
+
+  // Dedicated Official Print & PDF for Subject-wise Result Analysis (বিষয়ভিত্তিক ফলাফল বিশ্লেষণ)
+  const handlePrintSubjectAnalysis = () => {
+    if (!selectedExam) {
+      showNotification('অনুগ্রহ করে আগে পরীক্ষা নির্বাচন করুন', 'error');
+      return;
+    }
+    const subjectRows = filteredProcessedResults.length > 0
+      ? (generateResultAnalytics(filteredProcessedResults, subjects)?.subjects || [])
+      : (analysis?.subjects || []);
+    if (!subjectRows.length) {
+      showNotification('বিষয়ভিত্তিক ফলাফল বিশ্লেষণ প্রিন্টের জন্য কোনো প্রসেসকৃত ফলাফল পাওয়া যায়নি', 'info');
+      return;
+    }
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      alert('পপ-আপ উইন্ডো ব্লক করা হয়েছে। দয়া করে ব্রাউজারের পপ-আপ অনুমোদন করুন।');
+      window.print();
+      return;
+    }
+
+    const examTitle = selectedExamObj ? selectedExamObj.name_bn : 'পরীক্ষা';
+    const isAllDepts = !isSSC || !department || department === 'all' || department === 'সকল বিভাগ';
+    const deptTitle = isSSC && !isAllDepts ? `${department} বিভাগ` : 'সকল বিভাগ/শাখা';
+    const stats = computeAtAGlanceStats(filteredProcessedResults);
+
+    const rowsHtml = subjectRows.map((x, idx) => `
+      <tr>
+        <td><b>${toBnDigits(idx + 1)}</b></td>
+        <td><b>${x.code || '—'}</b></td>
+        <td style="text-align:left;padding-left:8px;"><b>${x.subject_name || '—'}</b></td>
+        <td>${x.department || 'সাধারণ'}</td>
+        <td>${toBnDigits(x.avg_marks)}</td>
+        <td>${toBnDigits(x.avg_percentage)}%</td>
+        <td style="color:#047857;"><b>${toBnDigits(x.passed)}</b></td>
+        <td style="color:${Number(x.failed) > 0 ? '#b91c1c' : '#64748b'};"><b>${toBnDigits(x.failed)}</b></td>
+        <td><b>${toBnDigits(x.pass_rate)}%</b></td>
+      </tr>
+    `).join('');
+
+    const content = `<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <title>বিষয়ভিত্তিক_ফলাফল_বিশ্লেষণ_শ্রেণি_${className}_${selectedYear}.pdf</title>
+  <style>
+    @page { size: A4 portrait; margin: 11mm 12mm 12mm 12mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: 'SolaimanLipi', 'Kalpurush', 'Nikosh', 'Arial', sans-serif; margin: 0; padding: 0; color: #0f172a; background: #fff; font-size: 11.5px; }
+    .print-container { width: 100%; max-width: 100%; margin: 0 auto; }
+    .transcript-official-header { text-align: center; margin-bottom: 6px; }
+    .transcript-school-name { font-size: 22px; font-weight: 900; color: #0b8050; margin: 0 0 2px 0; line-height: 1.15; }
+    .transcript-school-line { font-size: 12px; color: #334155; font-weight: 600; line-height: 1.3; margin: 0; }
+    .transcript-school-eiin { font-size: 11.5px; color: #0f172a; font-weight: 700; line-height: 1.3; margin: 0; }
+    .marksheet-exam-title-badge { text-align: center; margin: 7px 0 9px 0; }
+    .marksheet-exam-title-badge span { display: inline-block; background: #0f766e; color: #fff; padding: 5px 20px; border-radius: 9999px; font-size: 12.5px; font-weight: 800; }
+    .meta-bar { display: flex; justify-content: space-between; flex-wrap: wrap; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 6px 12px; margin-bottom: 9px; font-size: 11.5px; gap: 8px; }
+    .stats-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 5px; padding: 6px 12px; margin-bottom: 11px; font-size: 11.5px; }
+    table.sub-analysis-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    table.sub-analysis-table th { background: #e2e8f0; color: #0f172a; font-weight: 800; border: 1px solid #94a3b8; padding: 6px 5px; text-align: center; }
+    table.sub-analysis-table td { border: 1px solid #94a3b8; padding: 5.5px 5px; text-align: center; vertical-align: middle; }
+    table.sub-analysis-table tr:nth-child(even) { background: #f8fafc; }
+    .signatures-grid { display: flex; justify-content: space-between; margin-top: 84px; padding: 0 10px; page-break-inside: avoid; }
+    .sig-col { text-align: center; width: 23%; }
+    .sig-dots { border-top: 1px dashed #64748b; margin-bottom: 4px; }
+    .sig-title { font-size: 11px; font-weight: 600; color: #334155; }
+    .no-print-bar { position: sticky; top: 0; z-index: 1000; background: #0f172a; color: #fff; padding: 8px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .no-print-bar .btn-action { border: none; padding: 6px 14px; border-radius: 5px; font-weight: 700; cursor: pointer; font-size: 12px; }
+    @media print { .no-print-bar { display: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="no-print-bar">
+    <div><b>📊 বিষয়ভিত্তিক ফলাফল বিশ্লেষণ — PDF ও প্রিন্ট প্রিভিউ</b></div>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="btn-action" style="background:#0284c7;color:#fff;" onclick="window.print()">📥 PDF ডাউনলোড / সেভ করুন</button>
+      <button type="button" class="btn-action" style="background:#059669;color:#fff;" onclick="window.print()">🖨️ প্রিন্ট করুন</button>
+      <button type="button" class="btn-action" onclick="window.close()" style="background:#e2e8f0;color:#0f172a;">✕ বন্ধ করুন</button>
+    </div>
+  </div>
+  <div class="print-container">
+    <div class="transcript-official-header">
+      <h1 class="transcript-school-name">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</h1>
+      <div class="transcript-school-line">ডাকঘর: মগড়া, উপজেলা: কালিহাতী, জেলা: টাঙ্গাইল</div>
+      <div class="transcript-school-line">স্থাপিত: ১৯৪৬</div>
+      <div class="transcript-school-eiin">EIIN: 114290</div>
+    </div>
+    <div class="marksheet-exam-title-badge"><span>📊 বিষয়ভিত্তিক ফলাফল বিশ্লেষণ — ${examTitle}</span></div>
+    <div class="meta-bar">
+      <span><b>শিক্ষাবর্ষ:</b> ${toBnDigits(selectedYear)}</span>
+      <span><b>শ্রেণি:</b> শ্রেণি ${toBnDigits(className)}</span>
+      <span><b>বিভাগ/শাখা:</b> ${deptTitle}</span>
+      <span><b>পরীক্ষা:</b> ${examTitle}</span>
+      <span><b>মোট বিষয়:</b> ${toBnDigits(subjectRows.length)} টি</span>
+      <span><b>তারিখ:</b> ${toBnDigits(new Date().toLocaleDateString('bn-BD'))}</span>
+    </div>
+    <div class="stats-bar">
+      <span>মোট শিক্ষার্থী: <b>${toBnDigits(stats.total)} জন</b></span>
+      <span>অংশগ্রহণকারী: <b>${toBnDigits(stats.present)} জন</b></span>
+      <span>উত্তীর্ণ: <b style="color:#047857;">${toBnDigits(stats.passed)} জন</b></span>
+      <span>অকৃতকার্য: <b style="color:#b91c1c;">${toBnDigits(stats.failed)} জন</b></span>
+      <span>অনুপস্থিত: <b>${toBnDigits(stats.absent)} জন</b></span>
+      <span>সার্বিক পাসের হার: <b>${toBnDigits(stats.passRateAll)}%</b></span>
+    </div>
+    <table class="sub-analysis-table">
+      <thead>
+        <tr>
+          <th style="width:36px;">ক্র.</th>
+          <th style="width:65px;">বিষয় কোড</th>
+          <th style="text-align:left;padding-left:8px;">বিষয়ের নাম</th>
+          <th style="width:85px;">বিভাগ</th>
+          <th style="width:68px;">গড় নম্বর</th>
+          <th style="width:65px;">গড় %</th>
+          <th style="width:65px;">উত্তীর্ণ</th>
+          <th style="width:65px;">অকৃতকার্য</th>
+          <th style="width:85px;">পাসের হার (%)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
     <div class="signatures-grid">
       <div class="sig-col"><div class="sig-dots"></div><div class="sig-title">প্রস্তুতকারীর স্বাক্ষর</div></div>
       <div class="sig-col"><div class="sig-dots"></div><div class="sig-title">শ্রেণি শিক্ষকের স্বাক্ষর</div></div>
@@ -5095,6 +5233,15 @@ export function ResultPanel({ sub, userRole }) {
                   title="উত্তীর্ণ গ্রেড, অকৃতকার্য (১–৬+), অনুপস্থিত ও সর্বমোট এক টেবিলে এক নজরে শিট-৩ প্রিন্ট/PDF করুন"
                 >
                   📥 এক নজরে শিট-৩ PDF
+                </button>
+                <button
+                  type="button"
+                  className="btn-modern-primary"
+                  style={{ background: '#0f766e', color: '#fff', borderColor: '#0f766e', fontWeight: 700 }}
+                  onClick={handlePrintSubjectAnalysis}
+                  title="বিষয়ভিত্তিক ফলাফল বিশ্লেষণ প্রিন্ট/PDF করুন"
+                >
+                  📥 বিষয়ভিত্তিক বিশ্লেষণ PDF
                 </button>
               </div>
             ) : null}
@@ -7500,9 +7647,20 @@ export function ResultPanel({ sub, userRole }) {
               <div className="exam-card-table" style={{ marginTop: '16px' }}>
                 <div className="card-header-styled">
                   <h3>বিষয়ভিত্তিক ফলাফল বিশ্লেষণ</h3>
-                  <button type="button" className="btn-text-action" onClick={loadProcessedResults}>
-                    🔄 রিফ্রেশ
-                  </button>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn-modern-primary"
+                      style={{ background: '#0f766e', borderColor: '#0f766e', fontSize: '12px', padding: '6px 12px', fontWeight: 700 }}
+                      onClick={handlePrintSubjectAnalysis}
+                      title="বিষয়ভিত্তিক ফলাফল বিশ্লেষণ প্রিন্ট ও PDF ডাউনলোড করুন"
+                    >
+                      📥 PDF / 🖨️ প্রিন্ট
+                    </button>
+                    <button type="button" className="btn-text-action" onClick={loadProcessedResults}>
+                      🔄 রিফ্রেশ
+                    </button>
+                  </div>
                 </div>
                 <div className="table-responsive-wrapper">
                   <table className="modern-exam-table">
@@ -7519,7 +7677,7 @@ export function ResultPanel({ sub, userRole }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {(analysis.subjects || []).map((x) => (
+                      {(filteredProcessedResults.length > 0 ? (generateResultAnalytics(filteredProcessedResults, subjects)?.subjects || []) : (analysis.subjects || [])).map((x) => (
                         <tr key={x.code}>
                           <td><span className="code-pill"><b>{x.code}</b></span></td>
                           <td><b>{x.subject_name}</b></td>
