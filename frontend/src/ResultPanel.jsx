@@ -1461,9 +1461,11 @@ export function ResultPanel({ sub, userRole }) {
     if (!printList.length) {
       const emptyMsg = activePrintMode === 'all_absent'
         ? 'নির্বাচিত শ্রেণি ও বিভাগে সকল বিষয়ে অনুপস্থিত কোনো শিক্ষার্থী নেই'
-        : ['1', '2', '3', '4', '5'].includes(activePrintMode)
-          ? `${toBnDigits(activePrintMode)} বিষয়ে অকৃতকার্য কোনো শিক্ষার্থী পাওয়া যায়নি`
-          : 'নির্বাচিত বিভাগ/শ্রেণিতে কোনো অকৃতকার্য শিক্ষার্থী নেই';
+        : activePrintMode === '6+'
+          ? 'নির্বাচিত শ্রেণি ও বিভাগে ৬ বা ততোধিক বিষয়ে অকৃতকার্য কোনো শিক্ষার্থী পাওয়া যায়নি'
+          : ['1', '2', '3', '4', '5'].includes(activePrintMode)
+            ? `${toBnDigits(activePrintMode)} বিষয়ে অকৃতকার্য কোনো শিক্ষার্থী পাওয়া যায়নি`
+            : 'নির্বাচিত বিভাগ/শ্রেণিতে কোনো অকৃতকার্য শিক্ষার্থী নেই';
       showNotification(emptyMsg, 'info');
       return;
     }
@@ -1483,7 +1485,7 @@ export function ResultPanel({ sub, userRole }) {
     const failedCount = failedStudentsList.length;
     const failPercentage = totalStudents ? ((failedCount / totalStudents) * 100).toFixed(1) : '0';
 
-    const { c1, c2, c3, c4, c5, cAllAbsent } = failedCountBreakdown;
+    const { c1, c2, c3, c4, c5, c6Plus, cAllAbsent } = failedCountBreakdown;
     const modeTitle = activePrintMode === 'all_absent'
       ? '🚫 সকল বিষয়ে অনুপস্থিত শিক্ষার্থীদের তালিকা (আলাদা খতিয়ান)'
       : ['1', '2', '3', '4', '5'].includes(activePrintMode)
@@ -1503,7 +1505,7 @@ export function ResultPanel({ sub, userRole }) {
     const rowsHtml = printList.map((st, idx) => {
       const isAbs = activePrintMode === 'all_absent' || isStudentAllAbsent(st);
       const fcVal = isAbs ? 0 : (st._fail_count_val || getStudentFailedCount(st));
-      const serialNum = isAbs ? (idx + 1) : (['1', '2', '3', '4', '5'].includes(activePrintMode) ? (idx + 1) : (st.tier_serial || idx + 1));
+      const serialNum = isAbs ? (idx + 1) : (['1', '2', '3', '4', '5', '6+'].includes(activePrintMode) ? (idx + 1) : (st.tier_serial || idx + 1));
       const slBn = toBnDigits(serialNum);
       const rollBn = toBnDigits(st.roll_no);
       const nameBn = st.name_bn || '—';
@@ -1761,7 +1763,8 @@ export function ResultPanel({ sub, userRole }) {
       <span>৩ বিষয়: <b>${toBnDigits(c3)}</b></span>
       <span>৪ বিষয়: <b>${toBnDigits(c4)}</b></span>
       <span>৫ বিষয়: <b>${toBnDigits(c5)}</b></span>
-      <span>সকল বিষয়ে অনুপস্থিত (আলাদা): <b>${toBnDigits(cAllAbsent)} জন</b></span>
+      <span>৬+ বিষয়: <b>${toBnDigits(c6Plus)}</b></span>
+      <span>সকল বিষয়ে অনুপস্থিত (আলাদা): <b>${toBnDigits(cAllAbsent)}</b> জন</span>
     </div>
 
     <table class="failed-table">
@@ -3423,7 +3426,13 @@ export function ResultPanel({ sub, userRole }) {
       return failedStudentsList.filter(s => getStudentFailedCount(s) === targetCnt);
     }
     if (mode === '6+') {
-      return failedStudentsList.filter(s => getStudentFailedCount(s) >= 6);
+      return failedStudentsList
+        .filter(s => getStudentFailedCount(s) >= 6)
+        .sort((a, b) => {
+          const mDiff = (Number(b.total_marks) || 0) - (Number(a.total_marks) || 0);
+          if (mDiff !== 0) return mDiff;
+          return (Number(a.roll_no) || 0) - (Number(b.roll_no) || 0);
+        });
     }
     return failedStudentsList;
   };
@@ -5751,33 +5760,37 @@ export function ResultPanel({ sub, userRole }) {
               </div>
             </div>
 
-            {/* Category-wise Quick Separate Print/PDF Buttons (1..5 Subjects & All-Absent) */}
+            {/* Category-wise Quick Separate Print/PDF Buttons (1..5, 6+ Subjects & All-Absent) */}
             <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap', paddingTop: '4px' }}>
               <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#334155', marginRight: '4px' }}>🖨️ আলাদা প্রিন্ট / PDF:</span>
-              {['1', '2', '3', '4', '5'].map(cnt => {
-                const countVal = failedCountBreakdown[`c${cnt}`] || 0;
-                return (
-                  <button
-                    key={cnt}
-                    type="button"
-                    className="btn-modern-action"
-                    disabled={countVal === 0}
-                    onClick={() => handlePrintFailedList(cnt)}
-                    style={{
-                      fontSize: '11.5px',
-                      padding: '4px 10px',
-                      background: countVal > 0 ? '#fff1f2' : '#f8fafc',
-                      color: countVal > 0 ? '#991b1b' : '#94a3b8',
-                      border: `1px solid ${countVal > 0 ? '#fda4af' : '#e2e8f0'}`,
-                      fontWeight: 700,
-                      opacity: countVal > 0 ? 1 : 0.65
-                    }}
-                    title={`${toBnDigits(cnt)} বিষয়ে অকৃতকার্য শিক্ষার্থীদের তালিকা মোট নাম্বারের ভিত্তিতে আলাদা প্রিন্ট/PDF করুন`}
-                  >
-                    🖨️ {toBnDigits(cnt)} বিষয় PDF ({toBnDigits(countVal)})
-                  </button>
-                );
-              })}
+              {[
+                { key: '1', label: '১ বিষয় PDF', title: '১ বিষয়ে অকৃতকার্য', count: failedCountBreakdown.c1 },
+                { key: '2', label: '২ বিষয় PDF', title: '২ বিষয়ে অকৃতকার্য', count: failedCountBreakdown.c2 },
+                { key: '3', label: '৩ বিষয় PDF', title: '৩ বিষয়ে অকৃতকার্য', count: failedCountBreakdown.c3 },
+                { key: '4', label: '৪ বিষয় PDF', title: '৪ বিষয়ে অকৃতকার্য', count: failedCountBreakdown.c4 },
+                { key: '5', label: '৫ বিষয় PDF', title: '৫ বিষয়ে অকৃতকার্য', count: failedCountBreakdown.c5 },
+                { key: '6+', label: '৬+ বিষয় PDF', title: '৬ বা ততোধিক বিষয়ে অকৃতকার্য', count: failedCountBreakdown.c6Plus }
+              ].map(({ key, label, title, count: countVal }) => (
+                <button
+                  key={key}
+                  type="button"
+                  className="btn-modern-action"
+                  disabled={countVal === 0}
+                  onClick={() => handlePrintFailedList(key)}
+                  style={{
+                    fontSize: '11.5px',
+                    padding: '4px 10px',
+                    background: countVal > 0 ? '#fff1f2' : '#f8fafc',
+                    color: countVal > 0 ? '#991b1b' : '#94a3b8',
+                    border: `1px solid ${countVal > 0 ? '#fda4af' : '#e2e8f0'}`,
+                    fontWeight: 700,
+                    opacity: countVal > 0 ? 1 : 0.65
+                  }}
+                  title={`${title} শিক্ষার্থীদের তালিকা মোট নাম্বারের ভিত্তিতে আলাদা প্রিন্ট/PDF করুন`}
+                >
+                  🖨️ {label} ({toBnDigits(countVal)})
+                </button>
+              ))}
               <button
                 type="button"
                 className="btn-modern-action"
@@ -5823,7 +5836,7 @@ export function ResultPanel({ sub, userRole }) {
                     const isAbs = isStudentAllAbsent(x);
                     const fails = getStudentFailedSubjectsSummary(x);
                     const failCount = x._fail_count_val || getStudentFailedCount(x);
-                    const serialNum = isAbs ? (idx + 1) : (['1', '2', '3', '4', '5'].includes(failedFilterMode) ? (idx + 1) : (x.tier_serial || idx + 1));
+                    const serialNum = isAbs ? (idx + 1) : (['1', '2', '3', '4', '5', '6+'].includes(failedFilterMode) ? (idx + 1) : (x.tier_serial || idx + 1));
                     const phone = x.student?.guardian_phone || x.student?.phone || x.guardian_phone || '';
                     const showGroupHeader = failedFilterMode === 'all' && !isAbs && failCount !== prevUiGroup;
                     if (failedFilterMode === 'all' && !isAbs) prevUiGroup = failCount;
