@@ -1,4 +1,9 @@
 // religiousEventsData.js - Data & Helpers for মিলাদ-মাহফিল, পূজা and নবীনবরণ ও বিদায় অনুষ্ঠান
+import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr } from './academicYearUtils';
+import { pushKeyToCloud } from './supabaseClient';
+
+export const RELIGIOUS_EVENTS_KEY = 'magra_religious_events_data';
+export const RELIGIOUS_EVENTS_BY_YEAR_KEY = 'magra_religious_events_by_year';
 
 export const DEFAULT_RELIGIOUS_EVENTS = {
   milad: {
@@ -68,15 +73,30 @@ export const DEFAULT_RELIGIOUS_EVENTS = {
   }
 };
 
+export function buildDefaultReligiousEventsForYear(year) {
+  const yr = normalizeYearStr(year, getActiveAcademicYear());
+  const bnYr = toBnDigitsYear(yr);
+  const clone = JSON.parse(JSON.stringify(DEFAULT_RELIGIOUS_EVENTS));
+  if (yr === '2026') return clone;
+  Object.keys(clone).forEach(k => {
+    const item = clone[k];
+    if (!item) return;
+    if (item.title) item.title = item.title.replace(/২০২৬/g, bnYr);
+    if (item.occasion) item.occasion = item.occasion.replace(/২০২৬/g, bnYr);
+    if (item.date) item.date = item.date.replace(/^২০২৬-/, `${bnYr}-`).replace(/^2026-/, `${yr}-`);
+  });
+  return clone;
+}
+
 export function getStoredReligiousEventsData() {
   try {
-    const raw = localStorage.getItem('magra_religious_events_data');
+    const raw = localStorage.getItem(RELIGIOUS_EVENTS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return { 
-        ...DEFAULT_RELIGIOUS_EVENTS, 
+      return {
+        ...DEFAULT_RELIGIOUS_EVENTS,
         ...parsed,
-        freshers_farewell: parsed.freshers_farewell || DEFAULT_RELIGIOUS_EVENTS.freshers_farewell 
+        freshers_farewell: parsed.freshers_farewell || DEFAULT_RELIGIOUS_EVENTS.freshers_farewell
       };
     }
   } catch (e) {
@@ -85,13 +105,63 @@ export function getStoredReligiousEventsData() {
   return DEFAULT_RELIGIOUS_EVENTS;
 }
 
+export function getStoredReligiousEventsDataForYear(year) {
+  const activeYr = getActiveAcademicYear();
+  const yr = normalizeYearStr(year, activeYr);
+  try {
+    const rawMap = localStorage.getItem(RELIGIOUS_EVENTS_BY_YEAR_KEY);
+    const map = rawMap ? JSON.parse(rawMap) : {};
+    if (map && typeof map === 'object' && map[yr]) {
+      const base = buildDefaultReligiousEventsForYear(yr);
+      return {
+        ...base,
+        ...map[yr],
+        freshers_farewell: map[yr].freshers_farewell || base.freshers_farewell
+      };
+    }
+    if (yr === activeYr || yr === '2026') {
+      const cur = getStoredReligiousEventsData();
+      if (map && typeof map === 'object') {
+        map[yr] = cur;
+        try { localStorage.setItem(RELIGIOUS_EVENTS_BY_YEAR_KEY, JSON.stringify(map)); } catch {}
+      }
+      return cur;
+    }
+  } catch (e) {
+    console.error('Failed to load religious events data by year', e);
+  }
+  return buildDefaultReligiousEventsForYear(yr);
+}
+
 export function saveStoredReligiousEventsData(data) {
   try {
-    localStorage.setItem('magra_religious_events_data', JSON.stringify(data));
+    localStorage.setItem(RELIGIOUS_EVENTS_KEY, JSON.stringify(data));
+    pushKeyToCloud(RELIGIOUS_EVENTS_KEY, data);
     window.dispatchEvent(new CustomEvent('magra_religious_events_change', { detail: data }));
     return true;
   } catch (e) {
     console.error('Failed to save religious events data', e);
+    return false;
+  }
+}
+
+export function saveStoredReligiousEventsDataForYear(year, data) {
+  const activeYr = getActiveAcademicYear();
+  const yr = normalizeYearStr(year, activeYr);
+  try {
+    const rawMap = localStorage.getItem(RELIGIOUS_EVENTS_BY_YEAR_KEY);
+    const map = rawMap ? JSON.parse(rawMap) : {};
+    const nextMap = (map && typeof map === 'object') ? { ...map, [yr]: data } : { [yr]: data };
+    localStorage.setItem(RELIGIOUS_EVENTS_BY_YEAR_KEY, JSON.stringify(nextMap));
+    pushKeyToCloud(RELIGIOUS_EVENTS_BY_YEAR_KEY, nextMap);
+    if (yr === activeYr) {
+      localStorage.setItem(RELIGIOUS_EVENTS_KEY, JSON.stringify(data));
+      pushKeyToCloud(RELIGIOUS_EVENTS_KEY, data);
+    }
+    window.dispatchEvent(new CustomEvent('magra_religious_events_change', { detail: { year: yr, data } }));
+    return true;
+  } catch (e) {
+    console.error('Failed to save religious events data by year', e);
     return false;
   }
 }

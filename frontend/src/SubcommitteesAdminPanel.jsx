@@ -2,6 +2,12 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { getSchoolTeachers } from './mockData';
 import { getStoredInstitutionData } from './defaultInstitutionData';
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
+import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
+import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr } from './academicYearUtils';
+import { pushKeyToCloud } from './supabaseClient';
+
+const SUBCOMMITTEES_BY_YEAR_KEY = 'magra_subcommittees_by_year';
+const SUBCOMMITTEES_ACTIVE_KEY = 'magra_subcommittees_data';
 
 export const toBn = (n) => {
   if (n === null || n === undefined || n === '') return '';
@@ -291,27 +297,62 @@ export function getSubcommitteeCandidatePool() {
   return pool;
 }
 
-// --------------------------------------------------------------------------
-// Subcommittees Admin Panel Component
-// --------------------------------------------------------------------------
-export function SubcommitteesAdminPanel({ sub, setSub }) {
-  // Load stored subcommittees from localStorage or fallback to defaults
-  const [subcommittees, setSubcommittees] = useState(() => {
-    try {
-      const raw = localStorage.getItem('magra_subcommittees_data');
+export function buildYearDefaultSubcommittees(year) {
+  const yr = normalizeYearStr(year, getActiveAcademicYear());
+  const bnYr = toBnDigitsYear(yr);
+  const cloned = JSON.parse(JSON.stringify(DEFAULT_SUBCOMMITTEES));
+  if (yr === '2026') return cloned;
+  return cloned.map(c => ({
+    ...c,
+    session: `${bnYr} শিক্ষাবর্ষ`,
+    memo_no: (c.memo_no || '').replace(/২০২৬/g, bnYr),
+    formation_date: (c.formation_date || '২০২৬-০১-১০').replace(/^২০২৬-/, `${bnYr}-`).replace(/^2026-/, `${yr}-`),
+    convenor: null,
+    members: []
+  }));
+}
+
+export function loadSubcommitteesForYear(year) {
+  const activeYr = getActiveAcademicYear();
+  const yr = normalizeYearStr(year, activeYr);
+  try {
+    const rawMap = localStorage.getItem(SUBCOMMITTEES_BY_YEAR_KEY);
+    const map = rawMap ? JSON.parse(rawMap) : {};
+    if (map && typeof map === 'object' && Array.isArray(map[yr]) && map[yr].length > 0) {
+      return cleanSubcommitteesData(map[yr]);
+    }
+    if (yr === activeYr || yr === '2026') {
+      const raw = localStorage.getItem(SUBCOMMITTEES_ACTIVE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length > 0) {
           const cleaned = cleanSubcommitteesData(parsed);
           try {
-            localStorage.setItem('magra_subcommittees_data', JSON.stringify(cleaned));
-          } catch (e) {}
+            const nextMap = (map && typeof map === 'object') ? { ...map, [yr]: cleaned } : { [yr]: cleaned };
+            localStorage.setItem(SUBCOMMITTEES_BY_YEAR_KEY, JSON.stringify(nextMap));
+            localStorage.setItem(SUBCOMMITTEES_ACTIVE_KEY, JSON.stringify(cleaned));
+          } catch {}
           return cleaned;
         }
       }
-    } catch (e) {}
-    return DEFAULT_SUBCOMMITTEES;
-  });
+    }
+  } catch (e) {}
+  return buildYearDefaultSubcommittees(yr);
+}
+
+// --------------------------------------------------------------------------
+// Subcommittees Admin Panel Component
+// --------------------------------------------------------------------------
+export function SubcommitteesAdminPanel({ sub, setSub }) {
+  const activeCurrentYear = getActiveAcademicYear();
+  const [selectedYear, setSelectedYear] = useState(() => activeCurrentYear);
+
+  // Load stored subcommittees for selectedYear
+  const [subcommittees, setSubcommittees] = useState(() => loadSubcommitteesForYear(activeCurrentYear));
+
+  useEffect(() => {
+    setSubcommittees(loadSubcommitteesForYear(selectedYear));
+  }, [selectedYear]);
 
   const [activeId, setActiveId] = useState(sub || 'finance');
   const [toastMsg, setToastMsg] = useState('');
@@ -337,15 +378,49 @@ export function SubcommitteesAdminPanel({ sub, setSub }) {
     setTimeout(() => setToastMsg(''), 4000);
   };
 
-  // Save current subcommittees state to localStorage
-  const saveToStorage = (updatedList) => {
+  // Save current subcommittees state for selectedYear to localStorage + cloud
+  const saveToStorage = (updatedList, targetYear = selectedYear) => {
+    const yr = normalizeYearStr(targetYear, activeCurrentYear);
     setSubcommittees(updatedList);
     try {
-      localStorage.setItem('magra_subcommittees_data', JSON.stringify(updatedList));
-      window.dispatchEvent(new CustomEvent('magra_subcommittees_change', { detail: updatedList }));
+      const rawMap = localStorage.getItem(SUBCOMMITTEES_BY_YEAR_KEY);
+      const map = rawMap ? JSON.parse(rawMap) : {};
+      const nextMap = (map && typeof map === 'object') ? { ...map, [yr]: updatedList } : { [yr]: updatedList };
+      localStorage.setItem(SUBCOMMITTEES_BY_YEAR_KEY, JSON.stringify(nextMap));
+      pushKeyToCloud(SUBCOMMITTEES_BY_YEAR_KEY, nextMap);
+
+      if (yr === activeCurrentYear) {
+        localStorage.setItem(SUBCOMMITTEES_ACTIVE_KEY, JSON.stringify(updatedList));
+        pushKeyToCloud(SUBCOMMITTEES_ACTIVE_KEY, updatedList);
+      }
+      window.dispatchEvent(new CustomEvent('magra_subcommittees_change', { detail: { year: yr, list: updatedList } }));
     } catch (e) {
       console.error('Failed to save subcommittees data', e);
     }
+  };
+
+  const handleSaveSubcommitteeSnapshot = async (targetYr, showBarMsg) => {
+    const yr = normalizeYearStr(targetYr, selectedYear);
+    saveToStorage(subcommittees, yr);
+    const msgText = `${toBnDigitsYear(yr)} শিক্ষাবর্ষের উপকমিটি পরিষদের সকল তথ্য স্ন্যাপশট আকারে সংরক্ষিত হয়েছে!`;
+    if (showBarMsg) showBarMsg(`✓ ${msgText}`);
+    showToast(`✓ ${msgText}`);
+  };
+
+  const handleCopyFromActiveYear = () => {
+    if (selectedYear === activeCurrentYear) return;
+    if (!confirm(`আপনি কি ${toBnDigitsYear(activeCurrentYear)} শিক্ষাবর্ষের ১২টি উপকমিটির কাঠামো ও সদস্য তালিকা ${toBnDigitsYear(selectedYear)} শিক্ষাবর্ষে কপি করতে চান?`)) return;
+    const sourceList = loadSubcommitteesForYear(activeCurrentYear);
+    const bnYr = toBnDigitsYear(selectedYear);
+    const bnActive = toBnDigitsYear(activeCurrentYear);
+    const cloned = JSON.parse(JSON.stringify(sourceList)).map(c => ({
+      ...c,
+      session: `${bnYr} শিক্ষাবর্ষ`,
+      memo_no: (c.memo_no || '').replace(new RegExp(bnActive, 'g'), bnYr),
+      formation_date: (c.formation_date || `${selectedYear}-01-10`).replace(new RegExp(`^${bnActive}-`), `${bnYr}-`).replace(new RegExp(`^${activeCurrentYear}-`), `${selectedYear}-`)
+    }));
+    saveToStorage(cloned, selectedYear);
+    showToast(`✓ ${toBnDigitsYear(activeCurrentYear)} থেকে ${bnYr} শিক্ষাবর্ষে উপকমিটি কপি ও সংরক্ষণ সম্পন্ন হয়েছে!`);
   };
 
   // Candidates Pool
@@ -455,20 +530,23 @@ export function SubcommitteesAdminPanel({ sub, setSub }) {
     updateCurrentField('tor', list);
   };
 
-  // Reset current subcommittee
+  // Reset current subcommittee (only for selectedYear)
   const handleResetCurrent = () => {
-    if (!confirm(`আপনি কি "${currentComm.title}"-এর তথ্য প্রাথমিক অবস্থায় রিসেট করতে চান?`)) return;
-    const defaultOne = DEFAULT_SUBCOMMITTEES.find(c => c.id === currentComm.id) || DEFAULT_SUBCOMMITTEES[0];
+    const bnYr = toBnDigitsYear(selectedYear);
+    if (!confirm(`আপনি কি "${currentComm.title}" (${bnYr} শিক্ষাবর্ষ)-এর তথ্য প্রাথমিক অবস্থায় রিসেট করতে চান?`)) return;
+    const defaultList = buildYearDefaultSubcommittees(selectedYear);
+    const defaultOne = defaultList.find(c => c.id === currentComm.id) || defaultList[0];
     const updated = subcommittees.map(c => c.id === currentComm.id ? JSON.parse(JSON.stringify(defaultOne)) : c);
-    saveToStorage(updated);
-    showToast(`✓ "${currentComm.title}" রিসেট সম্পন্ন হয়েছে।`);
+    saveToStorage(updated, selectedYear);
+    showToast(`✓ ${bnYr} শিক্ষাবর্ষের "${currentComm.title}" রিসেট সম্পন্ন হয়েছে।`);
   };
 
-  // Reset ALL 12 subcommittees
+  // Reset ALL 12 subcommittees (only for selectedYear)
   const handleResetAll = () => {
-    if (!confirm('সতর্কতা: আপনি কি সকল ১২টি উপকমিটি প্রাথমিক ডিফল্ট তথ্যে ফিরিয়ে নিতে চান?')) return;
-    saveToStorage(JSON.parse(JSON.stringify(DEFAULT_SUBCOMMITTEES)));
-    showToast('✓ সকল ১২টি উপকমিটি সফলভাবে ডিফল্ট অবস্থায় ফিরিয়ে আনা হয়েছে!');
+    const bnYr = toBnDigitsYear(selectedYear);
+    if (!confirm(`সতর্কতা: আপনি কি ${bnYr} শিক্ষাবর্ষের সকল ১২টি উপকমিটি প্রাথমিক ডিফল্ট তথ্যে ফিরিয়ে নিতে চান?`)) return;
+    saveToStorage(buildYearDefaultSubcommittees(selectedYear), selectedYear);
+    showToast(`✓ ${bnYr} শিক্ষাবর্ষের সকল ১২টি উপকমিটি সফলভাবে ডিফল্ট অবস্থায় ফিরিয়ে আনা হয়েছে!`);
   };
 
   // Print Official Resolution on School Pad
@@ -642,8 +720,8 @@ export function SubcommitteesAdminPanel({ sub, setSub }) {
         ${SCHOOL_PAD_HEADER_HTML}
 
         <div class="meta-row">
-          <div>স্মারক নং: <b>${comm.memo_no || 'মপাউউবি/উপকমিটি/২০২৬/—'}</b></div>
-          <div>তারিখ: <b>${comm.formation_date || '১০-০১-২০২৬'}খ্রি.</b></div>
+          <div>স্মারক নং: <b>${comm.memo_no || `মপাউউবি/উপকমিটি/${toBnDigitsYear(selectedYear)}/—`}</b> &nbsp;•&nbsp; শিক্ষাবর্ষ: <b>${comm.session || `${toBnDigitsYear(selectedYear)} শিক্ষাবর্ষ`}</b></div>
+          <div>তারিখ: <b>${comm.formation_date || `১০-০১-${toBnDigitsYear(selectedYear)}`}খ্রি.</b></div>
         </div>
 
         <div class="order-badge-box">
@@ -794,7 +872,17 @@ export function SubcommitteesAdminPanel({ sub, setSub }) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {selectedYear !== activeCurrentYear && (
+            <button
+              type="button"
+              className="btn mini"
+              onClick={handleCopyFromActiveYear}
+              style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d', fontWeight: 700 }}
+            >
+              📋 {toBnDigitsYear(activeCurrentYear)} থেকে কপি করুন
+            </button>
+          )}
           <button
             type="button"
             className="btn mini"
@@ -813,6 +901,15 @@ export function SubcommitteesAdminPanel({ sub, setSub }) {
           </button>
         </div>
       </div>
+
+      {/* Academic Year Switcher & Archive Save Bar */}
+      <AcademicYearSwitcherBar
+        selectedYear={selectedYear}
+        onSelectYear={(yr) => setSelectedYear(String(yr))}
+        showAllOption={false}
+        title="📅 শিক্ষাবর্ষ অনুযায়ী উপকমিটি পরিষদ দেখুন ও সংরক্ষণ করুন:"
+        onSaveSnapshot={handleSaveSubcommitteeSnapshot}
+      />
 
       {/* 12 Subcommittees Tabs Grid */}
       <div style={{

@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { MOCK_TEACHERS, MOCK_STUDENTS } from './mockData';
 import { requestApi } from './apiClient';
+import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr, resolveStudentsForYear } from './academicYearUtils';
+import { pushKeyToCloud } from './supabaseClient';
 
 const STORAGE_KEY = 'magra_sports_culture_admin_v2';
+const STORAGE_BY_YEAR_KEY = 'magra_sports_culture_by_year';
 
 // 16-Person Canonical Official Institutional Roster for Multimedia Classroom
 // 15 Registered Teachers (in employee_id order) + 1 Computer Lab Operator
@@ -405,7 +408,185 @@ const INITIAL_DATA = {
   }
 };
 
-export function SportsCultureAdminEngine({ initialSection = 'sports' }) {
+function mergeAndMigrateSportsCultureData(parsed) {
+  const merged = {
+    ...INITIAL_DATA,
+    ...parsed,
+    sports: parsed.sports || INITIAL_DATA.sports,
+    culture: parsed.culture || INITIAL_DATA.culture,
+    achievements: parsed.achievements || INITIAL_DATA.achievements,
+    tours: parsed.tours || INITIAL_DATA.tours,
+    lab: parsed.lab || INITIAL_DATA.lab,
+    multimedia: parsed.multimedia || INITIAL_DATA.multimedia,
+    scouts: parsed.scouts || INITIAL_DATA.scouts,
+    inter_sports: parsed.inter_sports || INITIAL_DATA.inter_sports
+  };
+
+  if (merged.lab && Array.isArray(merged.lab.devices)) {
+    let devs = merged.lab.devices.map(d => ({
+      ...d,
+      category: d.category || (
+        (d.model && d.model.toLowerCase().includes('laptop')) || (d.name && d.name.includes('ল্যাপটপ')) ? 'ল্যাপটপ' :
+        (d.name && d.name.includes('টিভি')) ? 'স্মার্ট টিভি' :
+        (d.name && d.name.includes('প্রজেক্টর')) ? 'প্রজেক্টর' :
+        (d.name && d.name.includes('প্রিন্টার')) ? 'প্রিন্টার' :
+        (d.name && d.name.includes('স্ক্যানার')) ? 'স্ক্যানার' :
+        (d.name && (d.name.includes('ইউপিএস') || d.name.includes('আইপিএস'))) ? 'আইপিএস / ইউপিএস' :
+        (d.name && d.name.includes('মনিটর')) ? 'মনিটর' :
+        (d.name && (d.name.includes('রাউটার') || d.name.includes('সুইচ'))) ? 'নেটওয়ার্ক ইকুইপমেন্ট' :
+        'ডেস্কটপ'
+      ),
+      registerType: d.registerType || (
+        d.condition === 'সার্ভিসিং' ? 'repairable' :
+        d.condition === 'অকেজো' ? 'scrap' :
+        'active'
+      )
+    }));
+
+    const hasRepairable = devs.some(d => d.registerType === 'repairable');
+    const hasScrap = devs.some(d => d.registerType === 'scrap');
+    if (!hasRepairable || !hasScrap) {
+      const seedExtras = INITIAL_DATA.lab.devices.filter(d =>
+        (!hasRepairable && d.registerType === 'repairable') ||
+        (!hasScrap && d.registerType === 'scrap')
+      );
+      devs = [...devs, ...seedExtras];
+    }
+    merged.lab.devices = devs;
+  }
+
+  if (merged.multimedia) {
+    if (!Array.isArray(merged.multimedia.rooms) || merged.multimedia.rooms.length === 0) {
+      merged.multimedia.rooms = INITIAL_DATA.multimedia.rooms;
+    }
+    const cleanLegacy = name => (name === 'মোসাঃ নাসরিন আক্তার' ? 'মুহাম্মদ আব্দুর রহিম লিটন' : name);
+
+    if (!Array.isArray(merged.multimedia.schedule) || merged.multimedia.schedule.length === 0) {
+      merged.multimedia.schedule = INITIAL_DATA.multimedia.schedule;
+    } else {
+      merged.multimedia.schedule = merged.multimedia.schedule.map(s => ({
+        ...s,
+        teacher: cleanLegacy(s.teacher),
+        roomId: s.roomId || (merged.multimedia.rooms[0]?.id || 'mmr-01'),
+        roomName: s.roomName || (merged.multimedia.rooms[0]?.name || 'স্মার্ট ক্লাসরুম ১ (কক্ষ নং ২০২ - মূল ভবন)'),
+        section: s.section || 'পদ্মা'
+      }));
+      const existingSchIds = new Set(merged.multimedia.schedule.map(s => s.id));
+      const missingSchedules = INITIAL_DATA.multimedia.schedule.filter(s => !existingSchIds.has(s.id));
+      if (missingSchedules.length > 0) {
+        merged.multimedia.schedule = [...merged.multimedia.schedule, ...missingSchedules];
+      }
+    }
+    if (!Array.isArray(merged.multimedia.logs) || merged.multimedia.logs.length === 0) {
+      merged.multimedia.logs = INITIAL_DATA.multimedia.logs;
+    } else {
+      merged.multimedia.logs = merged.multimedia.logs.map(l => ({ ...l, teacher: cleanLegacy(l.teacher) }));
+      const existingLogIds = new Set(merged.multimedia.logs.map(l => l.id));
+      const missingLogs = INITIAL_DATA.multimedia.logs.filter(l => !existingLogIds.has(l.id));
+      if (missingLogs.length > 0) {
+        merged.multimedia.logs = [...merged.multimedia.logs, ...missingLogs];
+      }
+    }
+    if (!Array.isArray(merged.multimedia.projects) || merged.multimedia.projects.length === 0) {
+      merged.multimedia.projects = INITIAL_DATA.multimedia.projects;
+    } else {
+      merged.multimedia.projects = merged.multimedia.projects.map(p => ({ ...p, teacher: cleanLegacy(p.teacher) }));
+      const existingProjIds = new Set(merged.multimedia.projects.map(p => p.id));
+      const missingProjects = INITIAL_DATA.multimedia.projects.filter(p => !existingProjIds.has(p.id));
+      if (missingProjects.length > 0) {
+        merged.multimedia.projects = [...merged.multimedia.projects, ...missingProjects];
+      }
+    }
+  }
+  return merged;
+}
+
+export function buildEmptyYearSportsCultureTemplate() {
+  return {
+    sports: [],
+    culture: [],
+    achievements: [],
+    tours: [],
+    lab: {
+      devices: JSON.parse(JSON.stringify(INITIAL_DATA.lab.devices)),
+      schedules: [],
+      rules: [...(INITIAL_DATA.lab.rules || [])]
+    },
+    multimedia: {
+      rooms: JSON.parse(JSON.stringify(INITIAL_DATA.multimedia.rooms)),
+      schedule: [],
+      logs: [],
+      projects: []
+    },
+    scouts: {
+      members: [],
+      events: []
+    },
+    inter_sports: {
+      teams: [],
+      matches: []
+    }
+  };
+}
+
+export function loadSportsCultureDataForYear(year) {
+  const activeYr = getActiveAcademicYear();
+  const yr = normalizeYearStr(year, activeYr);
+  try {
+    const rawMap = localStorage.getItem(STORAGE_BY_YEAR_KEY);
+    const map = rawMap ? JSON.parse(rawMap) : {};
+    if (map && typeof map === 'object' && map[yr]) {
+      return (yr === activeYr || yr === '2026')
+        ? mergeAndMigrateSportsCultureData(map[yr])
+        : { ...buildEmptyYearSportsCultureTemplate(), ...map[yr] };
+    }
+    if (yr === activeYr || yr === '2026') {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed) {
+          const merged = mergeAndMigrateSportsCultureData(parsed);
+          try {
+            const nextMap = (map && typeof map === 'object') ? { ...map, [yr]: merged } : { [yr]: merged };
+            localStorage.setItem(STORAGE_BY_YEAR_KEY, JSON.stringify(nextMap));
+          } catch {}
+          return merged;
+        }
+      }
+      const seeded = JSON.parse(JSON.stringify(INITIAL_DATA));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+        const nextMap = (map && typeof map === 'object') ? { ...map, [yr]: seeded } : { [yr]: seeded };
+        localStorage.setItem(STORAGE_BY_YEAR_KEY, JSON.stringify(nextMap));
+      } catch {}
+      return seeded;
+    }
+  } catch {}
+  return buildEmptyYearSportsCultureTemplate();
+}
+
+export function saveSportsCultureDataForYear(year, updatedData) {
+  const activeYr = getActiveAcademicYear();
+  const yr = normalizeYearStr(year, activeYr);
+  try {
+    const rawMap = localStorage.getItem(STORAGE_BY_YEAR_KEY);
+    const map = rawMap ? JSON.parse(rawMap) : {};
+    const nextMap = (map && typeof map === 'object') ? { ...map, [yr]: updatedData } : { [yr]: updatedData };
+    localStorage.setItem(STORAGE_BY_YEAR_KEY, JSON.stringify(nextMap));
+    pushKeyToCloud(STORAGE_BY_YEAR_KEY, nextMap);
+
+    if (yr === activeYr) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedData));
+      pushKeyToCloud(STORAGE_KEY, updatedData);
+      const pubContent = JSON.parse(localStorage.getItem('magra_school_content') || '[]');
+      localStorage.setItem('magra_school_content', JSON.stringify(pubContent));
+    }
+  } catch (_) {}
+}
+
+export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYear = null }) {
+  const activeYear = getActiveAcademicYear();
+  const effectiveYear = normalizeYearStr(selectedYear, activeYear);
   const [activeTab, setActiveTab] = useState(
     initialSection === 'culture' ? 'culture' :
     initialSection === 'achievements' ? 'achievements' :
@@ -422,7 +603,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports' }) {
     }
   }, [initialSection]);
 
-  const [data, setData] = useState(INITIAL_DATA);
+  const [data, setData] = useState(() => loadSportsCultureDataForYear(effectiveYear));
   const [teachers, setTeachers] = useState([]);
   const [students, setStudents] = useState([]);
   const [msg, setMsg] = useState('');
@@ -557,7 +738,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports' }) {
   const [teamForm, setTeamForm] = useState({ id: '', name: '', sport: 'ফুটবল', coach: '', captain: '', squad: [] });
   const [matchForm, setMatchForm] = useState({ id: '', tournament: '', sport: 'ফুটবল', opponent: '', date: '', venue: '', result: 'জয়', bestPlayer: '', trophy: '' });
 
-  // Load teachers and students
+  // Load teachers and students (year-scoped student roster when available)
   useEffect(() => {
     try {
       const t = JSON.parse(localStorage.getItem('magra_db_teachers') || '[]');
@@ -568,134 +749,23 @@ export function SportsCultureAdminEngine({ initialSection = 'sports' }) {
 
     try {
       const s = JSON.parse(localStorage.getItem('magra_db_students') || '[]');
-      setStudents(Array.isArray(s) && s.length ? s : MOCK_STUDENTS);
+      const base = Array.isArray(s) && s.length ? s : MOCK_STUDENTS;
+      const resolved = resolveStudentsForYear(base, effectiveYear);
+      setStudents(Array.isArray(resolved) && resolved.length ? resolved : base);
     } catch {
       setStudents(MOCK_STUDENTS);
     }
-  }, []);
+  }, [effectiveYear]);
 
-  // Load stored data or seed, ensuring all 8 categories exist
+  // Reload year-specific sports/culture data whenever effectiveYear switches
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed) {
-          const merged = {
-            ...INITIAL_DATA,
-            ...parsed,
-            sports: parsed.sports || INITIAL_DATA.sports,
-            culture: parsed.culture || INITIAL_DATA.culture,
-            achievements: parsed.achievements || INITIAL_DATA.achievements,
-            tours: parsed.tours || INITIAL_DATA.tours,
-            lab: parsed.lab || INITIAL_DATA.lab,
-            multimedia: parsed.multimedia || INITIAL_DATA.multimedia,
-            scouts: parsed.scouts || INITIAL_DATA.scouts,
-            inter_sports: parsed.inter_sports || INITIAL_DATA.inter_sports
-          };
+    setData(loadSportsCultureDataForYear(effectiveYear));
+  }, [effectiveYear]);
 
-          // Seamlessly migrate lab devices into the 3 distinct register books
-          if (merged.lab && Array.isArray(merged.lab.devices)) {
-            let devs = merged.lab.devices.map(d => ({
-              ...d,
-              category: d.category || (
-                (d.model && d.model.toLowerCase().includes('laptop')) || (d.name && d.name.includes('ল্যাপটপ')) ? 'ল্যাপটপ' :
-                (d.name && d.name.includes('টিভি')) ? 'স্মার্ট টিভি' :
-                (d.name && d.name.includes('প্রজেক্টর')) ? 'প্রজেক্টর' :
-                (d.name && d.name.includes('প্রিন্টার')) ? 'প্রিন্টার' :
-                (d.name && d.name.includes('স্ক্যানার')) ? 'স্ক্যানার' :
-                (d.name && (d.name.includes('ইউপিএস') || d.name.includes('আইপিএস'))) ? 'আইপিএস / ইউপিএস' :
-                (d.name && d.name.includes('মনিটর')) ? 'মনিটর' :
-                (d.name && (d.name.includes('রাউটার') || d.name.includes('সুইচ'))) ? 'নেটওয়ার্ক ইকুইপমেন্ট' :
-                'ডেস্কটপ'
-              ),
-              registerType: d.registerType || (
-                d.condition === 'সার্ভিসিং' ? 'repairable' :
-                d.condition === 'অকেজো' ? 'scrap' :
-                'active'
-              )
-            }));
-
-            // If existing data lacks repairable or scrap devices, inject seed devices
-            const hasRepairable = devs.some(d => d.registerType === 'repairable');
-            const hasScrap = devs.some(d => d.registerType === 'scrap');
-            if (!hasRepairable || !hasScrap) {
-              const seedExtras = INITIAL_DATA.lab.devices.filter(d =>
-                (!hasRepairable && d.registerType === 'repairable') ||
-                (!hasScrap && d.registerType === 'scrap')
-              );
-              devs = [...devs, ...seedExtras];
-            }
-            merged.lab.devices = devs;
-          }
-
-          // Seamlessly migrate multimedia module with room profiles, daily execution logs, and teacher projects
-          if (merged.multimedia) {
-            if (!Array.isArray(merged.multimedia.rooms) || merged.multimedia.rooms.length === 0) {
-              merged.multimedia.rooms = INITIAL_DATA.multimedia.rooms;
-            }
-            // Clean legacy names
-            const cleanLegacy = name => (name === 'মোসাঃ নাসরিন আক্তার' ? 'মুহাম্মদ আব্দুর রহিম লিটন' : name);
-
-            if (!Array.isArray(merged.multimedia.schedule) || merged.multimedia.schedule.length === 0) {
-              merged.multimedia.schedule = INITIAL_DATA.multimedia.schedule;
-            } else {
-              merged.multimedia.schedule = merged.multimedia.schedule.map(s => ({
-                ...s,
-                teacher: cleanLegacy(s.teacher),
-                roomId: s.roomId || (merged.multimedia.rooms[0]?.id || 'mmr-01'),
-                roomName: s.roomName || (merged.multimedia.rooms[0]?.name || 'স্মার্ট ক্লাসরুম ১ (কক্ষ নং ২০২ - মূল ভবন)'),
-                section: s.section || 'পদ্মা'
-              }));
-              const existingSchIds = new Set(merged.multimedia.schedule.map(s => s.id));
-              const missingSchedules = INITIAL_DATA.multimedia.schedule.filter(s => !existingSchIds.has(s.id));
-              if (missingSchedules.length > 0) {
-                merged.multimedia.schedule = [...merged.multimedia.schedule, ...missingSchedules];
-              }
-            }
-            if (!Array.isArray(merged.multimedia.logs) || merged.multimedia.logs.length === 0) {
-              merged.multimedia.logs = INITIAL_DATA.multimedia.logs;
-            } else {
-              merged.multimedia.logs = merged.multimedia.logs.map(l => ({ ...l, teacher: cleanLegacy(l.teacher) }));
-              const existingLogIds = new Set(merged.multimedia.logs.map(l => l.id));
-              const missingLogs = INITIAL_DATA.multimedia.logs.filter(l => !existingLogIds.has(l.id));
-              if (missingLogs.length > 0) {
-                merged.multimedia.logs = [...merged.multimedia.logs, ...missingLogs];
-              }
-            }
-            if (!Array.isArray(merged.multimedia.projects) || merged.multimedia.projects.length === 0) {
-              merged.multimedia.projects = INITIAL_DATA.multimedia.projects;
-            } else {
-              merged.multimedia.projects = merged.multimedia.projects.map(p => ({ ...p, teacher: cleanLegacy(p.teacher) }));
-              const existingProjIds = new Set(merged.multimedia.projects.map(p => p.id));
-              const missingProjects = INITIAL_DATA.multimedia.projects.filter(p => !existingProjIds.has(p.id));
-              if (missingProjects.length > 0) {
-                merged.multimedia.projects = [...merged.multimedia.projects, ...missingProjects];
-              }
-            }
-          }
-
-          setData(merged);
-          return;
-        }
-      }
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_DATA));
-      setData(INITIAL_DATA);
-    } catch {
-      setData(INITIAL_DATA);
-    }
-  }, []);
-
-  // Save changes and sync with public site
+  // Save changes for effectiveYear and sync with public site if active year
   const persistData = (updatedData) => {
     setData(updatedData);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedData));
-      // Auto-publish to magra_school_content for view site immediate sync
-      const pubContent = JSON.parse(localStorage.getItem('magra_school_content') || '[]');
-      // Add sports / culture summaries
-      localStorage.setItem('magra_school_content', JSON.stringify(pubContent));
-    } catch (_) {}
+    saveSportsCultureDataForYear(effectiveYear, updatedData);
   };
 
   const showNotification = (text) => {
@@ -2394,7 +2464,12 @@ export function SportsCultureAdminEngine({ initialSection = 'sports' }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <span style={{ fontSize: '34px' }}>🏅</span>
           <div>
-            <h2 style={{ margin: 0, fontSize: '19px', fontWeight: 800 }}>ক্রীড়া, সংস্কৃতি, অর্জন ও শিক্ষা সফর অ্যাডমিন ইঞ্জিন</h2>
+            <h2 style={{ margin: 0, fontSize: '19px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span>ক্রীড়া, সংস্কৃতি, অর্জন ও শিক্ষা সফর অ্যাডমিন ইঞ্জিন</span>
+              <span style={{ background: 'rgba(16,185,129,0.22)', border: '1px solid rgba(110,231,183,0.5)', color: '#a7f3d0', fontSize: '11.5px', padding: '2px 9px', borderRadius: '999px', fontWeight: 700 }}>
+                📅 {toBnDigitsYear(effectiveYear)} শিক্ষাবর্ষ
+              </span>
+            </h2>
             <p style={{ margin: '3px 0 0', fontSize: '13px', opacity: 0.85 }}>
               ইভেন্ট তৈরি, খেলোয়াড়/শিল্পী মনোনয়ন, শিক্ষক দায়িত্ব বণ্টন, ফলাফল ইনপুট ও লাইভ ওয়েবসাইট সিঙ্ক
             </p>

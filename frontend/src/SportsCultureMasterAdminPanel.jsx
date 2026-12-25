@@ -1,12 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { getStoredReligiousEventsData, saveStoredReligiousEventsData, DEFAULT_RELIGIOUS_EVENTS } from './religiousEventsData';
-import { SportsCultureAdminEngine } from './SportsCultureAdminEngine';
+import {
+  getStoredReligiousEventsDataForYear,
+  saveStoredReligiousEventsDataForYear,
+  buildDefaultReligiousEventsForYear,
+  DEFAULT_RELIGIOUS_EVENTS
+} from './religiousEventsData';
+import {
+  SportsCultureAdminEngine,
+  loadSportsCultureDataForYear,
+  saveSportsCultureDataForYear
+} from './SportsCultureAdminEngine';
 import { LanguageLiteratureClubSection } from './LanguageLiteratureClubSection';
 import { SubmenuDetailModal } from './SubmenuDetailModal';
+import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
+import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr } from './academicYearUtils';
 
 export function SportsCultureMasterAdminPanel({ sub, setSub }) {
+  const activeCurrentYear = getActiveAcademicYear();
+  const [selectedYear, setSelectedYear] = useState(() => activeCurrentYear);
   const [activeTab, setActiveTab] = useState(sub || 'sports');
-  const [religiousData, setReligiousData] = useState(getStoredReligiousEventsData);
+  const [religiousData, setReligiousData] = useState(() => getStoredReligiousEventsDataForYear(activeCurrentYear));
   const [toastMsg, setToastMsg] = useState('');
   const [previewModalKey, setPreviewModalKey] = useState(null);
 
@@ -15,6 +28,10 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
       setActiveTab(sub);
     }
   }, [sub]);
+
+  useEffect(() => {
+    setReligiousData(getStoredReligiousEventsDataForYear(selectedYear));
+  }, [selectedYear]);
 
   const handleTabChange = (key) => {
     setActiveTab(key);
@@ -26,11 +43,21 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
     setTimeout(() => setToastMsg(''), 4000);
   };
 
+  const handleSaveSportsCultureSnapshot = async (targetYr, showBarMsg) => {
+    const yr = normalizeYearStr(targetYr, selectedYear);
+    const engineSnapshot = loadSportsCultureDataForYear(yr);
+    saveSportsCultureDataForYear(yr, engineSnapshot);
+    saveStoredReligiousEventsDataForYear(yr, religiousData);
+    const msgTxt = `${toBnDigitsYear(yr)} শিক্ষাবর্ষের ক্রীড়া, সংস্কৃতি ও অনুষ্ঠানের স্ন্যাপশট সংরক্ষিত হয়েছে!`;
+    if (showBarMsg) showBarMsg(`✓ ${msgTxt}`);
+    showToast(`✓ ${msgTxt}`);
+  };
+
   const handleSaveReligious = (type) => {
-    const success = saveStoredReligiousEventsData(religiousData);
+    const success = saveStoredReligiousEventsDataForYear(selectedYear, religiousData);
     const typeLabel = type === 'milad' ? 'মিলাদ-মাহফিল' : type === 'puja' ? 'পূজা' : 'নবীনবরণ ও বিদায় অনুষ্ঠান';
     if (success) {
-      showToast(`✓ '${typeLabel}' এর তথ্য সফলভাবে সংরক্ষিত হয়েছে এবং ভিউ পেজে লাইভ আপডেট হয়েছে!`);
+      showToast(`✓ ${toBnDigitsYear(selectedYear)} শিক্ষাবর্ষের '${typeLabel}' এর তথ্য সফলভাবে সংরক্ষিত হয়েছে!`);
     } else {
       showToast('❌ তথ্য সংরক্ষণে ত্রুটি দেখা দিয়েছে।');
     }
@@ -38,14 +65,15 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
 
   const handleResetReligious = (type) => {
     const typeLabel = type === 'milad' ? 'মিলাদ-মাহফিল' : type === 'puja' ? 'পূজা' : 'নবীনবরণ ও বিদায় অনুষ্ঠান';
-    if (!confirm(`আপনি কি '${typeLabel}' এর তথ্য ডিফল্ট অবস্থায় ফিরিয়ে নিতে চান?`)) return;
+    if (!confirm(`আপনি কি ${toBnDigitsYear(selectedYear)} শিক্ষাবর্ষের '${typeLabel}' এর তথ্য ডিফল্ট অবস্থায় ফিরিয়ে নিতে চান?`)) return;
+    const yearDefaults = buildDefaultReligiousEventsForYear(selectedYear);
     const updated = {
       ...religiousData,
-      [type]: JSON.parse(JSON.stringify(DEFAULT_RELIGIOUS_EVENTS[type]))
+      [type]: JSON.parse(JSON.stringify(yearDefaults[type] || DEFAULT_RELIGIOUS_EVENTS[type]))
     };
     setReligiousData(updated);
-    saveStoredReligiousEventsData(updated);
-    showToast(`✓ '${typeLabel}' ডিফল্ট ডেটায় রিসেট হয়েছে।`);
+    saveStoredReligiousEventsDataForYear(selectedYear, updated);
+    showToast(`✓ ${toBnDigitsYear(selectedYear)} শিক্ষাবর্ষের '${typeLabel}' ডিফল্ট ডেটায় রিসেট হয়েছে।`);
   };
 
   const tabsList = [
@@ -165,6 +193,15 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
         </div>
       </div>
 
+      {/* Academic Year Switcher & Archive Save Bar */}
+      <AcademicYearSwitcherBar
+        selectedYear={selectedYear}
+        onSelectYear={(yr) => setSelectedYear(String(yr))}
+        showAllOption={false}
+        title="📅 শিক্ষাবর্ষ অনুযায়ী ক্রীড়া ও সংস্কৃতি তথ্য দেখুন ও সংরক্ষণ করুন:"
+        onSaveSnapshot={handleSaveSportsCultureSnapshot}
+      />
+
       {/* 15 Horizontal Navigation Tabs */}
       <div style={{
         display: 'flex',
@@ -234,7 +271,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
               ]}
               tips="পদ্মা, মেঘনা, যমুনা ও কর্ণফুলী হাউজভিত্তিক পয়েন্ট স্বয়ংক্রিয়ভাবে হিসাব করা হয়।"
             />
-            <SportsCultureAdminEngine initialSection="sports" />
+            <SportsCultureAdminEngine initialSection="sports" selectedYear={selectedYear} />
           </div>
         )}
 
@@ -250,7 +287,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
               ]}
               tips="বার্ষিক পুরস্কার বিতরণী অনুষ্ঠানের পূর্বে ফলাফল প্রকাশ সম্পন্ন করুন।"
             />
-            <SportsCultureAdminEngine initialSection="culture" />
+            <SportsCultureAdminEngine initialSection="culture" selectedYear={selectedYear} />
           </div>
         )}
 
@@ -266,7 +303,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
               ]}
               tips="এখানে এন্ট্রি করা অর্জনগুলো সরাসরি ভিউ পেজের অর্জন ও ট্রফি গ্যালারিতে দৃশ্যমান হয়।"
             />
-            <SportsCultureAdminEngine initialSection="achievements" />
+            <SportsCultureAdminEngine initialSection="achievements" selectedYear={selectedYear} />
           </div>
         )}
 
@@ -282,7 +319,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
               ]}
               tips="শিক্ষা সফরের সার্বিক নিরাপত্তা ও রুট প্ল্যান এখানে লিপিবদ্ধ রাখা হয়।"
             />
-            <SportsCultureAdminEngine initialSection="tour" />
+            <SportsCultureAdminEngine initialSection="tour" selectedYear={selectedYear} />
           </div>
         )}
 
@@ -298,7 +335,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
               ]}
               tips="কম্পিউটার ল্যাব ব্যবহারে শিক্ষার্থীদের উপস্থিতি ও হ্যান্ডস-অন প্র্যাকটিস ট্র্যাক করা যায়।"
             />
-            <SportsCultureAdminEngine initialSection="lab" />
+            <SportsCultureAdminEngine initialSection="lab" selectedYear={selectedYear} />
           </div>
         )}
 
@@ -314,7 +351,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
               ]}
               tips="১৬ জন সম্মানিত শিক্ষকের ক্যানোনিক্যাল রোস্টার অনুযায়ী ক্লাস এন্ট্রি সম্পন্ন করুন।"
             />
-            <SportsCultureAdminEngine initialSection="multimedia" />
+            <SportsCultureAdminEngine initialSection="multimedia" selectedYear={selectedYear} />
           </div>
         )}
 
@@ -330,7 +367,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
               ]}
               tips="জাতীয় দিবসসমূহের কুচকাওয়াজ ও ট্রাফিক শৃঙ্খলার দায়িত্ব স্কাউট ইউনিটের উপর ন্যস্ত থাকে।"
             />
-            <SportsCultureAdminEngine initialSection="scouts" />
+            <SportsCultureAdminEngine initialSection="scouts" selectedYear={selectedYear} />
           </div>
         )}
 
@@ -346,7 +383,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
               ]}
               tips="কালিহাতি উপজেলার বিভিন্ন উচ্চ বিদ্যালয়ের সাথে অনুষ্ঠিত দ্বিপাক্ষিক ম্যাচের ইতিহাস ফুটে ওঠে।"
             />
-            <SportsCultureAdminEngine initialSection="inter_sports" />
+            <SportsCultureAdminEngine initialSection="inter_sports" selectedYear={selectedYear} />
           </div>
         )}
 

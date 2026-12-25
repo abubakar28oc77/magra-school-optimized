@@ -21,7 +21,13 @@ export const SYNC_KEYS = [
   'magra_db_staff',
   'magra_db_marks',
   'magra_db_exams',
-  'magra_db_notices'
+  'magra_db_notices',
+  'magra_subcommittees_data',
+  'magra_subcommittees_by_year',
+  'magra_sports_culture_admin_v2',
+  'magra_sports_culture_by_year',
+  'magra_religious_events_data',
+  'magra_religious_events_by_year'
 ];
 
 export function cleanSupabaseUrl(url) {
