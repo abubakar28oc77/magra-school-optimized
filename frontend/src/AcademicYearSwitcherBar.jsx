@@ -104,9 +104,9 @@ export function AcademicYearSwitcherBar({
         ...style
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap', flex: 1 }}>
-          <span style={{ fontWeight: 800, fontSize: '13px', color: '#0f172a' }}>{title}</span>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap', width: '100%' }}>
+          <span style={{ fontWeight: 800, fontSize: '13px', color: '#0f172a', whiteSpace: 'nowrap' }}>{title}</span>
           {academicYearsList.map(ay => {
             const yr = String(ay.year);
             const selected = selStr === yr;
@@ -127,6 +127,7 @@ export function AcademicYearSwitcherBar({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
+                  whiteSpace: 'nowrap',
                   boxShadow: selected ? '0 2px 6px rgba(4,120,87,0.22)' : 'none'
                 }}
               >
@@ -157,7 +158,8 @@ export function AcademicYearSwitcherBar({
                 color: selStr === 'all' ? '#ffffff' : '#334155',
                 fontWeight: 700,
                 fontSize: '12px',
-                cursor: 'pointer'
+                cursor: 'pointer',
+                whiteSpace: 'nowrap'
               }}
             >
               সকল শিক্ষাবর্ষ
@@ -165,7 +167,25 @@ export function AcademicYearSwitcherBar({
           )}
         </div>
 
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="academic-year-switcher-actions" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            className="mini"
+            onClick={() => setShowAddYearBox(v => !v)}
+            style={{
+              background: '#ffffff',
+              color: '#047857',
+              border: '1px solid #16a34a',
+              fontWeight: 700,
+              padding: '5px 12px',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontSize: '12px',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            + নতুন শিক্ষাবর্ষ
+          </button>
           {showSnapshotButton && (
             <button
               type="button"
@@ -176,33 +196,17 @@ export function AcademicYearSwitcherBar({
                 color: '#ffffff',
                 border: 'none',
                 fontWeight: 700,
-                padding: '5px 11px',
-                borderRadius: '6px',
+                padding: '5px 12px',
+                borderRadius: '8px',
                 cursor: 'pointer',
-                fontSize: '11.5px'
+                fontSize: '12px',
+                whiteSpace: 'nowrap'
               }}
               title="বর্তমান শিক্ষাবর্ষের শ্রেণি-রোল ও রেকর্ড স্ন্যাপশট সংরক্ষণ করুন"
             >
               📸 স্ন্যাপশট সেভ
             </button>
           )}
-          <button
-            type="button"
-            className="mini"
-            onClick={() => setShowAddYearBox(v => !v)}
-            style={{
-              background: '#ffffff',
-              color: '#047857',
-              border: '1px solid #16a34a',
-              fontWeight: 700,
-              padding: '5px 11px',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '11.5px'
-            }}
-          >
-            + নতুন শিক্ষাবর্ষ
-          </button>
         </div>
       </div>
 
