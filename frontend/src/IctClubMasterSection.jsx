@@ -739,6 +739,23 @@ export function IctClubMasterSection({
   // =========================================================================
   // PRINT HANDLERS (UNIFIED OFFICIAL SCHOOL PAD WITH HALVED TOP MARGIN)
   // =========================================================================
+  const ICT_CLUB_PRINT_BADGE = '<span class="doc-badge">💻 মগড়া স্কুল আইসিটি ক্লাব</span>';
+  const ICT_CLUB_PRINT_SIGNATURES = `
+        <div class="sig-grid">
+          <div>
+            <div class="sig-line"></div>
+            <b>মুহাম্মদ আবুবকর সিদ্দিক</b><br>
+            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, মগড়া স্কুল আইসিটি ক্লাব</span><br>
+            <span style="font-size:11px;color:#64748b;">মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়</span>
+          </div>
+          <div>
+            <div class="sig-line"></div>
+            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
+            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span><br>
+            <span style="font-size:11px;color:#64748b;">মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়</span>
+          </div>
+        </div>
+  `;
 
   // 1. Print Coordinators & Judges Panel
   const handlePrintPanelPad = () => {
@@ -759,7 +776,7 @@ export function IctClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>সমন্বয়ক ও বিচারক প্যানেল — আইসিটি ও কোডিং ক্লাব</title>
+        <title>সমন্বয়ক ও বিচারক প্যানেল — মগড়া স্কুল আইসিটি ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -775,7 +792,7 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">💻 মগড়া স্কুল আইসিটি ক্লাব</span>
+          ${ICT_CLUB_PRINT_BADGE}
           <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">সমন্বয়ক পরিষদ ও স্থায়ী বিচারক প্যানেল</h2>
           <div style="font-size:12px; color:#475569;">অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
@@ -827,20 +844,7 @@ export function IctClubMasterSection({
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, আইসিটি ও কোডিং ক্লাব</span><br>
-            <span style="font-size:11px;color:#64748b;">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span><br>
-            <span style="font-size:11px;color:#64748b;">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -892,7 +896,7 @@ export function IctClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>কার্যনির্বাহী পরিষদ — আইসিটি ও কোডিং ক্লাব</title>
+        <title>কার্যনির্বাহী পরিষদ — মগড়া স্কুল আইসিটি ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -908,8 +912,8 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 8px 0;">
-          <span class="doc-badge">👥 শিক্ষার্থী নেতৃত্ব</span>
-          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">মগড়া স্কুল আইসিটি ক্লাব — কার্যনির্বাহী পরিষদ (২০২৬)</h2>
+          ${ICT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">কার্যনির্বাহী পরিষদ (২০২৬)</h2>
           <div style="font-size:12px; color:#475569;">অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
 
@@ -948,18 +952,7 @@ export function IctClubMasterSection({
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, আইসিটি ও কোডিং ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -988,7 +981,7 @@ export function IctClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>নিয়মিত কার্যক্রম বিবরণী — আইসিটি ও কোডিং ক্লাব</title>
+        <title>নিয়মিত কার্যক্রম বিবরণী — মগড়া স্কুল আইসিটি ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1004,8 +997,8 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
-          <span class="doc-badge">⚡ আইসিটি ক্লাব নিয়মিত কার্যক্রম</span>
-          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">আইসিটি ও কোডিং ক্লাব — নিয়মিত কার্যক্রম সূচি (২০২৬)</h2>
+          ${ICT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">নিয়মিত কার্যক্রম সূচি (২০২৬)</h2>
           <div style="font-size:12px; color:#475569;">ভেন্যু: শেখ রাসেল ডিজিটাল ল্যাব • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
 
@@ -1024,18 +1017,7 @@ export function IctClubMasterSection({
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, আইসিটি ও কোডিং ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1073,7 +1055,7 @@ export function IctClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>বার্ষিক কর্মপরিকল্পনা ও ক্যালেন্ডার — আইসিটি ক্লাব</title>
+        <title>বার্ষিক কর্মপরিকল্পনা ও ক্যালেন্ডার — মগড়া স্কুল আইসিটি ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1089,7 +1071,7 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 10px 0 8px 0;">
-          <span class="doc-badge">📅 আইসিটি ও কোডিং ক্লাব</span>
+          ${ICT_CLUB_PRINT_BADGE}
           <h2 style="margin:4px 0; color:#0369a1; font-size:17px;">বাৎসরিক কর্মপরিকল্পনা ও ক্যালেন্ডার (২০২৬)</h2>
           <div style="font-size:11.5px; color:#475569;">ভেন্যু: শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
@@ -1113,18 +1095,7 @@ export function IctClubMasterSection({
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, আইসিটি ও কোডিং ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1150,7 +1121,7 @@ export function IctClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>সদস্য নির্বাচনের নিয়মাবলী — আইসিটি ক্লাব</title>
+        <title>সদস্য নির্বাচনের নিয়মাবলী — মগড়া স্কুল আইসিটি ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1163,8 +1134,8 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 12px 0;">
-          <span class="doc-badge">📜 নির্দেশিকা ও নীতিমালা</span>
-          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">আইসিটি ও কোডিং ক্লাব — সদস্য নির্বাচনের নিয়মাবলী</h2>
+          ${ICT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">সদস্য নির্বাচনের নিয়মাবলী</h2>
           <div style="font-size:12px; color:#475569;">শিক্ষাবর্ষ: ২০২৬ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
 
@@ -1172,18 +1143,7 @@ export function IctClubMasterSection({
           ${rulesHtml}
         </div>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, আইসিটি ও কোডিং ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1209,7 +1169,7 @@ export function IctClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>শৃঙ্খলা ও নিরাপত্তাবিধি — আইসিটি ক্লাব</title>
+        <title>শৃঙ্খলা ও নিরাপত্তাবিধি — মগড়া স্কুল আইসিটি ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1222,8 +1182,8 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
-          <span class="doc-badge">🛡️ ল্যাব আচরণবিধি ও সাইবার নিরাপত্তা</span>
-          <h2 style="margin:4px 0; color:#b91c1c; font-size:18px;">শেখ রাসেল ডিজিটাল ল্যাব ও আইসিটি ক্লাবের নিরাপত্তাবিধি</h2>
+          ${ICT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#b91c1c; font-size:18px;">শেখ রাসেল ডিজিটাল ল্যাব ও মগড়া স্কুল আইসিটি ক্লাবের নিরাপত্তাবিধি</h2>
           <div style="font-size:12px; color:#475569;">সকল শিক্ষার্থী ও ক্লাব সদস্যের জন্য অবশ্য পালনীয় বাধ্যতামূলক নির্দেশনা</div>
         </div>
 
@@ -1240,18 +1200,7 @@ export function IctClubMasterSection({
           </div>
         </div>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, আইসিটি ও কোডিং ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1286,8 +1235,8 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 12px 0;">
-          <span class="doc-badge">📝 সদস্য নিবন্ধন আবেদনপত্র / স্বীকৃতিপত্র</span>
-          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">মগড়া স্কুল আইসিটি ক্লাব — সদস্যপদ নিবন্ধন রসিদ</h2>
+          ${ICT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">সদস্যপদ নিবন্ধন রসিদ</h2>
           <div style="font-size:12px; color:#475569;">ট্র্যাকিং নম্বর: <b style="color:#0369a1; font-size:14px;">${receipt.trackingId}</b> • আবেদনের তারিখ: ${receipt.date || toBn(new Date().toLocaleDateString('bn-BD'))}</div>
         </div>
 
@@ -1328,18 +1277,7 @@ export function IctClubMasterSection({
           <b>নির্দেশনা:</b> এই রসিদটি যত্নসহকারে সংরক্ষণ করুন। সদস্যপদ চূড়ান্ত অনুমোদনের পর ক্লাবের পরিচয়পত্র (ID Card) ও শেখ রাসেল ডিজিটাল ল্যাব এক্সেস কার্ড প্রদান করা হবে।
         </div>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, আইসিটি ও কোডিং ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1372,7 +1310,7 @@ export function IctClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>সদস্য ডিরেক্টরি — আইসিটি ও কোডিং ক্লাব</title>
+        <title>সদস্য ডিরেক্টরি — মগড়া স্কুল আইসিটি ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 landscape; margin: 6mm 10mm 10mm 10mm; }
@@ -1388,8 +1326,8 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 8px 0;">
-          <span class="doc-badge">👥 সাধারণ সদস্য ডিরেক্টরি</span>
-          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">মগড়া স্কুল আইসিটি ক্লাব — নিবন্ধিত সদস্য তালিকা (২০২৬)</h2>
+          ${ICT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">নিবন্ধিত সদস্য তালিকা (২০২৬)</h2>
           <div style="font-size:12px; color:#475569;">মোট সদস্য: ${toBn(memberships.length)} জন • অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))}</div>
         </div>
 
@@ -1412,18 +1350,7 @@ export function IctClubMasterSection({
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, আইসিটি ও কোডিং ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1455,7 +1382,7 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 12px 0;">
-          <span class="doc-badge">🎨 ডিজিটাল ব্যানার ও পোস্টার প্রকাশনা</span>
+          ${ICT_CLUB_PRINT_BADGE}
           <h2 style="margin:4px 0; color:#0369a1; font-size:19px;">${item.title}</h2>
           <div style="font-size:12.5px; color:#475569;">
             স্রষ্টা: <b>${item.student_name}</b> • শ্রেণি: <b>${item.class_name}</b> • শাখা/বিভাগ: <b>${item.section || '—'}</b> • রোল: <b>${toBn(item.roll)}</b>
@@ -1476,18 +1403,7 @@ export function IctClubMasterSection({
           ` : ''}
         </div>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, আইসিটি ও কোডিং ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1532,7 +1448,7 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
-          <span class="doc-badge">🚀 বার্ষিক বিজ্ঞান ও তথ্যপ্রযুক্তি মেলা</span>
+          ${ICT_CLUB_PRINT_BADGE}
           <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">আইসিটি মেলা — প্রজেক্ট ও স্টল প্রদর্শনী ডিরেক্টরি (২০২৬)</h2>
           <div style="font-size:12px; color:#475569;">ভেন্যু: বিদ্যালয় কেন্দ্রীয় হলরুম ও মুক্তমঞ্চ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
@@ -1552,18 +1468,7 @@ export function IctClubMasterSection({
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">আহ্বায়ক, আইসিটি মেলা প্রস্তুতি কমিটি</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও সভাপতি, মেলা পরিচালনা পরিষদ</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1593,7 +1498,7 @@ export function IctClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>অর্জন ও সম্মাননা তালিকা — আইসিটি ক্লাব</title>
+        <title>অর্জন ও সম্মাননা তালিকা — মগড়া স্কুল আইসিটি ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1609,8 +1514,8 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
-          <span class="doc-badge">🏅 সম্মাননা ও গৌরবগাথা</span>
-          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">মগড়া স্কুল আইসিটি ক্লাব — জাতীয় ও আঞ্চলিক অর্জনের তালিকা</h2>
+          ${ICT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">জাতীয় ও আঞ্চলিক অর্জনের তালিকা</h2>
           <div style="font-size:12px; color:#475569;">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • শিক্ষাবর্ষ: ২০২৪-২০২৬</div>
         </div>
 
@@ -1630,18 +1535,7 @@ export function IctClubMasterSection({
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ আবুবকর সিদ্দিক</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, আইসিটি ও কোডিং ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${ICT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);

@@ -50,8 +50,8 @@ export const DEFAULT_PANEL = {
   ],
   chiefJudge: {
     teacherId: 'T06',
-    name: 'মোঃ আবুবকর সিদ্দিক',
-    designation: 'সহকারী শিক্ষক (কম্পিউটার/আইসিটি)',
+    name: 'মুহাম্মদ আবুবকর সিদ্দিক',
+    designation: 'সিনিয়র শিক্ষক (আইসিটি)',
     role: 'প্রধান বিচারক (আইসিটি ও কোডিং অলিম্পিয়াড)'
   },
   judge1: {
