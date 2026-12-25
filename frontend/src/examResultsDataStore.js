@@ -160,29 +160,73 @@ export const DEFAULT_PUBLIC_EXAM_RESULTS = [
   }
 ];
 
-// Helper to find exam by keywords with optional exclude list
-function findExamId(keywords = [], fallbackId = '', excludeKeywords = []) {
+// Resolve all candidate exam IDs for a given exam category while preventing substring collisions
+function getExamResolution(keywords = [], fallbackIds = [], excludeKeywords = []) {
+  const matched = [];
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       const raw = localStorage.getItem('magra_db_exams');
       if (raw) {
         const exams = JSON.parse(raw);
         if (Array.isArray(exams)) {
-          const match = exams.find(e => {
-            const name = (e.name_bn || '').toLowerCase();
-            const type = (e.exam_type || '').toLowerCase();
-            const id = (e.id || '').toLowerCase();
-            if (excludeKeywords.some(ex => name.includes(ex) || type.includes(ex) || id.includes(ex))) {
-              return false;
-            }
-            return keywords.some(kw => name.includes(kw) || type.includes(kw) || id.includes(kw));
+          exams.forEach(e => {
+            if (!e) return;
+            const hay = `${e.name_bn || ''} ${e.name_en || ''} ${e.exam_type || ''} ${e.id || ''}`.toLowerCase();
+            if (excludeKeywords.some(ex => hay.includes(String(ex).toLowerCase()))) return;
+            if (keywords.some(kw => hay.includes(String(kw).toLowerCase()))) matched.push(e);
           });
-          if (match) return match.id;
         }
       }
     }
   } catch {}
-  return fallbackId;
+
+  if (matched.length > 0 && matched.every(e => e.status === 'draft' || e.status === 'unpublished')) {
+    return { hidden: true, primaryId: matched[0].id, candidateIds: [] };
+  }
+
+  const ordered = [
+    ...matched.filter(e => e.status === 'published'),
+    ...matched.filter(e => e.status !== 'published')
+  ].map(e => String(e.id));
+
+  const seen = new Set();
+  const candidateIds = [];
+  [...ordered, ...fallbackIds.map(String)].forEach(id => {
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      candidateIds.push(id);
+    }
+  });
+
+  return {
+    hidden: false,
+    primaryId: candidateIds[0] || fallbackIds[0] || '',
+    candidateIds
+  };
+}
+
+function extractCustomResultItems(storageKey, blockedPrefixes = []) {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.length) return [];
+    return parsed.filter(p => p && (p.is_custom === true || !blockedPrefixes.some(pref => String(p.id || '').startsWith(pref))));
+  } catch {
+    return [];
+  }
+}
+
+function mergeLiveAndCustomResults(liveResults, customItems) {
+  if (liveResults && liveResults.length > 0) {
+    if (customItems.length > 0) {
+      const liveIds = new Set(liveResults.map(r => String(r.student_id || r.id)));
+      const nonDup = customItems.filter(c => !liveIds.has(String(c.student_id || c.id)));
+      return [...liveResults, ...nonDup];
+    }
+    return liveResults;
+  }
+  return customItems.length > 0 ? customItems : [];
 }
 
 // -------------------------------------------------------------------------
@@ -191,26 +235,23 @@ function findExamId(keywords = [], fallbackId = '', excludeKeywords = []) {
 export function getLivePreTestClassResults() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
-    const examId = findExamId(['প্রাক-নির্বাচনী', 'প্রাক-নির্বাচনি', 'pre-test', 'pre_test'], 'ex-pre-test-10');
-
-    // If exam is in active/upcoming (draft entry) and NOT published, do not expose partial marks
-    const examRaw = localStorage.getItem('magra_db_exams');
-    if (examRaw) {
-      try {
-        const exams = JSON.parse(examRaw);
-        if (Array.isArray(exams)) {
-          const ex = exams.find(e => String(e.id) === String(examId));
-          if (ex && ex.status && ex.status !== 'published') return null;
-        }
-      } catch {}
-    }
+    const { hidden, primaryId, candidateIds } = getExamResolution(
+      ['প্রাক-নির্বাচনী', 'প্রাক-নির্বাচনি', 'প্রাক নির্বাচনী', 'pre-test', 'pre_test', 'ex-pre-test'],
+      ['ex-pre-test-10', 'ex-pre-test-2026'],
+      ['অর্ধ', 'বার্ষিক']
+    );
+    if (hidden) return null;
 
     const rawMarks = localStorage.getItem('magra_db_marks');
     const marksList = rawMarks ? JSON.parse(rawMarks) : [];
-    const examMarks = marksList.filter(m => String(m.exam_id) === String(examId));
+    const candSet = new Set(candidateIds.map(String));
+    const examMarks = marksList.filter(m => candSet.has(String(m.exam_id)));
     const uniqueSubjects = new Set(examMarks.map(m => String(m.subject_id || m.subject_code))).size;
     let processed = null;
-    const cacheKeys = [`magra_db_results_${examId}_10`, `magra_db_results_${examId}_১০ম`];
+    const cacheKeys = [];
+    candidateIds.forEach(cid => {
+      cacheKeys.push(`magra_db_results_${cid}_10`, `magra_db_results_${cid}_১০ম`);
+    });
     for (const key of cacheKeys) {
       const raw = localStorage.getItem(key);
       if (raw) {
@@ -223,7 +264,6 @@ export function getLivePreTestClassResults() {
               const eng107 = (walidEntry.subjects || []).find(s => String(s.code) === '107');
               const eng108 = (walidEntry.subjects || []).find(s => String(s.code) === '108');
               if (!eng107 || !eng108 || eng107.absent || eng108.absent || !Number(eng107.total || eng107.written) || !Number(eng108.total || eng108.written)) {
-                // Stale cache detected; purge key so fresh result is calculated
                 localStorage.removeItem(key);
                 continue;
               }
@@ -242,10 +282,11 @@ export function getLivePreTestClassResults() {
       const students = rawStudents ? JSON.parse(rawStudents) : MOCK_STUDENTS;
       const rawSubjects = localStorage.getItem('magra_db_subjects');
       let subjects = healDhakaBoardSubjects(rawSubjects ? JSON.parse(rawSubjects) : MOCK_SUBJECTS, MOCK_SUBJECTS);
+      const calcExamId = String(examMarks[0]?.exam_id || primaryId);
 
-      processed = processClassResults(students, subjects, marksList, '10', examId);
+      processed = processClassResults(students, subjects, marksList, '10', calcExamId);
       if (processed && processed.length) {
-        try { localStorage.setItem(`magra_db_results_${examId}_10`, JSON.stringify(processed)); } catch {}
+        try { localStorage.setItem(`magra_db_results_${calcExamId}_10`, JSON.stringify(processed)); } catch {}
       }
     }
 
@@ -301,25 +342,8 @@ export function getLivePreTestClassResults() {
 export function getStoredPreTestResults() {
   try {
     const liveResults = getLivePreTestClassResults();
-    const raw = localStorage.getItem('magra_db_pre_test_results');
-    let customItems = [];
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length) {
-        customItems = parsed.filter(p => !p.id || (!String(p.id).startsWith('pt-10-') && !String(p.id).startsWith('pt-dummy-')) || p.is_custom);
-      }
-    }
-
-    if (liveResults && liveResults.length > 0) {
-      if (customItems.length > 0) {
-        const liveIds = new Set(liveResults.map(r => String(r.student_id || r.id)));
-        const nonDup = customItems.filter(c => !liveIds.has(String(c.student_id || c.id)));
-        return [...liveResults, ...nonDup];
-      }
-      return liveResults;
-    }
-
-    if (customItems.length > 0) return customItems;
+    const customItems = extractCustomResultItems('magra_db_pre_test_results', ['pt-dummy-', 'pt-live-', 'pt-10-']);
+    return mergeLiveAndCustomResults(liveResults, customItems);
   } catch {}
   return [];
 }
@@ -336,26 +360,23 @@ export function saveStoredPreTestResults(data) {
 export function getLiveTestClassResults() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
-    const examId = findExamId(['নির্বাচনী', 'নির্বাচনি', 'ssc test', 'ex-test-10'], 'ex-test-10', ['প্রাক', 'pre']);
-
-    // If exam is in active/upcoming (draft entry) and NOT published, do not expose partial marks
-    const examRaw = localStorage.getItem('magra_db_exams');
-    if (examRaw) {
-      try {
-        const exams = JSON.parse(examRaw);
-        if (Array.isArray(exams)) {
-          const ex = exams.find(e => String(e.id) === String(examId));
-          if (ex && ex.status && ex.status !== 'published') return null;
-        }
-      } catch {}
-    }
+    const { hidden, primaryId, candidateIds } = getExamResolution(
+      ['নির্বাচনী', 'নির্বাচনি', 'ssc test', 'ex-test-'],
+      ['ex-test-2026', 'ex-test-10'],
+      ['প্রাক', 'pre', 'অর্ধ', 'বার্ষিক', 'annual']
+    );
+    if (hidden) return null;
 
     const rawMarks = localStorage.getItem('magra_db_marks');
     const marksList = rawMarks ? JSON.parse(rawMarks) : [];
-    const examMarks = marksList.filter(m => String(m.exam_id) === String(examId));
+    const candSet = new Set(candidateIds.map(String));
+    const examMarks = marksList.filter(m => candSet.has(String(m.exam_id)));
     const uniqueSubjects = new Set(examMarks.map(m => String(m.subject_id || m.subject_code))).size;
     let processed = null;
-    const cacheKeys = [`magra_db_results_${examId}_10`, `magra_db_results_${examId}_১০ম`];
+    const cacheKeys = [];
+    candidateIds.forEach(cid => {
+      cacheKeys.push(`magra_db_results_${cid}_10`, `magra_db_results_${cid}_১০ম`);
+    });
     for (const key of cacheKeys) {
       const raw = localStorage.getItem(key);
       if (raw) {
@@ -368,7 +389,6 @@ export function getLiveTestClassResults() {
               const eng107 = (walidEntry.subjects || []).find(s => String(s.code) === '107');
               const eng108 = (walidEntry.subjects || []).find(s => String(s.code) === '108');
               if (!eng107 || !eng108 || eng107.absent || eng108.absent || !Number(eng107.total || eng107.written) || !Number(eng108.total || eng108.written)) {
-                // Stale cache detected; purge key so fresh result is calculated
                 localStorage.removeItem(key);
                 continue;
               }
@@ -387,10 +407,11 @@ export function getLiveTestClassResults() {
       const students = rawStudents ? JSON.parse(rawStudents) : MOCK_STUDENTS;
       const rawSubjects = localStorage.getItem('magra_db_subjects');
       let subjects = healDhakaBoardSubjects(rawSubjects ? JSON.parse(rawSubjects) : MOCK_SUBJECTS, MOCK_SUBJECTS);
+      const calcExamId = String(examMarks[0]?.exam_id || primaryId);
 
-      processed = processClassResults(students, subjects, marksList, '10', examId);
+      processed = processClassResults(students, subjects, marksList, '10', calcExamId);
       if (processed && processed.length) {
-        try { localStorage.setItem(`magra_db_results_${examId}_10`, JSON.stringify(processed)); } catch {}
+        try { localStorage.setItem(`magra_db_results_${calcExamId}_10`, JSON.stringify(processed)); } catch {}
       }
     }
 
@@ -431,25 +452,8 @@ export function getLiveTestClassResults() {
 export function getStoredTestResults() {
   try {
     const liveResults = getLiveTestClassResults();
-    const raw = localStorage.getItem('magra_db_test_results');
-    let customItems = [];
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length) {
-        customItems = parsed.filter(p => !p.id || (!String(p.id).startsWith('test-10-') && !String(p.id).startsWith('test-dummy-')) || p.is_custom);
-      }
-    }
-
-    if (liveResults && liveResults.length > 0) {
-      if (customItems.length > 0) {
-        const liveIds = new Set(liveResults.map(r => String(r.student_id || r.id)));
-        const nonDup = customItems.filter(c => !liveIds.has(String(c.student_id || c.id)));
-        return [...liveResults, ...nonDup];
-      }
-      return liveResults;
-    }
-
-    if (customItems.length > 0) return customItems;
+    const customItems = extractCustomResultItems('magra_db_test_results', ['test-dummy-', 'test-live-', 'test-10-']);
+    return mergeLiveAndCustomResults(liveResults, customItems);
   } catch {}
   return [];
 }
@@ -466,18 +470,12 @@ export function saveStoredTestResults(data) {
 export function getLiveHalfYearlyClassResults() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
-    const examId = findExamId(['অর্ধবার্ষিক', 'অর্ধ-বার্ষিক', 'half_yearly', 'half-yearly'], 'ex-2');
-
-    const examRaw = localStorage.getItem('magra_db_exams');
-    if (examRaw) {
-      try {
-        const exams = JSON.parse(examRaw);
-        if (Array.isArray(exams)) {
-          const ex = exams.find(e => String(e.id) === String(examId));
-          if (ex && ex.status && ex.status !== 'published') return null;
-        }
-      } catch {}
-    }
+    const { hidden, primaryId, candidateIds } = getExamResolution(
+      ['অর্ধবার্ষিক', 'অর্ধ-বার্ষিক', 'অর্ধ বার্ষিক', 'half_yearly', 'half-yearly', 'ex-2'],
+      ['ex-2', 'ex-half-yearly-2026'],
+      ['প্রাক', 'pre', 'নির্বাচন', 'test']
+    );
+    if (hidden) return null;
 
     const rawStudents = localStorage.getItem('magra_db_students');
     const students = rawStudents ? JSON.parse(rawStudents) : MOCK_STUDENTS;
@@ -486,27 +484,30 @@ export function getLiveHalfYearlyClassResults() {
 
     const rawMarks = localStorage.getItem('magra_db_marks');
     const marksList = rawMarks ? JSON.parse(rawMarks) : (Array.isArray(MOCK_MARKS) ? MOCK_MARKS : []);
+    const candSet = new Set(candidateIds.map(String));
 
     const allHalfYearly = [];
     const classes = ['6', '7', '8', '9', '10'];
 
     classes.forEach(cls => {
       let processed = null;
-      const cacheKey = `magra_db_results_${examId}_${cls}`;
-      const raw = localStorage.getItem(cacheKey);
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length) processed = parsed;
-        } catch {}
+      for (const cid of candidateIds) {
+        const raw = localStorage.getItem(`magra_db_results_${cid}_${cls}`);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length) { processed = parsed; break; }
+          } catch {}
+        }
       }
 
       if (!processed) {
-        const hasMarksForClass = marksList.some(m => (String(m.exam_id) === String(examId) || String(m.exam_id).includes('half')) && (String(m.class_name) === String(cls) || normCls(m.class_name) === cls));
-        if (hasMarksForClass) {
-          processed = processClassResults(students, subjects, marksList, cls, examId);
+        const classMarks = marksList.filter(m => (candSet.has(String(m.exam_id)) || String(m.exam_id).includes('half')) && (String(m.class_name) === String(cls) || normCls(m.class_name) === cls));
+        if (classMarks.length > 0) {
+          const calcExamId = String(classMarks[0]?.exam_id || primaryId);
+          processed = processClassResults(students, subjects, marksList, cls, calcExamId);
           if (processed && processed.length) {
-            try { localStorage.setItem(cacheKey, JSON.stringify(processed)); } catch {}
+            try { localStorage.setItem(`magra_db_results_${calcExamId}_${cls}`, JSON.stringify(processed)); } catch {}
           }
         }
       }
@@ -547,25 +548,8 @@ export function getLiveHalfYearlyClassResults() {
 export function getStoredHalfYearlyResults() {
   try {
     const liveResults = getLiveHalfYearlyClassResults();
-    const raw = localStorage.getItem('magra_db_half_yearly_results');
-    let customItems = [];
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length) {
-        customItems = parsed.filter(p => !p.id || (!String(p.id).startsWith('hy-') && !String(p.id).startsWith('hy-dummy-')) || p.is_custom);
-      }
-    }
-
-    if (liveResults && liveResults.length > 0) {
-      if (customItems.length > 0) {
-        const liveIds = new Set(liveResults.map(r => String(r.student_id || r.id)));
-        const nonDup = customItems.filter(c => !liveIds.has(String(c.student_id || c.id)));
-        return [...liveResults, ...nonDup];
-      }
-      return liveResults;
-    }
-
-    if (customItems.length > 0) return customItems;
+    const customItems = extractCustomResultItems('magra_db_half_yearly_results', ['hy-dummy-', 'hy-live-']);
+    return mergeLiveAndCustomResults(liveResults, customItems);
   } catch {}
   return [];
 }
@@ -582,18 +566,12 @@ export function saveStoredHalfYearlyResults(data) {
 export function getLiveAnnualClassResults() {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return null;
-    const examId = findExamId(['বার্ষিক', 'annual'], 'ex-3');
-
-    const examRaw = localStorage.getItem('magra_db_exams');
-    if (examRaw) {
-      try {
-        const exams = JSON.parse(examRaw);
-        if (Array.isArray(exams)) {
-          const ex = exams.find(e => String(e.id) === String(examId));
-          if (ex && ex.status && ex.status !== 'published') return null;
-        }
-      } catch {}
-    }
+    const { hidden, primaryId, candidateIds } = getExamResolution(
+      ['বার্ষিক', 'annual', 'ex-3'],
+      ['ex-3', 'ex-annual-2026'],
+      ['অর্ধ', 'half', 'প্রাক', 'pre', 'নির্বাচন', 'test']
+    );
+    if (hidden) return null;
 
     const rawStudents = localStorage.getItem('magra_db_students');
     const students = rawStudents ? JSON.parse(rawStudents) : MOCK_STUDENTS;
@@ -602,27 +580,30 @@ export function getLiveAnnualClassResults() {
 
     const rawMarks = localStorage.getItem('magra_db_marks');
     const marksList = rawMarks ? JSON.parse(rawMarks) : (Array.isArray(MOCK_MARKS) ? MOCK_MARKS : []);
+    const candSet = new Set(candidateIds.map(String));
 
     const allAnnual = [];
     const classes = ['6', '7', '8', '9'];
 
     classes.forEach(cls => {
       let processed = null;
-      const cacheKey = `magra_db_results_${examId}_${cls}`;
-      const raw = localStorage.getItem(cacheKey);
-      if (raw) {
-        try {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length) processed = parsed;
-        } catch {}
+      for (const cid of candidateIds) {
+        const raw = localStorage.getItem(`magra_db_results_${cid}_${cls}`);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length) { processed = parsed; break; }
+          } catch {}
+        }
       }
 
       if (!processed) {
-        const hasMarksForClass = marksList.some(m => (String(m.exam_id) === String(examId) || String(m.exam_id).includes('annual')) && (String(m.class_name) === String(cls) || normCls(m.class_name) === cls));
-        if (hasMarksForClass) {
-          processed = processClassResults(students, subjects, marksList, cls, examId);
+        const classMarks = marksList.filter(m => (candSet.has(String(m.exam_id)) || String(m.exam_id).includes('annual')) && (String(m.class_name) === String(cls) || normCls(m.class_name) === cls));
+        if (classMarks.length > 0) {
+          const calcExamId = String(classMarks[0]?.exam_id || primaryId);
+          processed = processClassResults(students, subjects, marksList, cls, calcExamId);
           if (processed && processed.length) {
-            try { localStorage.setItem(cacheKey, JSON.stringify(processed)); } catch {}
+            try { localStorage.setItem(`magra_db_results_${calcExamId}_${cls}`, JSON.stringify(processed)); } catch {}
           }
         }
       }
@@ -663,25 +644,8 @@ export function getLiveAnnualClassResults() {
 export function getStoredAnnualResults() {
   try {
     const liveResults = getLiveAnnualClassResults();
-    const raw = localStorage.getItem('magra_db_annual_results');
-    let customItems = [];
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length) {
-        customItems = parsed.filter(p => !p.id || (!String(p.id).startsWith('an-') && !String(p.id).startsWith('an-dummy-')) || p.is_custom);
-      }
-    }
-
-    if (liveResults && liveResults.length > 0) {
-      if (customItems.length > 0) {
-        const liveIds = new Set(liveResults.map(r => String(r.student_id || r.id)));
-        const nonDup = customItems.filter(c => !liveIds.has(String(c.student_id || c.id)));
-        return [...liveResults, ...nonDup];
-      }
-      return liveResults;
-    }
-
-    if (customItems.length > 0) return customItems;
+    const customItems = extractCustomResultItems('magra_db_annual_results', ['an-dummy-', 'an-live-']);
+    return mergeLiveAndCustomResults(liveResults, customItems);
   } catch {}
   return [];
 }
@@ -696,18 +660,7 @@ export function saveStoredAnnualResults(data) {
 // 5. Admission Results
 // -------------------------------------------------------------------------
 export function getStoredAdmissionResults() {
-  try {
-    const raw = localStorage.getItem('magra_db_admission_results');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length) {
-        const userItems = parsed.filter(p => !p.id || (!String(p.id).startsWith('adm-res-') && !String(p.id).startsWith('adm-dummy-')) || p.is_custom);
-        if (userItems.length) return userItems;
-        return parsed;
-      }
-    }
-  } catch {}
-  return [];
+  return extractCustomResultItems('magra_db_admission_results', ['adm-dummy-']);
 }
 
 export function saveStoredAdmissionResults(data) {
@@ -717,7 +670,20 @@ export function saveStoredAdmissionResults(data) {
 }
 
 // -------------------------------------------------------------------------
-// 6. Public Exam Results (SSC Archive with Department-wise Breakdowns)
+// 6. Govt Scholarship Exam Results (সরকারি বৃত্তি পরীক্ষার ফলাফল)
+// -------------------------------------------------------------------------
+export function getStoredGovtScholarshipResults() {
+  return extractCustomResultItems('magra_db_govt_scholarship_results', ['gs-dummy-']);
+}
+
+export function saveStoredGovtScholarshipResults(data) {
+  try {
+    localStorage.setItem('magra_db_govt_scholarship_results', JSON.stringify(data));
+  } catch {}
+}
+
+// -------------------------------------------------------------------------
+// 7. SSC Exam Results (with Department-wise Breakdowns)
 // -------------------------------------------------------------------------
 export const PUBLIC_EXAM_DEPARTMENTS = [
   { key: 'science', name: 'বিজ্ঞান বিভাগ', icon: '🔬', themeColor: '#059669' },

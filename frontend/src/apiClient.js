@@ -1,4 +1,37 @@
 
+function syncResultFeaturesInList(list) {
+  if (!Array.isArray(list)) return false;
+  let changed = false;
+  const required = [
+    { feature_key: 'public.nav.results', label_bn: 'পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
+    { feature_key: 'public.nav.results.admission', label_bn: 'ভর্তি পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
+    { feature_key: 'public.nav.results.half_yearly', label_bn: 'অর্ধ-বার্ষিক পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
+    { feature_key: 'public.nav.results.annual', label_bn: 'বার্ষিক পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
+    { feature_key: 'public.nav.results.pre_test', label_bn: 'প্রাক-নির্বাচনী পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
+    { feature_key: 'public.nav.results.test', label_bn: 'নির্বাচনী পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
+    { feature_key: 'public.nav.results.govt_scholarship', label_bn: 'সরকারি বৃত্তি পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
+    { feature_key: 'public.nav.results.public_exams', label_bn: 'এসএসসি পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
+    { feature_key: 'public.nav.guide', label_bn: 'শিক্ষার্থীর গাইড', scope: 'public', group_name: 'মূল মেনু', enabled: true }
+  ];
+  required.forEach((req, idx) => {
+    const existing = list.find(f => f && f.feature_key === req.feature_key);
+    if (!existing) {
+      let insertIdx = -1;
+      for (let i = idx - 1; i >= 0; i--) {
+        const prevIdx = list.findIndex(f => f && f.feature_key === required[i].feature_key);
+        if (prevIdx !== -1) { insertIdx = prevIdx + 1; break; }
+      }
+      if (insertIdx !== -1) list.splice(insertIdx, 0, { ...req });
+      else list.push({ ...req });
+      changed = true;
+    } else if (req.feature_key === 'public.nav.results.public_exams' && existing.label_bn !== req.label_bn) {
+      existing.label_bn = req.label_bn;
+      changed = true;
+    }
+  });
+  return changed;
+}
+
 // Auto-seed guarantee for authentic data
 try {
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -74,18 +107,7 @@ try {
     try {
       const curFeatures = JSON.parse(localStorage.getItem('magra_db_features') || '[]');
       if (Array.isArray(curFeatures) && curFeatures.length > 0) {
-        let changed = false;
-        let resFeat = curFeatures.find(f => f && f.feature_key === 'public.nav.results');
-        if (!resFeat) {
-          curFeatures.push({ feature_key: 'public.nav.results', label_bn: 'পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true });
-          changed = true;
-        }
-        let guideFeat = curFeatures.find(f => f && f.feature_key === 'public.nav.guide');
-        if (!guideFeat) {
-          curFeatures.push({ feature_key: 'public.nav.guide', label_bn: 'শিক্ষার্থীর গাইড', scope: 'public', group_name: 'মূল মেনু', enabled: true });
-          changed = true;
-        }
-        if (changed) {
+        if (syncResultFeaturesInList(curFeatures)) {
           localStorage.setItem('magra_db_features', JSON.stringify(curFeatures));
         }
       }
@@ -719,9 +741,7 @@ function getLocalStore(key, defaultVal = []) {
         parsed.push({ feature_key: 'admin.library', label_bn: 'লাইব্রেরি', scope: 'admin', group_name: 'প্রশাসন', enabled: true });
         changed = true;
       }
-      let resultsFeature = parsed.find(f => f && f.feature_key === 'public.nav.results');
-      if (!resultsFeature) {
-        parsed.push({ feature_key: 'public.nav.results', label_bn: 'পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true });
+      if (syncResultFeaturesInList(parsed)) {
         changed = true;
       }
       if (changed) {
@@ -1145,7 +1165,8 @@ function handleMockRequest(path, opts = {}) {
     { feature_key: 'public.nav.results.annual', label_bn: 'বার্ষিক পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
     { feature_key: 'public.nav.results.pre_test', label_bn: 'প্রাক-নির্বাচনী পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
     { feature_key: 'public.nav.results.test', label_bn: 'নির্বাচনী পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
-    { feature_key: 'public.nav.results.public_exams', label_bn: 'পাবলিক পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
+    { feature_key: 'public.nav.results.govt_scholarship', label_bn: 'সরকারি বৃত্তি পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
+    { feature_key: 'public.nav.results.public_exams', label_bn: 'এসএসসি পরীক্ষার ফলাফল', scope: 'public', group_name: 'মূল মেনু', enabled: true },
     { feature_key: 'public.nav.guide', label_bn: 'শিক্ষার্থীর গাইড', scope: 'public', group_name: 'মূল মেনু', enabled: true },
     { feature_key: 'public.nav.guide.class_routine', label_bn: 'ক্লাস রুটিন', scope: 'public', group_name: 'শিক্ষার্থীর গাইড', enabled: true },
     { feature_key: 'public.nav.guide.exam_routine', label_bn: 'পরীক্ষার রুটিন', scope: 'public', group_name: 'শিক্ষার্থীর গাইড', enabled: true },

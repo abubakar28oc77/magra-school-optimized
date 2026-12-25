@@ -10,6 +10,8 @@ import {
   saveStoredPreTestResults,
   getStoredTestResults,
   saveStoredTestResults,
+  getStoredGovtScholarshipResults,
+  saveStoredGovtScholarshipResults,
   getStoredPublicExamResults,
   saveStoredPublicExamResults,
   PUBLIC_EXAM_DEPARTMENTS,
@@ -18,8 +20,19 @@ import {
   calculateDeptStats,
   calculateRecordTotals
 } from './examResultsDataStore';
+import { requestApi } from './apiClient';
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
 import { SubmenuDetailModal } from './SubmenuDetailModal';
+
+const RESULT_SUBMENU_CONTROLS = [
+  { key: 'public.nav.results.admission', tab: 'admission', label: 'ভর্তি পরীক্ষার ফলাফল' },
+  { key: 'public.nav.results.half_yearly', tab: 'half_yearly', label: 'অর্ধ-বার্ষিক পরীক্ষার ফলাফল' },
+  { key: 'public.nav.results.annual', tab: 'annual', label: 'বার্ষিক পরীক্ষার ফলাফল' },
+  { key: 'public.nav.results.pre_test', tab: 'pre_test', label: 'প্রাক-নির্বাচনী পরীক্ষার ফলাফল' },
+  { key: 'public.nav.results.test', tab: 'test', label: 'নির্বাচনী পরীক্ষার ফলাফল' },
+  { key: 'public.nav.results.govt_scholarship', tab: 'govt_scholarship', label: 'সরকারি বৃত্তি পরীক্ষার ফলাফল' },
+  { key: 'public.nav.results.public_exams', tab: 'public_exams', label: 'এসএসসি পরীক্ষার ফলাফল' }
+];
 
 export function ResultMasterAdminPanel({ 
   sub, 
@@ -36,6 +49,7 @@ export function ResultMasterAdminPanel({
     if (['annual'].includes(s)) return 'annual';
     if (['pre_test'].includes(s)) return 'pre_test';
     if (['test'].includes(s)) return 'test';
+    if (['govt_scholarship', 'scholarship_exam'].includes(s)) return 'govt_scholarship';
     if (['public_exams', 'ssc', 'analysis'].includes(s)) return 'public_exams';
     // If navigating to legacy mark entry, keep tab
     if (['marks', 'academic_year', 'exam_names', 'subjects', 'grading', 'processing', 'marksheet', 'tabulation', 'merit', 'failed_list', 'promotion'].includes(s)) {
@@ -47,6 +61,43 @@ export function ResultMasterAdminPanel({
   const [activeTab, setActiveTab] = useState(() => getInitialTab(sub));
   const [toastMsg, setToastMsg] = useState('');
   const [previewModal, setPreviewModal] = useState(null);
+  const [featureMap, setFeatureMap] = useState({});
+
+  useEffect(() => {
+    const loadResultFeatures = () => {
+      requestApi('/admin/features')
+        .then(res => {
+          const map = {};
+          (res?.features || []).forEach(f => {
+            if (f && f.feature_key) map[f.feature_key] = f.enabled !== false;
+          });
+          setFeatureMap(map);
+        })
+        .catch(() => {});
+    };
+    loadResultFeatures();
+    window.addEventListener('magra_features_change', loadResultFeatures);
+    return () => window.removeEventListener('magra_features_change', loadResultFeatures);
+  }, []);
+
+  const toggleSubmenuVisibility = async (featureKey, labelText) => {
+    const currentlyOn = featureMap[featureKey] !== false;
+    const nextVal = !currentlyOn;
+    try {
+      await requestApi('/admin/features/' + encodeURIComponent(featureKey), {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: nextVal })
+      });
+      setFeatureMap(prev => ({ ...prev, [featureKey]: nextVal }));
+      showToast(
+        nextVal
+          ? `✓ "${labelText}" ভিউপেজে চালু (ON) করা হয়েছে`
+          : `⏸️ "${labelText}" ভিউপেজ থেকে বন্ধ (OFF) করা হয়েছে`
+      );
+    } catch (err) {
+      alert('ফিচার কন্ট্রোল আপডেট ব্যর্থ হয়েছে: ' + (err?.message || err));
+    }
+  };
 
   useEffect(() => {
     if (sub) {
@@ -137,12 +188,13 @@ export function ResultMasterAdminPanel({
     }
     let updated;
     if (editingAdmId) {
-      updated = admissionResults.map(item => item.id === editingAdmId ? { ...item, ...admForm } : item);
+      updated = admissionResults.map(item => item.id === editingAdmId ? { ...item, ...admForm, is_custom: true } : item);
       showToast('ভর্তি পরীক্ষার ফলাফল সফলভাবে আপডেট হয়েছে!');
     } else {
       const newItem = {
         ...admForm,
         id: 'adm-res-' + Date.now(),
+        is_custom: true
       };
       updated = [newItem, ...admissionResults];
       showToast('নতুন ভর্তি পরীক্ষার ফলাফল রেকর্ড যুক্ত হয়েছে!');
@@ -189,10 +241,10 @@ export function ResultMasterAdminPanel({
     }
     let updated;
     if (editingHyId) {
-      updated = halfYearlyResults.map(item => item.id === editingHyId ? { ...item, ...hyForm } : item);
+      updated = halfYearlyResults.map(item => item.id === editingHyId ? { ...item, ...hyForm, is_custom: true } : item);
       showToast('অর্ধ-বার্ষিক পরীক্ষার ফলাফল আপডেট হয়েছে!');
     } else {
-      const newItem = { ...hyForm, id: 'hy-' + Date.now() };
+      const newItem = { ...hyForm, id: 'hy-' + Date.now(), is_custom: true };
       updated = [newItem, ...halfYearlyResults];
       showToast('অর্ধ-বার্ষিক ফলাফল সফলভাবে সংরক্ষিত হয়েছে!');
     }
@@ -232,10 +284,10 @@ export function ResultMasterAdminPanel({
     }
     let updated;
     if (editingAnId) {
-      updated = annualResults.map(item => item.id === editingAnId ? { ...item, ...anForm } : item);
+      updated = annualResults.map(item => item.id === editingAnId ? { ...item, ...anForm, is_custom: true } : item);
       showToast('বার্ষিক পরীক্ষার ফলাফল ও প্রমোশন আপডেট হয়েছে!');
     } else {
-      const newItem = { ...anForm, id: 'an-' + Date.now() };
+      const newItem = { ...anForm, id: 'an-' + Date.now(), is_custom: true };
       updated = [newItem, ...annualResults];
       showToast('নতুন বার্ষিক ফলাফল সফলভাবে সংরক্ষিত হয়েছে!');
     }
@@ -271,10 +323,10 @@ export function ResultMasterAdminPanel({
     }
     let updated;
     if (editingPtId) {
-      updated = preTestResults.map(item => item.id === editingPtId ? { ...item, ...ptForm } : item);
+      updated = preTestResults.map(item => item.id === editingPtId ? { ...item, ...ptForm, is_custom: true } : item);
       showToast('প্রাক-নির্বাচনী পরীক্ষার ফলাফল আপডেট হয়েছে!');
     } else {
-      const newItem = { ...ptForm, id: 'pt-' + Date.now(), class_name: '১০ম' };
+      const newItem = { ...ptForm, id: 'pt-' + Date.now(), class_name: '১০ম', is_custom: true };
       updated = [newItem, ...preTestResults];
       showToast('১০ম শ্রেণির প্রাক-নির্বাচনী ফলাফল যোগ হয়েছে!');
     }
@@ -310,10 +362,10 @@ export function ResultMasterAdminPanel({
     }
     let updated;
     if (editingTestId) {
-      updated = testResults.map(item => item.id === editingTestId ? { ...item, ...testForm } : item);
+      updated = testResults.map(item => item.id === editingTestId ? { ...item, ...testForm, is_custom: true } : item);
       showToast('নির্বাচনী পরীক্ষার ফলাফল ও এসএসসি ছাড়পত্র আপডেট হয়েছে!');
     } else {
-      const newItem = { ...testForm, id: 'test-' + Date.now(), class_name: '১০ম' };
+      const newItem = { ...testForm, id: 'test-' + Date.now(), class_name: '১০ম', is_custom: true };
       updated = [newItem, ...testResults];
       showToast('১০ম শ্রেণির নির্বাচনী ফলাফল ও ছাড়পত্র সংরক্ষিত হয়েছে!');
     }
@@ -322,7 +374,50 @@ export function ResultMasterAdminPanel({
     setEditingTestId(null);
   };
 
-  // 6. Public Exams State & CRUD (SSC with Department-wise Breakdowns)
+  // 6. Govt Scholarship Exam Results State & CRUD (সরকারি বৃত্তি পরীক্ষার ফলাফল)
+  const initialGsForm = () => ({
+    year: '২০২৫',
+    exam_name: 'জুনিয়র বৃত্তি পরীক্ষা (৮ম শ্রেণি)',
+    class_name: '৮ম',
+    roll_no: '',
+    name_bn: '',
+    father_name: '',
+    scholarship_grade: 'ট্যালেন্টপুল (মেধাবৃত্তি)',
+    marks: '',
+    merit_pos: '',
+    board: 'মাধ্যমিক ও উচ্চ মাধ্যমিক শিক্ষা বোর্ড, ঢাকা',
+    remarks: ''
+  });
+  const [govtScholarshipResults, setGovtScholarshipResults] = useState(getStoredGovtScholarshipResults);
+  const [editingGsId, setEditingGsId] = useState(null);
+  const [gsSearch, setGsSearch] = useState('');
+  const [gsGradeFilter, setGsGradeFilter] = useState('all');
+  const [gsForm, setGsForm] = useState(initialGsForm);
+
+  const saveGovtScholarshipResult = (e) => {
+    e.preventDefault();
+    if (!gsForm.name_bn.trim() || !gsForm.roll_no.trim()) {
+      alert('শিক্ষার্থীর নাম ও পরীক্ষার রোল নম্বর আবশ্যক');
+      return;
+    }
+    let updated;
+    if (editingGsId) {
+      updated = govtScholarshipResults.map(item =>
+        item.id === editingGsId ? { ...item, ...gsForm, is_custom: true } : item
+      );
+      showToast('✓ সরকারি বৃত্তি পরীক্ষার ফলাফল আপডেট হয়েছে!');
+    } else {
+      const newItem = { ...gsForm, id: 'gs-' + Date.now(), is_custom: true };
+      updated = [newItem, ...govtScholarshipResults];
+      showToast('✓ সরকারি বৃত্তি পরীক্ষার ফলাফল সফলভাবে সংরক্ষিত হয়েছে!');
+    }
+    setGovtScholarshipResults(updated);
+    saveStoredGovtScholarshipResults(updated);
+    setEditingGsId(null);
+    setGsForm(initialGsForm());
+  };
+
+  // 7. SSC Exam Results State & CRUD (with Department-wise Breakdowns)
   const initialPubForm = () => ({
     year: '২০২৬',
     exam_name: 'এসএসসি পরীক্ষা ২০২৬',
@@ -359,11 +454,11 @@ export function ResultMasterAdminPanel({
     let updated;
     if (editingPubId) {
       updated = publicExams.map(item => item.id === editingPubId ? { ...normalized, id: editingPubId } : item);
-      showToast('✓ পাবলিক পরীক্ষার বিভাগভিত্তিক ফলাফল সফলভাবে আপডেট হয়েছে!');
+      showToast('✓ এসএসসি পরীক্ষার বিভাগভিত্তিক ফলাফল সফলভাবে আপডেট হয়েছে!');
     } else {
       const newItem = { ...normalized, id: 'pub-' + Date.now() };
       updated = [newItem, ...publicExams];
-      showToast('✓ নতুন পাবলিক পরীক্ষার বিভাগভিত্তিক ফলাফল সফলভাবে সংরক্ষিত হয়েছে!');
+      showToast('✓ নতুন এসএসসি পরীক্ষার বিভাগভিত্তিক ফলাফল সফলভাবে সংরক্ষিত হয়েছে!');
     }
     setPublicExams(updated);
     saveStoredPublicExamResults(updated);
@@ -457,7 +552,7 @@ export function ResultMasterAdminPanel({
           <span>স্মারক নং: মপাউউবি/এসএসসি/${norm.year}/০১</span>
           <span>তারিখ: ....................</span>
         </div>
-        <div class="order-title">পাবলিক পরীক্ষা (এসএসসি) বিভাগভিত্তিক ফলাফল বিবরণী</div>
+        <div class="order-title">এসএসসি পরীক্ষার বিভাগভিত্তিক ফলাফল বিবরণী</div>
         <div class="order-sub">পরীক্ষা: <b>${norm.exam_name}</b> | শিক্ষাবর্ষ: <b>${norm.year}</b> | বোর্ড: <b>${norm.board}</b></div>
 
         <table>
@@ -544,7 +639,7 @@ export function ResultMasterAdminPanel({
               </span>
             </div>
             <p style={{ margin: '4px 0 0', fontSize: '13px', opacity: 0.9 }}>
-              ভর্তি পরীক্ষা, অর্ধ-বার্ষিক (৬ষ্ঠ-১০ম), বার্ষিক (৬ষ্ঠ-৯ম), প্রাক-নির্বাচনী (১০ম), নির্বাচনী (১০ম) ও পাবলিক পরীক্ষার ফলাফল
+              ভর্তি পরীক্ষা, অর্ধ-বার্ষিক (৬ষ্ঠ-১০ম), বার্ষিক (৬ষ্ঠ-৯ম), প্রাক-নির্বাচনী (১০ম), নির্বাচনী (১০ম), সরকারি বৃত্তি পরীক্ষা ও এসএসসি পরীক্ষার ফলাফল
             </p>
           </div>
         </div>
@@ -553,7 +648,13 @@ export function ResultMasterAdminPanel({
           <button
             type="button"
             className="mini"
-            onClick={() => setPreviewModal({ key: 'public.nav.results.' + activeTab, title: 'ভিউপেজ রেজাল্ট প্রিভিউ' })}
+            onClick={() => {
+              const matchedMeta = RESULT_SUBMENU_CONTROLS.find(c => c.tab === activeTab);
+              setPreviewModal({
+                key: 'public.nav.results.' + activeTab,
+                title: matchedMeta ? matchedMeta.label : 'ভিউপেজ রেজাল্ট প্রিভিউ'
+              });
+            }}
             style={{
               background: '#ffffff',
               color: '#047857',
@@ -573,7 +674,62 @@ export function ResultMasterAdminPanel({
         </div>
       </div>
 
-      {/* 6 Ordered Submenus Tab Bar */}
+      {/* Individual View Page Submenu ON/OFF Control Panel */}
+      <div style={{
+        background: '#ffffff',
+        border: '1px solid #cbd5e1',
+        borderRadius: '12px',
+        padding: '12px 16px',
+        marginBottom: '16px',
+        boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
+      }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+          <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span>🎛️</span>
+            <span>ভিউপেজ &ldquo;পরীক্ষার ফলাফল&rdquo; সাবমেনু প্রকাশ কন্ট্রোল (প্রতিটি সাবমেনু আলাদাভাবে ON/OFF)</span>
+          </div>
+          <small style={{ color: '#64748b', fontWeight: 600 }}>যেকোনো সাবমেনু OFF করলে তা পাবলিক ভিউপেজ মেনুতে লুকানো থাকবে</small>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          {RESULT_SUBMENU_CONTROLS.map(ctrl => {
+            const isOn = featureMap[ctrl.key] !== false;
+            return (
+              <button
+                key={ctrl.key}
+                type="button"
+                onClick={() => toggleSubmenuVisibility(ctrl.key, ctrl.label)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  padding: '6px 12px',
+                  borderRadius: '20px',
+                  border: isOn ? '1.5px solid #16a34a' : '1.5px solid #ef4444',
+                  background: isOn ? '#f0fdf4' : '#fef2f2',
+                  color: isOn ? '#166534' : '#b91c1c',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                <span>{ctrl.label}</span>
+                <span style={{
+                  background: isOn ? '#16a34a' : '#ef4444',
+                  color: '#ffffff',
+                  padding: '1px 7px',
+                  borderRadius: '10px',
+                  fontSize: '10.5px',
+                  fontWeight: 800
+                }}>
+                  {isOn ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 7 Ordered Submenus Tab Bar */}
       <div style={{
         background: '#ffffff',
         padding: '8px',
@@ -590,7 +746,8 @@ export function ResultMasterAdminPanel({
           { key: 'annual', label: '৩. বার্ষিক পরীক্ষার ফলাফল', icon: '🏆', badge: '৬ষ্ঠ-৯ম শ্রেণি' },
           { key: 'pre_test', label: '৪. প্রাক-নির্বাচনী পরীক্ষার ফলাফল', icon: '📑', badge: '১০ম শ্রেণি' },
           { key: 'test', label: '৫. নির্বাচনী পরীক্ষার ফলাফল', icon: '🎯', badge: '১০ম শ্রেণি (SSC)' },
-          { key: 'public_exams', label: '৬. পাবলিক পরীক্ষার ফলাফল', icon: '🏛️', badge: 'SSC/JSC আর্কাইভ' }
+          { key: 'govt_scholarship', label: '৬. সরকারি বৃত্তি পরীক্ষার ফলাফল', icon: '🏅', badge: 'ট্যালেন্টপুল / সাধারণ' },
+          { key: 'public_exams', label: '৭. এসএসসি পরীক্ষার ফলাফল', icon: '🏛️', badge: 'এসএসসি আর্কাইভ' }
         ].map(item => {
           const isActive = activeTab === item.key;
           return (
@@ -1851,7 +2008,239 @@ export function ResultMasterAdminPanel({
         </div>
       )}
 
-      {/* TAB 6: পাবলিক পরীক্ষার ফলাফল (বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা শাখা ভিত্তিক) */}
+      {/* TAB 6: সরকারি বৃত্তি পরীক্ষার ফলাফল */}
+      {activeTab === 'govt_scholarship' && (
+        <div>
+          <div style={{
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            borderRadius: '10px',
+            padding: '12px 18px',
+            marginBottom: '16px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '20px' }}>🏅</span>
+              <span style={{ fontSize: '13.5px', color: '#92400e', fontWeight: 700 }}>
+                সরকারি বৃত্তি পরীক্ষা: জুনিয়র/প্রাথমিক/অন্যান্য সরকারি বৃত্তি পরীক্ষার ট্যালেন্টপুল ও সাধারণ গ্রেডের ফলাফল এন্ট্রি ও প্রকাশনা।
+              </span>
+            </div>
+            <button
+              type="button"
+              className="mini"
+              onClick={() => setPreviewModal({ key: 'public.nav.results.govt_scholarship', title: 'সরকারি বৃত্তি পরীক্ষার ফলাফল' })}
+              style={{ background: '#d97706', color: '#ffffff', fontWeight: 700 }}
+            >
+              🌐 ভিউপেজ প্রিভিউ দেখুন
+            </button>
+          </div>
+
+          <div className="module-grid">
+            {/* Form */}
+            <div className="form-card">
+              <div className="toolbar">
+                <h2>{editingGsId ? '✏️ বৃত্তি পরীক্ষার ফলাফল সম্পাদনা' : '🏅 নতুন সরকারি বৃত্তি পরীক্ষার ফলাফল এন্ট্রি'}</h2>
+                {editingGsId && (
+                  <button
+                    type="button"
+                    className="mini"
+                    onClick={() => { setEditingGsId(null); setGsForm(initialGsForm()); }}
+                  >
+                    বাতিল
+                  </button>
+                )}
+              </div>
+
+              <form onSubmit={saveGovtScholarshipResult} className="form-grid">
+                <input
+                  placeholder="শিক্ষার্থীর নাম *"
+                  value={gsForm.name_bn}
+                  onChange={e => setGsForm({ ...gsForm, name_bn: e.target.value })}
+                  required
+                />
+                <input
+                  placeholder="বৃত্তি পরীক্ষার রোল নং *"
+                  value={gsForm.roll_no}
+                  onChange={e => setGsForm({ ...gsForm, roll_no: e.target.value })}
+                  required
+                />
+                <input
+                  placeholder="শিক্ষাবর্ষ (যেমন: ২০২৫) *"
+                  value={gsForm.year}
+                  onChange={e => setGsForm({ ...gsForm, year: e.target.value })}
+                  required
+                />
+                <input
+                  placeholder="পরীক্ষার নাম *"
+                  value={gsForm.exam_name}
+                  onChange={e => setGsForm({ ...gsForm, exam_name: e.target.value })}
+                  required
+                />
+                <select
+                  value={gsForm.class_name}
+                  onChange={e => setGsForm({ ...gsForm, class_name: e.target.value })}
+                >
+                  <option value="৮ম">৮ম শ্রেণি (জুনিয়র বৃত্তি)</option>
+                  <option value="৫ম">৫ম শ্রেণি (প্রাথমিক বৃত্তি)</option>
+                  <option value="৬ষ্ঠ">৬ষ্ঠ শ্রেণি</option>
+                  <option value="৭ম">৭ম শ্রেণি</option>
+                  <option value="৯ম">৯ম শ্রেণি</option>
+                  <option value="১০ম">১০ম শ্রেণি</option>
+                </select>
+                <select
+                  value={gsForm.scholarship_grade}
+                  onChange={e => setGsForm({ ...gsForm, scholarship_grade: e.target.value })}
+                >
+                  <option value="ট্যালেন্টপুল (মেধাবৃত্তি)">ট্যালেন্টপুল (মেধাবৃত্তি)</option>
+                  <option value="সাধারণ গ্রেড">সাধারণ গ্রেড</option>
+                </select>
+                <input
+                  placeholder="পিতার নাম (ঐচ্ছিক)"
+                  value={gsForm.father_name}
+                  onChange={e => setGsForm({ ...gsForm, father_name: e.target.value })}
+                />
+                <input
+                  placeholder="প্রাপ্ত নম্বর / GPA (ঐচ্ছিক)"
+                  value={gsForm.marks}
+                  onChange={e => setGsForm({ ...gsForm, marks: e.target.value })}
+                />
+                <input
+                  placeholder="মেধাক্রম (ঐচ্ছিক)"
+                  value={gsForm.merit_pos}
+                  onChange={e => setGsForm({ ...gsForm, merit_pos: e.target.value })}
+                />
+                <input
+                  placeholder="বোর্ড / কর্তৃপক্ষ"
+                  value={gsForm.board}
+                  onChange={e => setGsForm({ ...gsForm, board: e.target.value })}
+                />
+                <input
+                  className="full"
+                  placeholder="মন্তব্য / বিশেষ তথ্য (ঐচ্ছিক)"
+                  value={gsForm.remarks}
+                  onChange={e => setGsForm({ ...gsForm, remarks: e.target.value })}
+                />
+
+                <button type="submit" className="btn full" style={{ background: '#d97706' }}>
+                  {editingGsId ? '✓ বৃত্তির ফলাফল আপডেট করুন' : '🏅 সরকারি বৃত্তি পরীক্ষার ফলাফল সংরক্ষণ করুন'}
+                </button>
+              </form>
+            </div>
+
+            {/* Table */}
+            <div className="table-card">
+              <div className="toolbar" style={{ flexWrap: 'wrap', gap: '8px' }}>
+                <div>
+                  <h2>সরকারি বৃত্তি পরীক্ষার ফলাফল তালিকা</h2>
+                  <span>মোট রেকর্ড: {govtScholarshipResults.length} টি</span>
+                </div>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <input
+                    placeholder="নাম / রোল খুঁজুন..."
+                    value={gsSearch}
+                    onChange={e => setGsSearch(e.target.value)}
+                    style={{ maxWidth: '160px' }}
+                  />
+                  <select value={gsGradeFilter} onChange={e => setGsGradeFilter(e.target.value)}>
+                    <option value="all">সকল গ্রেড</option>
+                    <option value="ট্যালেন্ট">ট্যালেন্টপুল</option>
+                    <option value="সাধারণ">সাধারণ গ্রেড</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="mini"
+                    onClick={() => {
+                      const list = govtScholarshipResults.filter(r => {
+                        if (gsGradeFilter !== 'all' && !String(r.scholarship_grade || '').includes(gsGradeFilter)) return false;
+                        if (!gsSearch) return true;
+                        return [r.name_bn, r.roll_no, r.exam_name, r.year].filter(Boolean).join(' ').toLowerCase().includes(gsSearch.toLowerCase());
+                      });
+                      const rows = list.map((r, i) => `
+                        <tr>
+                          <td style="text-align:center;">${i + 1}</td>
+                          <td style="text-align:center;">${r.year || '—'}</td>
+                          <td>${r.exam_name} (শ্রেণি ${r.class_name || '৮ম'})</td>
+                          <td style="text-align:center;font-weight:700;">${r.roll_no}</td>
+                          <td><b>${r.name_bn}</b></td>
+                          <td style="text-align:center;font-weight:700;">${r.scholarship_grade}</td>
+                          <td style="text-align:center;">${r.marks || '—'}</td>
+                        </tr>
+                      `).join('');
+                      printExamReport('সরকারি বৃত্তি পরীক্ষার ফলাফল তালিকা', '<th>ক্র.</th><th>শিক্ষাবর্ষ</th><th>পরীক্ষা ও শ্রেণি</th><th>রোল</th><th>শিক্ষার্থীর নাম</th><th>বৃত্তির ধরন</th><th>নম্বর</th>', rows);
+                    }}
+                  >
+                    🖨️ প্রিন্ট
+                  </button>
+                </div>
+              </div>
+
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>শিক্ষাবর্ষ</th>
+                      <th>পরীক্ষা ও শ্রেণি</th>
+                      <th>রোল</th>
+                      <th>শিক্ষার্থীর নাম</th>
+                      <th>বৃত্তির ধরন</th>
+                      <th>নম্বর</th>
+                      <th>কাজ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {govtScholarshipResults
+                      .filter(r => {
+                        if (gsGradeFilter !== 'all' && !String(r.scholarship_grade || '').includes(gsGradeFilter)) return false;
+                        if (!gsSearch) return true;
+                        return [r.name_bn, r.roll_no, r.exam_name, r.year].filter(Boolean).join(' ').toLowerCase().includes(gsSearch.toLowerCase());
+                      })
+                      .map(item => (
+                        <tr key={item.id}>
+                          <td style={{ fontWeight: 700 }}>{item.year}</td>
+                          <td>
+                            <b>{item.exam_name}</b>
+                            <br /><small>শ্রেণি: {item.class_name}</small>
+                          </td>
+                          <td style={{ fontWeight: 800 }}>{item.roll_no}</td>
+                          <td><b>{item.name_bn}</b></td>
+                          <td><span className="badge">{item.scholarship_grade}</span></td>
+                          <td>{item.marks || '—'}</td>
+                          <td>
+                            <button type="button" className="mini" onClick={() => { setEditingGsId(item.id); setGsForm({ ...initialGsForm(), ...item }); }}>সম্পাদনা</button>{' '}
+                            <button
+                              type="button"
+                              className="mini"
+                              style={{ color: '#dc2626' }}
+                              onClick={() => {
+                                if (confirm(`আপনি কি ${item.name_bn} এর সরকারি বৃত্তির রেকর্ডটি মুছতে চান?`)) {
+                                  const up = govtScholarshipResults.filter(x => x.id !== item.id);
+                                  setGovtScholarshipResults(up);
+                                  saveStoredGovtScholarshipResults(up);
+                                  showToast('✓ রেকর্ডটি মুছে ফেলা হয়েছে');
+                                }
+                              }}
+                            >
+                              মুছুন
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    {!govtScholarshipResults.length && (
+                      <tr><td colSpan="7" style={{ textAlign: 'center', padding: '18px', color: '#64748b' }}>এখনো কোনো সরকারি বৃত্তি পরীক্ষার ফলাফল যোগ করা হয়নি। বামপাশের ফর্ম থেকে যুক্ত করুন।</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: এসএসসি পরীক্ষার ফলাফল (বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা শাখা ভিত্তিক) */}
       {activeTab === 'public_exams' && (
         <div style={{ display: 'grid', gap: '20px' }}>
           {/* Form */}
@@ -1859,7 +2248,7 @@ export function ResultMasterAdminPanel({
             <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', borderBottom: '1.5px solid #e2e8f0', paddingBottom: '10px', flexWrap: 'wrap', gap: '10px' }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: 800, color: '#0f766e', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {editingPubId ? '✏️ বিভাগভিত্তিক পাবলিক ফলাফল সম্পাদনা' : '🏛️ নতুন পাবলিক পরীক্ষা (SSC) বিভাগভিত্তিক ফলাফল এন্ট্রি'}
+                  {editingPubId ? '✏️ এসএসসি পরীক্ষার বিভাগভিত্তিক ফলাফল সম্পাদনা' : '🏛️ নতুন এসএসসি পরীক্ষার বিভাগভিত্তিক ফলাফল এন্ট্রি'}
                 </h2>
                 <small style={{ color: '#64748b', fontSize: '12px' }}>বিজ্ঞান বিভাগ, মানবিক বিভাগ ও ব্যবসায় শিক্ষা শাখার সুনির্দিষ্ট ফলাফল ও গ্রেড পয়েন্ট ভিত্তিক এন্ট্রি করুন</small>
               </div>
@@ -2066,7 +2455,7 @@ export function ResultMasterAdminPanel({
                   className="btn"
                   style={{ background: '#0f766e', color: '#ffffff', fontWeight: 800, padding: '10px 24px', fontSize: '13.5px', borderRadius: '6px', cursor: 'pointer', boxShadow: '0 2px 4px rgba(15,118,110,0.2)' }}
                 >
-                  {editingPubId ? '✓ বিভাগভিত্তিক ফলাফল আপডেট করুন' : '🏛️ বিভাগভিত্তিক পাবলিক ফলাফল সংরক্ষণ করুন'}
+                  {editingPubId ? '✓ বিভাগভিত্তিক ফলাফল আপডেট করুন' : '🏛️ এসএসসি পরীক্ষার বিভাগভিত্তিক ফলাফল সংরক্ষণ করুন'}
                 </button>
               </div>
             </form>
@@ -2077,7 +2466,7 @@ export function ResultMasterAdminPanel({
             <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px', borderBottom: '1.5px solid #e2e8f0', paddingBottom: '10px' }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: '16.5px', fontWeight: 800, color: '#0f766e' }}>
-                  📜 বিগত বছরের পাবলিক পরীক্ষার (SSC) বিভাগভিত্তিক ঐতিহাসিক ফলাফল
+                  📜 বিগত বছরের এসএসসি পরীক্ষার বিভাগভিত্তিক ঐতিহাসিক ফলাফল
                 </h2>
                 <span style={{ fontSize: '12px', color: '#64748b' }}>মোট সংরক্ষিত সেশন: {publicExams.length} টি</span>
               </div>
@@ -2124,7 +2513,7 @@ export function ResultMasterAdminPanel({
                           className="mini"
                           style={{ background: '#fee2e2', color: '#dc2626', border: '1px solid #fca5a5', padding: '5px 10px', borderRadius: '5px', fontWeight: 600, cursor: 'pointer', fontSize: '11.5px' }}
                           onClick={() => {
-                            if (confirm(`আপনি কি ${norm.year} সালের পাবলিক পরীক্ষার রেকর্ডটি মুছতে চান?`)) {
+                            if (confirm(`আপনি কি ${norm.year} সালের এসএসসি পরীক্ষার রেকর্ডটি মুছতে চান?`)) {
                               const up = publicExams.filter(x => x.id !== item.id);
                               setPublicExams(up);
                               saveStoredPublicExamResults(up);

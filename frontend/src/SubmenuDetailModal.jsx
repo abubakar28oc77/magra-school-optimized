@@ -115,6 +115,7 @@ import {
   getStoredAnnualResults,
   getStoredPreTestResults,
   getStoredTestResults,
+  getStoredGovtScholarshipResults,
   getStoredPublicExamResults,
   normalizePublicExamRecord,
   calculateRecordTotals,
@@ -219,7 +220,7 @@ function PublicExamResultsView() {
           <span>স্মারক নং: মপাউউবি/এসএসসি/${norm.year}/০১</span>
           <span>তারিখ: ....................</span>
         </div>
-        <div class="order-title">পাবলিক পরীক্ষা (এসএসসি) বিভাগভিত্তিক ফলাফল বিবরণী</div>
+        <div class="order-title">এসএসসি পরীক্ষার বিভাগভিত্তিক ফলাফল বিবরণী</div>
         <div class="order-sub">পরীক্ষা: <b>${norm.exam_name}</b> | শিক্ষাবর্ষ: <b>${norm.year}</b> | শিক্ষা বোর্ড: <b>${norm.board}</b></div>
 
         <table>
@@ -262,7 +263,7 @@ function PublicExamResultsView() {
     <div className="submenu-content">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
         <div className="modal-hero-badge" style={{ margin: 0, background: '#f0fdfa', color: '#0f766e', border: '1px solid #99f6e4' }}>
-          🏛️ পাবলিক পরীক্ষার (এসএসসি) বিভাগভিত্তিক ফলাফল ও পরিসংখ্যান
+          🏛️ এসএসসি পরীক্ষার বিভাগভিত্তিক ফলাফল ও পরিসংখ্যান
         </div>
         {norm && (
           <button
@@ -456,7 +457,7 @@ function PublicExamResultsView() {
       {/* Historical Summary Table for all years */}
       <div style={{ marginTop: '20px' }}>
         <div style={{ fontWeight: 800, fontSize: '13px', color: '#334155', marginBottom: '8px' }}>
-          🏛️ বিগত বছরসমূহের পাবলিক পরীক্ষা (এসএসসি) সংক্ষিপ্ত তুলনামূলক চিত্র:
+          🏛️ বিগত বছরসমূহের এসএসসি পরীক্ষার সংক্ষিপ্ত তুলনামূলক চিত্র:
         </div>
         <table className="modal-table">
           <thead>
@@ -5489,14 +5490,14 @@ function renderTeacherEducationTable(teacher, themeColor = '#047857', badgeBg = 
       );
     }
 
-    // 4.0 পাবলিক পরীক্ষার ফলাফল সরাসরি ম্যাচিং (Direct catch for Public Exam Results)
+    // 4.0 এসএসসি পরীক্ষার ফলাফল সরাসরি ম্যাচিং (Direct catch for SSC Exam Results)
     if (
       menuKey === 'public.nav.results.public_exams' ||
       menuKey === 'public_exams' ||
       (typeof menuKey === 'string' && menuKey.includes('public_exam')) ||
-      (typeof title === 'string' && title.includes('পাবলিক পরীক্ষা'))
+      (typeof title === 'string' && (title.includes('এসএসসি পরীক্ষা') || title.includes('পাবলিক পরীক্ষা')))
     ) {
-      if (!isResultFeatureEnabled(menuKey)) {
+      if (!isResultFeatureEnabled('public.nav.results.public_exams')) {
         return renderUnpublishedNotice();
       }
       return <PublicExamResultsView />;
@@ -5902,7 +5903,192 @@ function renderTeacherEducationTable(teacher, themeColor = '#047857', badgeBg = 
         );
       }
 
-      // 4.6 পাবলিক পরীক্ষার ফলাফল (SSC ও JSC আর্কাইভ) — বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা শাখা ভিত্তিক
+      // 4.6 সরকারি বৃত্তি পরীক্ষার ফলাফল
+      if (menuKey === 'public.nav.results.govt_scholarship' || (typeof title === 'string' && title.includes('সরকারি বৃত্তি পরীক্ষার ফলাফল'))) {
+        const gsList = getStoredGovtScholarshipResults();
+        const yearOptions = Array.from(new Set(gsList.map(r => r.year).filter(Boolean)));
+        const filteredGs = gsList.filter(item => {
+          if (filterClass !== 'all' && String(item.year || '') !== filterClass) return false;
+          if (filterGroup !== 'all' && !String(item.scholarship_grade || '').includes(filterGroup)) return false;
+          if (!searchQuery) return true;
+          return [item.name_bn, item.roll_no, item.exam_name, item.class_name, item.scholarship_grade, item.father_name, item.board, item.remarks]
+            .filter(Boolean).join(' ').toLowerCase().includes(searchQuery.toLowerCase());
+        });
+
+        const talentCount = filteredGs.filter(x => String(x.scholarship_grade || '').includes('ট্যালেন্ট')).length;
+        const generalCount = filteredGs.filter(x => !String(x.scholarship_grade || '').includes('ট্যালেন্ট')).length;
+
+        const handlePrintGovtScholarship = () => {
+          const w = window.open('', '_blank', 'width=1000,height=850');
+          if (!w) return;
+          const rows = filteredGs.map((r, i) => `
+            <tr>
+              <td style="text-align:center;">${i + 1}</td>
+              <td style="text-align:center;font-weight:700;">${r.year || '—'}</td>
+              <td><b>${r.exam_name || 'সরকারি বৃত্তি পরীক্ষা'}</b><br><small>শ্রেণি: ${r.class_name || '৮ম'}</small></td>
+              <td style="text-align:center;font-weight:800;">${r.roll_no || '—'}</td>
+              <td><b>${r.name_bn || '—'}</b>${r.father_name ? `<br><small>পিতা: ${r.father_name}</small>` : ''}</td>
+              <td style="text-align:center;font-weight:800;color:${String(r.scholarship_grade || '').includes('ট্যালেন্ট') ? '#b45309' : '#0369a1'};">${r.scholarship_grade || 'সাধারণ গ্রেড'}</td>
+              <td style="text-align:center;">${r.marks || '—'}${r.merit_pos ? `<br><small>মেধাক্রম: ${r.merit_pos}</small>` : ''}</td>
+              <td>${r.remarks || r.board || '—'}</td>
+            </tr>
+          `).join('');
+          w.document.write(`
+            <!DOCTYPE html><html lang="bn"><head><meta charset="utf-8"><title>সরকারি বৃত্তি পরীক্ষার ফলাফল</title>
+            <style>
+              @page { size: A4 portrait; margin: 12mm 14mm; }
+              body { font-family: 'SolaimanLipi', 'Kalpurush', 'Nikosh', Arial, sans-serif; color: #0f172a; margin: 0; padding: 10px; font-size: 12.5px; }
+              ${SCHOOL_PAD_STYLES}
+              .doc-title { text-align: center; font-size: 17px; font-weight: 900; margin: 10px 0 4px; color: #0f766e; }
+              .doc-sub { text-align: center; font-size: 12px; color: #475569; margin-bottom: 12px; }
+              table { width: 100%; border-collapse: collapse; }
+              th, td { border: 1px solid #1e293b; padding: 6px 7px; vertical-align: middle; }
+              th { background: #f1f5f9; font-weight: 800; text-align: center; }
+              .signs { margin-top: 48px; display: flex; justify-content: space-between; font-weight: 700; font-size: 12px; text-align: center; }
+              .sign-box { border-top: 1px dashed #0f172a; padding-top: 5px; width: 170px; }
+            </style></head><body>
+            ${SCHOOL_PAD_HEADER_HTML}
+            <div class="doc-title">🏆 সরকারি বৃত্তি পরীক্ষার ফলাফল বিবরণী</div>
+            <div class="doc-sub">মোট বৃত্তিপ্রাপ্ত শিক্ষার্থী: <b>${filteredGs.length} জন</b> | ট্যালেন্টপুল: <b>${talentCount} জন</b> | সাধারণ গ্রেড: <b>${generalCount} জন</b></div>
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:36px;">ক্র.</th>
+                  <th>শিক্ষাবর্ষ</th>
+                  <th>পরীক্ষার নাম ও শ্রেণি</th>
+                  <th>রোল নং</th>
+                  <th>শিক্ষার্থীর নাম</th>
+                  <th>বৃত্তির ধরন</th>
+                  <th>নম্বর / মেধাক্রম</th>
+                  <th>বোর্ড / মন্তব্য</th>
+                </tr>
+              </thead>
+              <tbody>${rows || '<tr><td colspan="8" style="text-align:center;padding:14px;">কোনো রেকর্ড পাওয়া যায়নি।</td></tr>'}</tbody>
+            </table>
+            <div class="signs">
+              <div><div class="sign-box">প্রস্তুতকারীর স্বাক্ষর</div></div>
+              <div><div class="sign-box">আহ্বায়ক (পরীক্ষা কমিটি)</div></div>
+              <div><div class="sign-box">প্রধান শিক্ষকের স্বাক্ষর ও সিল</div></div>
+            </div>
+            <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };</script>
+            </body></html>
+          `);
+          w.document.close();
+        };
+
+        return (
+          <div className="submenu-content">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+              <div>
+                <div className="modal-hero-badge" style={{ margin: 0, background: '#fef3c7', color: '#92400e', border: '1px solid #fcd34d' }}>
+                  🏆 সরকারি বৃত্তি পরীক্ষার ফলাফল ও মেধা তালিকা ({filteredGs.length} জন)
+                </div>
+                <small style={{ color: '#92400e', fontWeight: 700, display: 'block', marginTop: '4px' }}>
+                  * ট্যালেন্টপুল (মেধাবৃত্তি) ও সাধারণ গ্রেডে বৃত্তিপ্রাপ্ত শিক্ষার্থীদের সরকারি ফলাফল বিবরণী
+                </small>
+              </div>
+              {filteredGs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handlePrintGovtScholarship}
+                  style={{
+                    background: '#0284c7', color: '#ffffff', border: 'none', padding: '7px 14px',
+                    borderRadius: '6px', fontWeight: 700, fontSize: '12.5px', cursor: 'pointer'
+                  }}
+                >
+                  🖨️ প্রিন্ট / PDF ডাউনলোড
+                </button>
+              )}
+            </div>
+
+            <div className="info-stats-grid" style={{ marginBottom: '14px' }}>
+              <div className="info-stat-card" style={{ borderLeft: '4px solid #047857' }}>
+                <b>{filteredGs.length} জন</b>
+                <span>মোট বৃত্তিপ্রাপ্ত</span>
+              </div>
+              <div className="info-stat-card" style={{ borderLeft: '4px solid #d97706' }}>
+                <b>{talentCount} জন</b>
+                <span>ট্যালেন্টপুল (মেধাবৃত্তি)</span>
+              </div>
+              <div className="info-stat-card" style={{ borderLeft: '4px solid #0284c7' }}>
+                <b>{generalCount} জন</b>
+                <span>সাধারণ গ্রেড বৃত্তি</span>
+              </div>
+            </div>
+
+            <div className="filter-bar-modal" style={{ display: 'flex', gap: '8px', marginBottom: '14px', flexWrap: 'wrap' }}>
+              <input
+                placeholder="শিক্ষার্থীর নাম / রোল / পরীক্ষার নাম খুঁজুন..."
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                style={{ flex: 1, minWidth: '200px' }}
+              />
+              <select value={filterClass} onChange={e => setFilterClass(e.target.value)}>
+                <option value="all">📅 সকল শিক্ষাবর্ষ</option>
+                {yearOptions.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+              <select value={filterGroup} onChange={e => setFilterGroup(e.target.value)}>
+                <option value="all">🏅 সকল বৃত্তির ধরন</option>
+                <option value="ট্যালেন্ট">ট্যালেন্টপুল (মেধাবৃত্তি)</option>
+                <option value="সাধারণ">সাধারণ গ্রেড</option>
+              </select>
+            </div>
+
+            <table className="modal-table">
+              <thead>
+                <tr>
+                  <th>শিক্ষাবর্ষ</th>
+                  <th>পরীক্ষার নাম ও শ্রেণি</th>
+                  <th>রোল নং</th>
+                  <th>শিক্ষার্থীর নাম</th>
+                  <th>বৃত্তির ধরন</th>
+                  <th>প্রাপ্ত নম্বর / মেধাক্রম</th>
+                  <th>বোর্ড / মন্তব্য</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredGs.map(item => (
+                  <tr key={item.id}>
+                    <td style={{ fontWeight: 800 }}>{item.year || '—'}</td>
+                    <td>
+                      <b>{item.exam_name}</b>
+                      <small style={{ display: 'block', color: '#64748b' }}>শ্রেণি: {item.class_name || '৮ম'}</small>
+                    </td>
+                    <td style={{ fontWeight: 800 }}>{item.roll_no}</td>
+                    <td>
+                      <b>{item.name_bn}</b>
+                      {item.father_name && <small style={{ display: 'block', color: '#64748b' }}>পিতা: {item.father_name}</small>}
+                    </td>
+                    <td>
+                      <span style={{
+                        background: String(item.scholarship_grade || '').includes('ট্যালেন্ট') ? '#fef3c7' : '#e0f2fe',
+                        color: String(item.scholarship_grade || '').includes('ট্যালেন্ট') ? '#92400e' : '#0369a1',
+                        padding: '3px 8px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 800
+                      }}>
+                        {item.scholarship_grade}
+                      </span>
+                    </td>
+                    <td>
+                      <b>{item.marks || '—'}</b>
+                      {item.merit_pos && <small style={{ display: 'block', color: '#047857' }}>মেধাক্রম: #{item.merit_pos}</small>}
+                    </td>
+                    <td><small>{item.remarks || item.board || '—'}</small></td>
+                  </tr>
+                ))}
+                {!filteredGs.length && (
+                  <tr>
+                    <td colSpan={7} style={{ textAlign: 'center', padding: '18px', color: '#64748b' }}>
+                      কোনো সরকারি বৃত্তি পরীক্ষার ফলাফল এখনো এন্ট্রি/প্রকাশ করা হয়নি।
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        );
+      }
+
+      // 4.7 এসএসসি পরীক্ষার ফলাফল — বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা শাখা ভিত্তিক
       return <PublicExamResultsView />;
     }
 

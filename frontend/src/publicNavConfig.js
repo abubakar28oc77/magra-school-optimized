@@ -55,7 +55,8 @@ export const publicNavConfig = [
   ['public.nav.results.annual','বার্ষিক পরীক্ষার ফলাফল','#annual-results'],
   ['public.nav.results.pre_test','প্রাক-নির্বাচনী পরীক্ষার ফলাফল','#pre-test-results'],
   ['public.nav.results.test','নির্বাচনী পরীক্ষার ফলাফল','#test-results'],
-  ['public.nav.results.public_exams','পাবলিক পরীক্ষার ফলাফল','#public-exam-results']
+  ['public.nav.results.govt_scholarship','সরকারি বৃত্তি পরীক্ষার ফলাফল','#govt-scholarship-results'],
+  ['public.nav.results.public_exams','এসএসসি পরীক্ষার ফলাফল','#public-exam-results']
  ]},
  {key:'public.nav.guide',label:'শিক্ষার্থীর গাইড',children:[
   ['public.nav.guide.class_routine','ক্লাস রুটিন','#class-routine'],
