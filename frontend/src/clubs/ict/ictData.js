@@ -1,5 +1,6 @@
 // LocalStorage Keys
 export const ICT_PANEL_KEY = 'magra_ict_club_panel_v1';
+export const ICT_OBJECTIVES_KEY = 'magra_ict_club_objectives_v1';
 export const ICT_EXEC_KEY = 'magra_ict_club_exec_v1';
 export const ICT_ACTIVITIES_KEY = 'magra_ict_activities_v1';
 export const ICT_QUARTERLY_KEY = 'magra_ict_quarterly_plans_v1';
@@ -17,8 +18,8 @@ export const DEFAULT_PANEL = {
     {
       id: 'coord-1',
       teacherId: 'T06',
-      name: 'মোঃ আবুবকর সিদ্দিক',
-      designation: 'সহকারী শিক্ষক (কম্পিউটার/আইসিটি)',
+      name: 'মুহাম্মদ আবুবকর সিদ্দিক',
+      designation: 'সিনিয়র শিক্ষক (আইসিটি)',
       role: 'প্রধান সমন্বয়ক (আইসিটি ও প্রোগ্রামিং)',
       phone: '01710-689846'
     },
@@ -57,15 +58,29 @@ export const DEFAULT_PANEL = {
     teacherId: 'T08',
     name: 'মোঃ হাবিবুর রহমান',
     designation: 'সিনিয়র শিক্ষক (গণিত ও বিজ্ঞান)',
-    role: 'বিচারক (কোডিং লজিক ও অ্যালগরিদম)'
+    role: 'বিচারক'
   },
   judge2: {
     teacherId: 'T14',
     name: 'মোঃ রফিকুল ইসলাম',
     designation: 'সহকারী শিক্ষক (ভৌত বিজ্ঞান)',
-    role: 'বিচারক (প্রযুক্তি মডেল ও ডিজিটাল উদ্ভাবন)'
+    role: 'বিচারক'
   }
 };
+
+// Default Club Objectives (Editable/Deletable/Addable)
+export const DEFAULT_OBJECTIVES = [
+  { id: 'obj-1', icon: '💻', title: 'তথ্য ও যোগাযোগ প্রযুক্তিতে দক্ষতা', text: 'শিক্ষার্থীদের তথ্য ও যোগাযোগ প্রযুক্তিতে দক্ষ করে গড়ে তোলা।' },
+  { id: 'obj-2', icon: '🖥️', title: 'বাস্তব ব্যবহারিক জ্ঞানার্জন', text: 'কম্পিউটার ও ডিজিটাল প্রযুক্তি ব্যবহারে বাস্তব জ্ঞান অর্জনের সুযোগ সৃষ্টি করা।' },
+  { id: 'obj-3', icon: '🐍', title: 'প্রোগ্রামিং ও কোডিংয়ে আগ্রহ', text: 'প্রোগ্রামিং ও কোডিংয়ের প্রতি আগ্রহ তৈরি করা।' },
+  { id: 'obj-4', icon: '💡', title: 'ডিজিটাল সৃজনশীলতা ও উদ্ভাবন', text: 'শিক্ষার্থীদের ডিজিটাল সৃজনশীলতা ও উদ্ভাবনী শক্তি বৃদ্ধি করা।' },
+  { id: 'obj-5', icon: '🌐', title: 'নিরাপদ ও দায়িত্বশীল ইন্টারনেট', text: 'ইন্টারনেটের নিরাপদ ও দায়িত্বশীল ব্যবহার শেখানো।' },
+  { id: 'obj-6', icon: '🛡️', title: 'সাইবার নিরাপত্তা ও শিষ্টাচার', text: 'সাইবার নিরাপত্তা, ডিজিটাল গোপনীয়তা ও অনলাইন শিষ্টাচার সম্পর্কে সচেতন করা।' },
+  { id: 'obj-7', icon: '🤖', title: 'AI ও রোবটিক্সের সাথে পরিচিতকরণ', text: 'কৃত্রিম বুদ্ধিমত্তা (AI), রোবটিক্স ও আধুনিক প্রযুক্তির সঙ্গে পরিচিত করা।' },
+  { id: 'obj-8', icon: '🎨', title: 'ডিজিটাল কনটেন্ট ও ওয়েব নির্মাণ', text: 'ডিজিটাল কনটেন্ট, ওয়েবসাইট ও মাল্টিমিডিয়া তৈরির দক্ষতা গড়ে তোলা।' },
+  { id: 'obj-9', icon: '📚', title: 'শিক্ষার মান উন্নয়নে প্রযুক্তির প্রয়োগ', text: 'প্রযুক্তিকে শিক্ষার মান উন্নয়নে কাজে লাগানো।' },
+  { id: 'obj-10', icon: '🚀', title: 'ভবিষ্যৎ কর্মজীবনের প্রস্তুতি', text: 'শিক্ষার্থীদের ভবিষ্যৎ প্রযুক্তিনির্ভর কর্মজীবনের জন্য প্রস্তুত করা।' }
+];
 
 // Default Executive Committee (7 Executive Posts + Multiple General Members)
 export const DEFAULT_EXEC = {

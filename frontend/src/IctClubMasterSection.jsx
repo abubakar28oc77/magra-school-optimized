@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   MOCK_TEACHERS,
+  MOCK_STUDENTS,
   PHOTO_HEAD_TEACHER,
   PHOTO_PRESIDENT,
   getTeacherPhoto,
@@ -11,8 +12,134 @@ import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
 
 const toBn = n => String(n ?? '').replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
 
+const normalizeClassBn = (cls) => {
+  const s = String(cls ?? '').trim();
+  if (s === '6' || s.startsWith('৬')) return '৬ষ্ঠ';
+  if (s === '7' || s.startsWith('৭')) return '৭ম';
+  if (s === '8' || s.startsWith('৮')) return '৮ম';
+  if (s === '9' || s.startsWith('৯')) return '৯ম';
+  if (s === '10' || s.startsWith('১০')) return '১০ম';
+  return s || '৮ম';
+};
+
+const normalizeSectionForClub = (rawSec, clsBn) => {
+  const s = String(rawSec ?? '').trim();
+  const isNineOrTen = clsBn === '৯ম' || clsBn === '১০ম';
+  if (isNineOrTen) {
+    if (s.includes('বিজ্ঞান') || s.toLowerCase().includes('sci')) return 'বিজ্ঞান';
+    if (s.includes('মানবিক') || s.toLowerCase().includes('hum')) return 'মানবিক';
+    if (s.includes('ব্যবসায়') || s.includes('বাণিজ্য') || s.toLowerCase().includes('com') || s.toLowerCase().includes('bus')) return 'ব্যবসায় শিক্ষা';
+    if (s.includes('খ') || s.toUpperCase() === 'B') return 'শাখা খ';
+    return 'বিজ্ঞান';
+  }
+  if (s.includes('খ') || s.toUpperCase() === 'B') return 'শাখা খ';
+  if (s.includes('সাধারণ')) return 'সাধারণ';
+  return 'শাখা ক';
+};
+
+const formatIctTeacherDesignation = (item) => {
+  if (!item) return '';
+  const name = String(item.name_bn || item.name || '').trim();
+  const desig = String(item.designation || '').trim();
+  const subj = String(item.subject || '').trim();
+  if (
+    (name.includes('আবুবকর') || subj.includes('আইসিটি')) &&
+    (desig === 'সিনিয়র শিক্ষক' || desig === 'সহকারী শিক্ষক (কম্পিউটার/আইসিটি)' || !desig)
+  ) {
+    return 'সিনিয়র শিক্ষক (আইসিটি)';
+  }
+  return desig || 'সহকারী শিক্ষক';
+};
+
+const stripJudgeOrdinal = (roleText) => {
+  const cleaned = String(roleText || '').replace(/\s*\([১২৩][ময়]?\)\s*/g, '').trim();
+  return cleaned || 'বিচারক';
+};
+
+function StudentEntryPicker({ students = [], onSelect, accentColor = '#0284c7' }) {
+  const [clsFilter, setClsFilter] = useState('all');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const filtered = students.filter(s => {
+    if (!s) return false;
+    const clsBn = normalizeClassBn(s.class_name);
+    if (clsFilter !== 'all' && clsBn !== clsFilter) return false;
+    if (searchTerm.trim()) {
+      const q = searchTerm.trim().toLowerCase();
+      const nm = `${s.name_bn || ''} ${s.name_en || ''} ${s.roll_no || ''} ${s.student_id || ''}`.toLowerCase();
+      return nm.includes(q);
+    }
+    return true;
+  });
+
+  return (
+    <div style={{
+      background: '#f0f9ff',
+      border: `1.5px solid #bae6fd`,
+      borderRadius: '8px',
+      padding: '10px 12px',
+      marginBottom: '12px'
+    }}>
+      <div style={{ fontSize: '12px', fontWeight: 800, color: accentColor, marginBottom: '6px' }}>
+        🎓 শিক্ষার্থী এন্ট্রি ফরম থেকে সরাসরি শিক্ষার্থী সিলেক্ট করুন:
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '6px', marginBottom: '6px' }}>
+        <select
+          value={clsFilter}
+          onChange={e => setClsFilter(e.target.value)}
+          style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', background: '#fff' }}
+        >
+          <option value="all">সকল শ্রেণি</option>
+          <option value="৬ষ্ঠ">৬ষ্ঠ শ্রেণি</option>
+          <option value="৭ম">৭ম শ্রেণি</option>
+          <option value="৮ম">৮ম শ্রেণি</option>
+          <option value="৯ম">৯ম শ্রেণি</option>
+          <option value="১০ম">১০ম শ্রেণি</option>
+        </select>
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={e => setSearchTerm(e.target.value)}
+          placeholder="নাম বা রোল লিখে খুঁজুন..."
+          style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }}
+        />
+      </div>
+      <select
+        value=""
+        onChange={e => {
+          const idx = Number(e.target.value);
+          if (Number.isNaN(idx) || !filtered[idx]) return;
+          const st = filtered[idx];
+          const clsBn = normalizeClassBn(st.class_name);
+          const secNorm = normalizeSectionForClub(st.department || st.section || st.group_name, clsBn);
+          onSelect({
+            name: st.name_bn || st.name_en || '',
+            class: clsBn,
+            section: secNorm,
+            roll: toBn(st.roll_no ?? ''),
+            phone: st.guardian_phone || st.phone || st.father_mobile || st.mother_mobile || st.emergency_phone || ''
+          });
+        }}
+        style={{ width: '100%', padding: '7px 10px', borderRadius: '6px', border: '1px solid #7dd3fc', fontSize: '12.5px', background: '#fff', fontWeight: 600 }}
+      >
+        <option value="">-- {toBn(filtered.length)} জন শিক্ষার্থীর তালিকা থেকে সিলেক্ট করুন --</option>
+        {filtered.slice(0, 200).map((s, idx) => {
+          const clsBn = normalizeClassBn(s.class_name);
+          const sec = s.department || s.section || s.group_name || '';
+          return (
+            <option key={s.id || s.student_id || idx} value={idx}>
+              {s.name_bn || s.name_en} — {clsBn}{sec ? ` (${sec})` : ''}, রোল: {toBn(s.roll_no ?? '—')}
+            </option>
+          );
+        })}
+      </select>
+    </div>
+  );
+}
+
 import {
   ICT_PANEL_KEY,
+  ICT_OBJECTIVES_KEY,
   ICT_EXEC_KEY,
   ICT_ACTIVITIES_KEY,
   ICT_QUARTERLY_KEY,
@@ -24,6 +151,7 @@ import {
   ICT_PROJECTS_KEY,
   ICT_ACHIEVEMENTS_KEY,
   DEFAULT_PANEL,
+  DEFAULT_OBJECTIVES,
   DEFAULT_EXEC,
   REGULAR_ACTIVITIES,
   QUARTERLY_PLANS,
@@ -97,11 +225,40 @@ export function IctClubMasterSection({
   const resolvedPresidentPhoto = leadershipInfo.president?.photo || PHOTO_PRESIDENT;
   const resolvedHeadPhoto = leadershipInfo.head?.photo || PHOTO_HEAD_TEACHER;
 
+  const normalizePanelData = (rawPanel) => {
+    if (!rawPanel) return DEFAULT_PANEL;
+    return {
+      ...rawPanel,
+      coordinators: (rawPanel.coordinators || DEFAULT_PANEL.coordinators).map((c, idx) => ({
+        ...c,
+        designation: idx === 0 && (c.name || '').includes('আবুবকর')
+          ? formatIctTeacherDesignation(c)
+          : formatIctTeacherDesignation(c)
+      })),
+      judge1: rawPanel.judge1 ? { ...rawPanel.judge1, role: stripJudgeOrdinal(rawPanel.judge1.role) } : DEFAULT_PANEL.judge1,
+      judge2: rawPanel.judge2 ? { ...rawPanel.judge2, role: stripJudgeOrdinal(rawPanel.judge2.role) } : DEFAULT_PANEL.judge2
+    };
+  };
+
+  // Students List from Student Entry Store
+  const [allStudents, setAllStudents] = useState([]);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('magra_db_students');
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed) && parsed.length) {
+        setAllStudents(parsed);
+        return;
+      }
+    } catch {}
+    setAllStudents(Array.isArray(MOCK_STUDENTS) ? MOCK_STUDENTS : []);
+  }, []);
+
   // Panel State (Coordinators & Judges)
   const [panelData, setPanelData] = useState(() => {
     try {
       const raw = localStorage.getItem(ICT_PANEL_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) return normalizePanelData(JSON.parse(raw));
     } catch {}
     return DEFAULT_PANEL;
   });
@@ -111,6 +268,27 @@ export function IctClubMasterSection({
       localStorage.setItem(ICT_PANEL_KEY, JSON.stringify(updated));
     } catch {}
   };
+
+  // Objectives State (Editable / Deletable / Addable)
+  const [objectives, setObjectives] = useState(() => {
+    try {
+      const raw = localStorage.getItem(ICT_OBJECTIVES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return DEFAULT_OBJECTIVES;
+  });
+
+  const persistObjectives = (updated) => {
+    try {
+      localStorage.setItem(ICT_OBJECTIVES_KEY, JSON.stringify(updated));
+    } catch {}
+  };
+
+  const [editingObjective, setEditingObjective] = useState(null); // { isNew?: boolean, id?: string }
+  const [objectiveForm, setObjectiveForm] = useState({ id: '', icon: '🎯', title: '', text: '' });
 
   // Executive Committee State
   const [execData, setExecData] = useState(() => {
@@ -616,13 +794,13 @@ export function IctClubMasterSection({
             <tr>
               <td style="text-align:center;font-weight:700;">২.</td>
               <td><b>${panelData.judge1?.name || '—'}</b><br><small style="color:#64748b;">${panelData.judge1?.designation || 'সিনিয়র শিক্ষক'}</small></td>
-              <td style="color:#0369a1;font-weight:700;">${panelData.judge1?.role || 'বিচারক (১ম)'}</td>
+              <td style="color:#0369a1;font-weight:700;">${stripJudgeOrdinal(panelData.judge1?.role)}</td>
               <td style="text-align:center;">লজিক, অ্যালগরিদম ও সময়ানুবর্তিতা</td>
             </tr>
             <tr>
               <td style="text-align:center;font-weight:700;">৩.</td>
               <td><b>${panelData.judge2?.name || '—'}</b><br><small style="color:#64748b;">${panelData.judge2?.designation || 'সহকারী শিক্ষক'}</small></td>
-              <td style="color:#0369a1;font-weight:700;">${panelData.judge2?.role || 'বিচারক (২য়)'}</td>
+              <td style="color:#0369a1;font-weight:700;">${stripJudgeOrdinal(panelData.judge2?.role)}</td>
               <td style="text-align:center;">উদ্ভাবন, UI ডিজাইন ও বাস্তব উপযোগিতা</td>
             </tr>
           </tbody>
@@ -663,7 +841,7 @@ export function IctClubMasterSection({
       { role: 'সাংগঠনিক সম্পাদক', data: execData.organizingSecretary },
       { role: 'প্রচার ও প্রকাশনা সম্পাদক', data: execData.publicitySecretary },
       { role: 'অর্থ সম্পাদক', data: execData.financeSecretary }
-    ];
+    ].filter(p => p.data && !p.data.isDeleted);
 
     const postRows = posts.map((p, i) => `
       <tr>
@@ -1463,7 +1641,7 @@ export function IctClubMasterSection({
       id: 'coord-' + Date.now(),
       teacherId: t.id || t.employee_id,
       name: t.name_bn || t.name_en,
-      designation: t.designation || 'সহকারী শিক্ষক',
+      designation: formatIctTeacherDesignation(t),
       role: newCoordRole.trim() || 'সহকারী সমন্বয়ক',
       phone: newCoordPhone.trim() || t.phone || '01710-000000'
     };
@@ -1534,13 +1712,69 @@ export function IctClubMasterSection({
       [slot]: {
         teacherId: t.id || t.employee_id,
         name: t.name_bn || t.name_en,
-        designation: t.designation || 'সহকারী শিক্ষক',
-        role: slot === 'chiefJudge' ? 'প্রধান বিচারক (আইসিটি ও কোডিং অলিম্পিয়াড)' : slot === 'judge1' ? 'বিচারক (১ম)' : 'বিচারক (২য়)'
+        designation: formatIctTeacherDesignation(t),
+        role: slot === 'chiefJudge' ? 'প্রধান বিচারক (আইসিটি ও কোডিং অলিম্পিয়াড)' : 'বিচারক'
       }
     };
     setPanelData(updated);
     persistPanel(updated);
     showToast('বিচারক সফলভাবে পরিবর্তন করা হয়েছে!');
+  };
+
+  // Objectives CRUD Handlers
+  const handleOpenAddObjective = () => {
+    setEditingObjective({ isNew: true });
+    setObjectiveForm({ id: '', icon: '🎯', title: '', text: '' });
+  };
+
+  const handleStartEditObjective = (obj) => {
+    setEditingObjective({ isNew: false, id: obj.id });
+    setObjectiveForm({
+      id: obj.id,
+      icon: obj.icon || '🎯',
+      title: obj.title || '',
+      text: obj.text || ''
+    });
+  };
+
+  const handleSaveObjective = (e) => {
+    e.preventDefault();
+    if (!objectiveForm.title.trim() || !objectiveForm.text.trim()) return;
+    if (editingObjective?.isNew) {
+      const newObj = {
+        id: 'obj-' + Date.now(),
+        icon: objectiveForm.icon.trim() || '🎯',
+        title: objectiveForm.title.trim(),
+        text: objectiveForm.text.trim()
+      };
+      const updated = [...objectives, newObj];
+      setObjectives(updated);
+      persistObjectives(updated);
+      showToast('✓ নতুন লক্ষ্য ও উদ্দেশ্য সফলভাবে যুক্ত হয়েছে!');
+    } else {
+      const updated = objectives.map(o =>
+        o.id === editingObjective.id
+          ? {
+              ...o,
+              icon: objectiveForm.icon.trim() || o.icon || '🎯',
+              title: objectiveForm.title.trim(),
+              text: objectiveForm.text.trim()
+            }
+          : o
+      );
+      setObjectives(updated);
+      persistObjectives(updated);
+      showToast('✓ লক্ষ্য ও উদ্দেশ্য সফলভাবে আপডেট হয়েছে!');
+    }
+    setEditingObjective(null);
+  };
+
+  const handleDeleteObjective = (id) => {
+    if (!window.confirm('আপনি কি এই লক্ষ্য ও উদ্দেশ্যটি মুছে ফেলতে চান?')) return;
+    const updated = objectives.filter(o => o.id !== id);
+    setObjectives(updated);
+    persistObjectives(updated);
+    showToast('লক্ষ্য ও উদ্দেশ্য মুছে ফেলা হয়েছে!');
   };
 
   // Add Executive Member
@@ -1621,15 +1855,27 @@ export function IctClubMasterSection({
   // Start Edit Post
   const handleStartEditPost = (postKey, current) => {
     setEditingExecPost(postKey);
-    const postClass = current.class || '১০ম';
+    const postClass = current?.class || '১০ম';
     const defaultSec = (postClass === '৯ম' || postClass === '১০ম') ? 'বিজ্ঞান' : 'শাখা ক';
     setExecEditForm({
-      name: current.name || '',
+      name: current?.name || '',
       class: postClass,
-      section: current.section || defaultSec,
-      roll: current.roll || '',
-      phone: current.phone || ''
+      section: current?.section || defaultSec,
+      roll: current?.roll || '',
+      phone: current?.phone || ''
     });
+  };
+
+  // Delete Executive Post
+  const handleDeleteExecPost = (postKey, roleTitle) => {
+    if (!window.confirm(`আপনি কি কার্যনির্বাহী পরিষদের "${roleTitle}" পদটি তালিকা থেকে মুছে ফেলতে চান?`)) return;
+    const updated = {
+      ...execData,
+      [postKey]: null
+    };
+    setExecData(updated);
+    persistExec(updated);
+    showToast(`"${roleTitle}" পদটি তালিকা থেকে মুছে ফেলা হয়েছে!`);
   };
 
   // Save Edit Post
@@ -2529,8 +2775,10 @@ export function IctClubMasterSection({
                   onError={(e) => { e.target.src = getTeacherPhoto(null); }}
                 />
                 <div>
-                  <h4 style={{ margin: 0, fontSize: '14px', color: '#0f172a' }}>{panelData.coordinators?.[0]?.name || 'মোঃ আবুবকর সিদ্দিক'}</h4>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{panelData.coordinators?.[0]?.designation || 'সহকারী শিক্ষক (কম্পিউটার/আইসিটি)'}</p>
+                  <h4 style={{ margin: 0, fontSize: '14px', color: '#0f172a' }}>{panelData.coordinators?.[0]?.name || 'মুহাম্মদ আবুবকর সিদ্দিক'}</h4>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
+                    {formatIctTeacherDesignation(panelData.coordinators?.[0]) || 'সিনিয়র শিক্ষক (আইসিটি)'}
+                  </p>
                 </div>
               </div>
             </div>
@@ -2555,69 +2803,88 @@ export function IctClubMasterSection({
                 ফিচার ২
               </span>
               <h2 style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: 900, color: '#0369a1' }}>
-                🎯 ক্লাবের মূল লক্ষ্য ও উদ্দেশ্য (১০টি লক্ষ্য)
+                🎯 ক্লাবের মূল লক্ষ্য ও উদ্দেশ্য ({toBn(objectives.length)}টি লক্ষ্য)
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => setIctTab('coordinators')}
-              style={{ background: '#0284c7', color: '#ffffff', border: 'none', padding: '7px 16px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
-            >
-              পরবর্তী ফিচার: সমন্বয়ক ও বিচারক প্যানেল ➔
-            </button>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handleOpenAddObjective}
+                style={{ background: '#16a34a', color: '#ffffff', border: 'none', padding: '7px 15px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                ➕ নতুন লক্ষ্য ও উদ্দেশ্য যুক্ত করুন
+              </button>
+              <button
+                type="button"
+                onClick={() => setIctTab('coordinators')}
+                style={{ background: '#0284c7', color: '#ffffff', border: 'none', padding: '7px 16px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                পরবর্তী ফিচার: সমন্বয়ক ও বিচারক প্যানেল ➔
+              </button>
+            </div>
           </div>
 
           <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '16px', lineHeight: '1.6' }}>
-            মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়ের <b>মগড়া স্কুল আইসিটি ক্লাব</b> শিক্ষার্থীদের আধুনিক বিশ্বের প্রযুক্তিতে দক্ষ, নৈতিক ও সৃষ্টিশীল নাগরিক হিসেবে গড়ে তোলার লক্ষ্যে নিম্নলিখিত ১০টি সুনির্দিষ্ট উদ্দেশ্য নিয়ে পরিচালিত হয়:
+            মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়ের <b>মগড়া স্কুল আইসিটি ক্লাব</b> শিক্ষার্থীদের আধুনিক বিশ্বের প্রযুক্তিতে দক্ষ, নৈতিক ও সৃষ্টিশীল নাগরিক হিসেবে গড়ে তোলার লক্ষ্যে নিম্নলিখিত {toBn(objectives.length)}টি সুনির্দিষ্ট উদ্দেশ্য নিয়ে পরিচালিত হয়:
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>
-            {[
-              { num: '১', icon: '💻', title: 'তথ্য ও যোগাযোগ প্রযুক্তিতে দক্ষতা', text: 'শিক্ষার্থীদের তথ্য ও যোগাযোগ প্রযুক্তিতে দক্ষ করে গড়ে তোলা।' },
-              { num: '২', icon: '🖥️', title: 'বাস্তব ব্যবহারিক জ্ঞানার্জন', text: 'কম্পিউটার ও ডিজিটাল প্রযুক্তি ব্যবহারে বাস্তব জ্ঞান অর্জনের সুযোগ সৃষ্টি করা।' },
-              { num: '৩', icon: '🐍', title: 'প্রোগ্রামিং ও কোডিংয়ে আগ্রহ', text: 'প্রোগ্রামিং ও কোডিংয়ের প্রতি আগ্রহ তৈরি করা।' },
-              { num: '৪', icon: '💡', title: 'ডিজিটাল সৃজনশীলতা ও উদ্ভাবন', text: 'শিক্ষার্থীদের ডিজিটাল সৃজনশীলতা ও উদ্ভাবনী শক্তি বৃদ্ধি করা।' },
-              { num: '৫', icon: '🌐', title: 'নিরাপদ ও দায়িত্বশীল ইন্টারনেট', text: 'ইন্টারনেটের নিরাপদ ও দায়িত্বশীল ব্যবহার শেখানো।' },
-              { num: '৬', icon: '🛡️', title: 'সাইবার নিরাপত্তা ও শিষ্টাচার', text: 'সাইবার নিরাপত্তা, ডিজিটাল গোপনীয়তা ও অনলাইন শিষ্টাচার সম্পর্কে সচেতন করা।' },
-              { num: '৭', icon: '🤖', title: 'AI ও রোবটিক্সের সাথে পরিচিতকরণ', text: 'কৃত্রিম বুদ্ধিমত্তা (AI), রোবটিক্স ও আধুনিক প্রযুক্তির সঙ্গে পরিচিত করা।' },
-              { num: '৮', icon: '🎨', title: 'ডিজিটাল কনটেন্ট ও ওয়েব নির্মাণ', text: 'ডিজিটাল কনটেন্ট, ওয়েবসাইট ও মাল্টিমিডিয়া তৈরির দক্ষতা গড়ে তোলা।' },
-              { num: '৯', icon: '📚', title: 'শিক্ষার মান উন্নয়নে প্রযুক্তির প্রয়োগ', text: 'প্রযুক্তিকে শিক্ষার মান উন্নয়নে কাজে লাগানো।' },
-              { num: '১০', icon: '🚀', title: 'ভবিষ্যৎ কর্মজীবনের প্রস্তুতি', text: 'শিক্ষার্থীদের ভবিষ্যৎ প্রযুক্তিনির্ভর কর্মজীবনের জন্য প্রস্তুত করা।' }
-            ].map(obj => (
-              <div key={obj.num} style={{
+            {objectives.map((obj, idx) => (
+              <div key={obj.id || idx} style={{
                 border: '1px solid #bae6fd',
                 borderRadius: '10px',
                 padding: '14px 16px',
                 background: '#f8fafc',
                 display: 'flex',
                 gap: '12px',
-                alignItems: 'flex-start'
+                alignItems: 'flex-start',
+                justifyContent: 'space-between'
               }}>
-                <div style={{
-                  background: '#e0f2fe',
-                  color: '#0369a1',
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '8px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '18px',
-                  flexShrink: 0,
-                  fontWeight: 900
-                }}>
-                  {obj.icon}
-                </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ background: '#0284c7', color: '#ffffff', borderRadius: '12px', padding: '1px 8px', fontSize: '11px', fontWeight: 800 }}>
-                      লক্ষ্য {obj.num}
-                    </span>
-                    <b style={{ fontSize: '13.5px', color: '#0369a1' }}>{obj.title}</b>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', flex: 1 }}>
+                  <div style={{
+                    background: '#e0f2fe',
+                    color: '#0369a1',
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '18px',
+                    flexShrink: 0,
+                    fontWeight: 900
+                  }}>
+                    {obj.icon || '🎯'}
                   </div>
-                  <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#334155', lineHeight: '1.5' }}>
-                    {obj.text}
-                  </p>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ background: '#0284c7', color: '#ffffff', borderRadius: '12px', padding: '1px 8px', fontSize: '11px', fontWeight: 800 }}>
+                        লক্ষ্য {toBn(idx + 1)}
+                      </span>
+                      <b style={{ fontSize: '13.5px', color: '#0369a1' }}>{obj.title}</b>
+                    </div>
+                    <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#334155', lineHeight: '1.5' }}>
+                      {obj.text}
+                    </p>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => handleStartEditObjective(obj)}
+                    style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #7dd3fc', padding: '4px 8px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                    title="সম্পাদনা করুন"
+                  >
+                    ✏️
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteObjective(obj.id)}
+                    style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fca5a5', padding: '4px 8px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                    title="মুছে ফেলুন"
+                  >
+                    🗑️
+                  </button>
                 </div>
               </div>
             ))}
@@ -2779,7 +3046,7 @@ export function IctClubMasterSection({
                   />
                   <div>
                     <b style={{ fontSize: '14px', color: '#0f172a' }}>{c.name}</b>
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>{c.designation}</div>
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>{formatIctTeacherDesignation(c)}</div>
                     <div style={{ fontSize: '12px', color: '#0369a1', fontWeight: 700, marginTop: '2px' }}>
                       দায়িত্ব: {c.role}
                     </div>
@@ -2851,19 +3118,19 @@ export function IctClubMasterSection({
             {/* Judge 1 */}
             <div style={{ border: '1px solid #bae6fd', borderRadius: '8px', padding: '14px', background: '#ffffff' }}>
               <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
-                বিচারক (১ম)
+                বিচারক
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '8px' }}>
                 <img
                   src={getResolvedTeacherPhoto(panelData.judge1?.teacherId, panelData.judge1?.name)}
-                  alt={panelData.judge1?.name || 'বিচারক (১)'}
+                  alt={panelData.judge1?.name || 'বিচারক'}
                   style={{ width: '46px', height: '46px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #0369a1', flexShrink: 0 }}
                   onError={(e) => { e.target.src = getTeacherPhoto(null); }}
                 />
                 <div>
                   <b style={{ fontSize: '14px', color: '#0f172a' }}>{panelData.judge1?.name || 'মোঃ হাবিবুর রহমান'}</b>
                   <div style={{ fontSize: '12px', color: '#64748b' }}>{panelData.judge1?.designation || 'সিনিয়র শিক্ষক'}</div>
-                  <div style={{ fontSize: '12px', color: '#0369a1', fontWeight: 700, margin: '2px 0' }}>{panelData.judge1?.role}</div>
+                  <div style={{ fontSize: '12px', color: '#0369a1', fontWeight: 700, margin: '2px 0' }}>{stripJudgeOrdinal(panelData.judge1?.role)}</div>
                 </div>
               </div>
               <div style={{ marginTop: '8px' }}>
@@ -2885,19 +3152,19 @@ export function IctClubMasterSection({
             {/* Judge 2 */}
             <div style={{ border: '1px solid #bae6fd', borderRadius: '8px', padding: '14px', background: '#ffffff' }}>
               <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
-                বিচারক (২য়)
+                বিচারক
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '8px' }}>
                 <img
                   src={getResolvedTeacherPhoto(panelData.judge2?.teacherId, panelData.judge2?.name)}
-                  alt={panelData.judge2?.name || 'বিচারক (২)'}
+                  alt={panelData.judge2?.name || 'বিচারক'}
                   style={{ width: '46px', height: '46px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #0369a1', flexShrink: 0 }}
                   onError={(e) => { e.target.src = getTeacherPhoto(null); }}
                 />
                 <div>
                   <b style={{ fontSize: '14px', color: '#0f172a' }}>{panelData.judge2?.name || 'মোঃ রফিকুল ইসলাম'}</b>
                   <div style={{ fontSize: '12px', color: '#64748b' }}>{panelData.judge2?.designation || 'সহকারী শিক্ষক'}</div>
-                  <div style={{ fontSize: '12px', color: '#0369a1', fontWeight: 700, margin: '2px 0' }}>{panelData.judge2?.role}</div>
+                  <div style={{ fontSize: '12px', color: '#0369a1', fontWeight: 700, margin: '2px 0' }}>{stripJudgeOrdinal(panelData.judge2?.role)}</div>
                 </div>
               </div>
               <div style={{ marginTop: '8px' }}>
@@ -2971,11 +3238,8 @@ export function IctClubMasterSection({
           </div>
 
           {/* 7 Core Executive Officers */}
-          <h3 style={{ fontSize: '14.5px', color: '#0369a1', margin: '0 0 10px 0' }}>
-            ⚙️ মূল কার্যনির্বাহী পদাধিকারীবৃন্দ (৭ পদ — প্রতিটি পদের পাশে এডিট অপশন):
-          </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', marginBottom: '24px' }}>
-            {[
+          {(() => {
+            const corePostDefs = [
               { key: 'president', role: 'সভাপতি (১ জন)', icon: '👑', data: execData.president },
               { key: 'vicePresident', role: 'সহ-সভাপতি (১ জন)', icon: '🎖️', data: execData.vicePresident },
               { key: 'generalSecretary', role: 'সাধারণ সম্পাদক (১ জন)', icon: '📋', data: execData.generalSecretary },
@@ -2983,50 +3247,98 @@ export function IctClubMasterSection({
               { key: 'organizingSecretary', role: 'সাংগঠনিক সম্পাদক (১ জন)', icon: '⚡', data: execData.organizingSecretary },
               { key: 'publicitySecretary', role: 'প্রচার ও প্রকাশনা সম্পাদক (১ জন)', icon: '📢', data: execData.publicitySecretary },
               { key: 'financeSecretary', role: 'অর্থ সম্পাদক (১ জন)', icon: '💰', data: execData.financeSecretary }
-            ].map(p => (
-              <div key={p.key} style={{
-                border: '1px solid #bae6fd',
-                borderRadius: '8px',
-                padding: '12px 14px',
-                background: '#ffffff',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                boxShadow: '0 1px 4px rgba(0,0,0,0.03)'
-              }}>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>{p.icon}</span>
-                    <span style={{ fontSize: '12px', fontWeight: 800, color: '#0369a1' }}>{p.role}</span>
-                  </div>
-                  <b style={{ fontSize: '14px', color: '#0f172a', display: 'block', marginTop: '2px' }}>{p.data.name}</b>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>
-                    শ্রেণি: {p.data.class} • শাখা/বিভাগ: <b>{p.data.section || '—'}</b> • রোল: {toBn(p.data.roll)}
-                  </div>
-                  <div style={{ fontSize: '11px', color: '#475569' }}>📱 {p.data.phone || '—'}</div>
+            ];
+            const activeCorePosts = corePostDefs.filter(p => p.data && !p.data.isDeleted);
+            const removedCorePosts = corePostDefs.filter(p => !p.data || p.data.isDeleted);
+            return (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', margin: '0 0 10px 0' }}>
+                  <h3 style={{ fontSize: '14.5px', color: '#0369a1', margin: 0 }}>
+                    ⚙️ মূল কার্যনির্বাহী পদাধিকারীবৃন্দ ({toBn(activeCorePosts.length)} পদ — এডিট, ডিলিট ও শিক্ষার্থী নির্বাচন):
+                  </h3>
+                  {removedCorePosts.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      {removedCorePosts.map(rp => (
+                        <button
+                          key={rp.key}
+                          type="button"
+                          onClick={() => handleStartEditPost(rp.key, { name: '', class: '১০ম', section: 'বিজ্ঞান', roll: '', phone: '' })}
+                          style={{ background: '#dcfce7', color: '#166534', border: '1px solid #86efac', borderRadius: '6px', padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          ➕ {rp.role} যুক্ত করুন
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', marginBottom: '24px' }}>
+                  {activeCorePosts.map(p => (
+                    <div key={p.key} style={{
+                      border: '1px solid #bae6fd',
+                      borderRadius: '8px',
+                      padding: '12px 14px',
+                      background: '#ffffff',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '8px',
+                      boxShadow: '0 1px 4px rgba(0,0,0,0.03)'
+                    }}>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span>{p.icon}</span>
+                          <span style={{ fontSize: '12px', fontWeight: 800, color: '#0369a1' }}>{p.role}</span>
+                        </div>
+                        <b style={{ fontSize: '14px', color: '#0f172a', display: 'block', marginTop: '2px' }}>{p.data.name}</b>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>
+                          শ্রেণি: {p.data.class} • শাখা/বিভাগ: <b>{p.data.section || '—'}</b> • রোল: {toBn(p.data.roll)}
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#475569' }}>📱 {p.data.phone || '—'}</div>
+                      </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleStartEditPost(p.key, p.data)}
-                  style={{
-                    background: '#f0f9ff',
-                    color: '#0369a1',
-                    border: '1px solid #7dd3fc',
-                    borderRadius: '6px',
-                    padding: '5px 10px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                >
-                  ✏️ এডিট
-                </button>
-              </div>
-            ))}
-          </div>
+                      <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditPost(p.key, p.data)}
+                          style={{
+                            background: '#f0f9ff',
+                            color: '#0369a1',
+                            border: '1px solid #7dd3fc',
+                            borderRadius: '6px',
+                            padding: '5px 10px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer'
+                          }}
+                        >
+                          ✏️ এডিট
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteExecPost(p.key, p.role)}
+                          style={{
+                            background: '#fef2f2',
+                            color: '#b91c1c',
+                            border: '1px solid #fca5a5',
+                            borderRadius: '6px',
+                            padding: '5px 9px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            cursor: 'pointer'
+                          }}
+                          title="পদটি মুছে ফেলুন"
+                        >
+                          🗑️ ডিলিট
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
 
-          {/* Add Executive Member Form with Branch/Division */}
+          {/* Add Executive Member Form with Student Picker & Branch/Division */}
           <div style={{
             background: '#f0fdf4',
             border: '1px solid #bbf7d0',
@@ -3035,8 +3347,18 @@ export function IctClubMasterSection({
             marginBottom: '18px'
           }}>
             <h3 style={{ margin: '0 0 10px 0', fontSize: '14.5px', color: '#166534', fontWeight: 800 }}>
-              👥 কার্যনির্বাহী সদস্যবৃন্দ (একাধিক সদস্য যুক্তকরণ — নাম, শ্রেণির পর শাখা/বিভাগ ফিল্ড):
+              👥 কার্যনির্বাহী সদস্যবৃন্দ (শিক্ষার্থী এন্ট্রি তালিকা থেকে নির্বাচন বা সরাসরি যুক্ত করুন):
             </h3>
+            <StudentEntryPicker
+              students={allStudents}
+              accentColor="#166534"
+              onSelect={(picked) => {
+                setNewMemberName(picked.name);
+                setNewMemberClass(picked.class);
+                setNewMemberSection(picked.section);
+                setNewMemberRoll(picked.roll);
+              }}
+            />
             <form onSubmit={handleAddExecMember} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', alignItems: 'flex-end' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শিক্ষার্থীর নাম:</label>
@@ -5051,9 +5373,22 @@ export function IctClubMasterSection({
             padding: '24px',
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
           }}>
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '18px', color: '#0369a1', fontWeight: 800 }}>
+            <h3 style={{ margin: '0 0 12px 0', fontSize: '18px', color: '#0369a1', fontWeight: 800 }}>
               ✏️ পদাধিকারীর তথ্য সম্পাদনা ({editingExecPost})
             </h3>
+            <StudentEntryPicker
+              students={allStudents}
+              accentColor="#0369a1"
+              onSelect={(picked) => {
+                setExecEditForm({
+                  name: picked.name,
+                  class: picked.class,
+                  section: picked.section,
+                  roll: picked.roll,
+                  phone: picked.phone
+                });
+              }}
+            />
             <form onSubmit={handleSavePostEdit}>
               <div style={{ marginBottom: '12px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শিক্ষার্থীর নাম:</label>
@@ -5167,9 +5502,22 @@ export function IctClubMasterSection({
             padding: '24px',
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
           }}>
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '18px', color: '#0369a1', fontWeight: 800 }}>
+            <h3 style={{ margin: '0 0 12px 0', fontSize: '18px', color: '#0369a1', fontWeight: 800 }}>
               ✏️ সাধারণ কার্যনির্বাহী সদস্যের তথ্য সম্পাদনা
             </h3>
+            <StudentEntryPicker
+              students={allStudents}
+              accentColor="#0369a1"
+              onSelect={(picked) => {
+                setMemberEditForm(prev => ({
+                  ...prev,
+                  name: picked.name,
+                  class: picked.class,
+                  section: picked.section,
+                  roll: picked.roll
+                }));
+              }}
+            />
             <form onSubmit={handleSaveMemberEdit}>
               <div style={{ marginBottom: '12px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শিক্ষার্থীর নাম:</label>
@@ -5230,6 +5578,108 @@ export function IctClubMasterSection({
                 <button
                   type="button"
                   onClick={() => setEditingExecMember(null)}
+                  style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  style={{ background: '#0284c7', color: '#ffffff', border: 'none', padding: '8px 18px', borderRadius: '6px', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  সংরক্ষণ করুন
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: ADD / EDIT OBJECTIVE */}
+      {/* ========================================================================= */}
+      {editingObjective && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(15, 23, 42, 0.65)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 100000,
+          padding: '16px'
+        }}>
+          <div style={{
+            background: '#ffffff',
+            borderRadius: '12px',
+            maxWidth: '480px',
+            width: '100%',
+            padding: '24px',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)'
+          }}>
+            <h3 style={{ margin: '0 0 14px 0', fontSize: '18px', color: '#0369a1', fontWeight: 800 }}>
+              {editingObjective.isNew ? '➕ নতুন লক্ষ্য ও উদ্দেশ্য যুক্ত করুন' : '✏️ লক্ষ্য ও উদ্দেশ্য সম্পাদনা'}
+            </h3>
+            <form onSubmit={handleSaveObjective}>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>আইকন নির্বাচন বা লিখুন:</label>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                  {['💻', '🖥️', '🐍', '💡', '🌐', '🛡️', '🤖', '🎨', '📚', '🚀', '🎯', '⚡'].map(ic => (
+                    <button
+                      key={ic}
+                      type="button"
+                      onClick={() => setObjectiveForm(prev => ({ ...prev, icon: ic }))}
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: '6px',
+                        border: objectiveForm.icon === ic ? '2px solid #0284c7' : '1px solid #cbd5e1',
+                        background: objectiveForm.icon === ic ? '#e0f2fe' : '#f8fafc',
+                        fontSize: '16px',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {ic}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="text"
+                  value={objectiveForm.icon}
+                  onChange={e => setObjectiveForm({ ...objectiveForm, icon: e.target.value })}
+                  style={{ width: '90px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '15px', textAlign: 'center' }}
+                />
+              </div>
+
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>লক্ষ্যের শিরোনাম *</label>
+                <input
+                  type="text"
+                  required
+                  value={objectiveForm.title}
+                  onChange={e => setObjectiveForm({ ...objectiveForm, title: e.target.value })}
+                  placeholder="যেমন: কৃত্রিম বুদ্ধিমত্তা ও কোডিং দক্ষতা অর্জন"
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>বিস্তারিত বিবরণ *</label>
+                <textarea
+                  required
+                  rows={3}
+                  value={objectiveForm.text}
+                  onChange={e => setObjectiveForm({ ...objectiveForm, text: e.target.value })}
+                  placeholder="এই লক্ষ্যের মূল বিবরণ লিখুন..."
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setEditingObjective(null)}
                   style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
                 >
                   বাতিল

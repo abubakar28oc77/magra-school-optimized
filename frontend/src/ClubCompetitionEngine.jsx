@@ -171,8 +171,9 @@ const DEFAULT_SESSIONS = [
     venue: 'শেখ রাসেল ডিজিটাল আধুনিক কম্পিউটার ল্যাব',
     status: 'completed',
     moderator: {
-      name: 'মোঃ আবুবকর সিদ্দিক',
-      role: 'প্রধান মডারেটর • সহকারী শিক্ষক (আইসিটি) ও সিস্টেম অ্যাডমিন'
+      name: 'মুহাম্মদ আবুবকর সিদ্দিক',
+      teacherId: 't-6',
+      role: 'প্রধান মডারেটর • সিনিয়র শিক্ষক (আইসিটি) ও সিস্টেম অ্যাডমিন'
     },
     judges: [
       { name: 'মোঃ শাহিন মিয়া', role: 'প্রধান বিচারক • সহকারী শিক্ষক (গ্রন্থাগার ও তথ্যবিজ্ঞান)' },
@@ -230,6 +231,90 @@ export function ClubCompetitionEngine({ activeClub, clubId, teachers = MOCK_TEAC
   const [editingSession, setEditingSession] = useState(null);
   const [scoringSession, setScoringSession] = useState(null);
   const [printSession, setPrintSession] = useState(null);
+
+  const effectiveTeachers = React.useMemo(() => {
+    try {
+      const local = JSON.parse(localStorage.getItem('magra_db_teachers') || '[]');
+      if (Array.isArray(local) && local.length) return local;
+    } catch {}
+    return teachers && teachers.length ? teachers : MOCK_TEACHERS;
+  }, [teachers]);
+
+  const formatCompTeacherDesig = (t) => {
+    if (!t) return 'শিক্ষক';
+    const d = String(t.designation || '').trim();
+    const nm = String(t.name_bn || t.name || '').trim();
+    const sub = String(t.subject || '').trim();
+    if ((nm.includes('আবুবকর') || sub.includes('আইসিটি')) && (d === 'সিনিয়র শিক্ষক' || !d)) {
+      return 'সিনিয়র শিক্ষক (আইসিটি)';
+    }
+    return d || 'শিক্ষক';
+  };
+
+  const findMatchingTeacher = (teacherId, teacherName) => {
+    if (!effectiveTeachers.length) return null;
+    if (teacherId) {
+      const byId = effectiveTeachers.find(t =>
+        t && (
+          String(t.id) === String(teacherId) ||
+          String(t.teacher_id) === String(teacherId) ||
+          String(t.employee_id) === String(teacherId)
+        )
+      );
+      if (byId) return byId;
+    }
+    if (teacherName) {
+      const clean = String(teacherName).trim().toLowerCase();
+      const exact = effectiveTeachers.find(t => t && String(t.name_bn || '').trim().toLowerCase() === clean);
+      if (exact) return exact;
+      const surname = clean.replace(/^(মোঃ|মুহাম্মদ|মোহাম্মদ)\s+/g, '').trim();
+      return effectiveTeachers.find(t => {
+        if (!t) return false;
+        const bn = String(t.name_bn || '').trim().toLowerCase();
+        return (surname && bn.includes(surname)) || clean.includes(bn);
+      }) || null;
+    }
+    return null;
+  };
+
+  const handleQuickChangeModerator = (sessionId, teacherKey) => {
+    const foundT = effectiveTeachers.find(t => String(t.id || t.employee_id || t.name_bn) === String(teacherKey) || t.name_bn === teacherKey);
+    if (!foundT) return;
+    const desig = formatCompTeacherDesig(foundT);
+    const updated = sessions.map(s =>
+      s.id === sessionId
+        ? {
+            ...s,
+            moderator: {
+              name: foundT.name_bn || foundT.name_en,
+              teacherId: foundT.id || foundT.employee_id || '',
+              role: `সেশন মডারেটর • ${desig}`
+            }
+          }
+        : s
+    );
+    saveSessions(updated);
+  };
+
+  const handleQuickChangeJudge = (sessionId, jIdx, teacherKey) => {
+    const foundT = effectiveTeachers.find(t => String(t.id || t.employee_id || t.name_bn) === String(teacherKey) || t.name_bn === teacherKey);
+    if (!foundT) return;
+    const desig = formatCompTeacherDesig(foundT);
+    const updated = sessions.map(s => {
+      if (s.id !== sessionId) return s;
+      const existingJudges = Array.isArray(s.judges) ? [...s.judges] : [];
+      while (existingJudges.length < 3) {
+        existingJudges.push({ name: 'শিক্ষক নিযুক্ত করুন', teacherId: '', role: 'বিচারক' });
+      }
+      existingJudges[jIdx] = {
+        name: foundT.name_bn || foundT.name_en,
+        teacherId: foundT.id || foundT.employee_id || '',
+        role: jIdx === 0 ? `প্রধান বিচারক • ${desig}` : `বিচারক • ${desig}`
+      };
+      return { ...s, judges: existingJudges };
+    });
+    saveSessions(updated);
+  };
 
   // Load from localStorage or initialize defaults
   useEffect(() => {
@@ -860,23 +945,23 @@ export function ClubCompetitionEngine({ activeClub, clubId, teachers = MOCK_TEAC
                   {isDebate ? `🗣️ প্রস্তাবনা: "${session.title}"` : session.title}
                 </h3>
 
-                {/* MODERATOR & JUDGES PANEL ROW */}
+                {/* MODERATOR & JUDGES PANEL ROW (WITH INLINE TEACHER DROPDOWN SELECTORS) */}
                 <div style={{
                   background: '#f8fafc',
                   border: '1px solid #e2e8f0',
                   borderRadius: '8px',
-                  padding: '10px 14px',
+                  padding: '12px 14px',
                   marginBottom: '12px',
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-                  gap: '12px',
-                  alignItems: 'center'
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                  gap: '14px',
+                  alignItems: 'start'
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
                     <img
-                      src={resolveTeacherPhotoHelper(session.moderator?.teacherId, session.moderator?.name, teachers)}
+                      src={resolveTeacherPhotoHelper(session.moderator?.teacherId, session.moderator?.name, effectiveTeachers)}
                       alt={session.moderator?.name || 'মডারেটর'}
-                      style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #047857', flexShrink: 0 }}
+                      style={{ width: '42px', height: '42px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #047857', flexShrink: 0, marginTop: '2px' }}
                       onError={(e) => { e.target.src = getTeacherPhoto(null); }}
                     />
                     <div style={{ minWidth: 0, flex: 1 }}>
@@ -886,30 +971,82 @@ export function ClubCompetitionEngine({ activeClub, clubId, teachers = MOCK_TEAC
                       <div style={{ fontSize: '13px', fontWeight: 800, color: '#1e293b' }}>
                         {session.moderator?.name || 'মডারেটর নিযুক্ত হয়নি'}
                       </div>
-                      <small style={{ color: '#64748b', fontSize: '11.5px' }}>{session.moderator?.role || 'পরিচালক'}</small>
+                      <small style={{ color: '#64748b', fontSize: '11.5px', display: 'block', marginBottom: '5px' }}>{session.moderator?.role || 'পরিচালক'}</small>
+                      <select
+                        aria-label="সেশন মডারেটর / স্পিকার নির্বাচন"
+                        value={(() => {
+                          const mt = findMatchingTeacher(session.moderator?.teacherId, session.moderator?.name);
+                          return mt ? (mt.id || mt.employee_id || mt.name_bn) : '';
+                        })()}
+                        onChange={e => handleQuickChangeModerator(session.id, e.target.value)}
+                        style={{
+                          width: '100%',
+                          padding: '5px 8px',
+                          borderRadius: '6px',
+                          border: '1px solid #86efac',
+                          fontSize: '12px',
+                          background: '#ffffff',
+                          color: '#0f172a',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <option value="">-- মডারেটর/স্পিকার শিক্ষক নির্বাচন করুন --</option>
+                        {effectiveTeachers.map((t, tIdx) => (
+                          <option key={t.id || t.employee_id || tIdx} value={t.id || t.employee_id || t.name_bn}>
+                            {t.name_bn || t.name_en} — {formatCompTeacherDesig(t)}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
 
                   <div>
-                    <span style={{ fontSize: '11px', color: '#2563eb', fontWeight: 800, display: 'block', marginBottom: '4px' }}>
-                      👨‍⚖️ বিচারকমণ্ডলী (Judges Panel)
+                    <span style={{ fontSize: '11px', color: '#2563eb', fontWeight: 800, display: 'block', marginBottom: '6px' }}>
+                      👨‍⚖️ বিচারকমণ্ডলী (Judges Panel) — শিক্ষকবৃন্দের ড্রপ-ডাউন থেকে নির্বাচন করুন
                     </span>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                      {(session.judges && session.judges.length > 0) ? (
-                        session.judges.map((j, idx) => (
-                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '5px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '3px 8px' }}>
-                            <img
-                              src={resolveTeacherPhotoHelper(j.teacherId, j.name, teachers)}
-                              alt={j.name}
-                              style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover', border: '1px solid #2563eb', flexShrink: 0 }}
-                              onError={(e) => { e.target.src = getTeacherPhoto(null); }}
-                            />
-                            <span style={{ fontSize: '11.5px', color: '#1e293b' }}>
-                              <b>({idx + 1})</b> {j.name}
-                            </span>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '8px' }}>
+                      {[0, 1, 2].map((idx) => {
+                        const j = (session.judges && session.judges[idx]) || { name: 'শিক্ষক নিযুক্ত করুন', teacherId: '' };
+                        const matchedTeacher = findMatchingTeacher(j.teacherId, j.name);
+                        return (
+                          <div key={idx} style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '6px 8px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' }}>
+                              <img
+                                src={resolveTeacherPhotoHelper(j.teacherId, j.name, effectiveTeachers)}
+                                alt={j.name}
+                                style={{ width: '24px', height: '24px', borderRadius: '50%', objectFit: 'cover', border: '1px solid #2563eb', flexShrink: 0 }}
+                                onError={(e) => { e.target.src = getTeacherPhoto(null); }}
+                              />
+                              <span style={{ fontSize: '11.5px', color: '#1e293b', fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                <b>({idx + 1})</b> {j.name}
+                              </span>
+                            </div>
+                            <select
+                              aria-label={`বিচারক ${idx + 1} নির্বাচন`}
+                              value={matchedTeacher ? (matchedTeacher.id || matchedTeacher.employee_id || matchedTeacher.name_bn) : ''}
+                              onChange={e => handleQuickChangeJudge(session.id, idx, e.target.value)}
+                              style={{
+                                width: '100%',
+                                padding: '4px 6px',
+                                borderRadius: '5px',
+                                border: '1px solid #93c5fd',
+                                fontSize: '11.5px',
+                                background: '#f8fafc',
+                                color: '#0f172a',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <option value="">-- বিচারক ({idx + 1}) নির্বাচন --</option>
+                              {effectiveTeachers.map((t, tIdx) => (
+                                <option key={t.id || t.employee_id || tIdx} value={t.id || t.employee_id || t.name_bn}>
+                                  {t.name_bn || t.name_en} ({formatCompTeacherDesig(t)})
+                                </option>
+                              ))}
+                            </select>
                           </div>
-                        ))
-                      ) : <span style={{ fontSize: '12px', color: '#64748b' }}>বিচারক প্যানেল এখনও চূড়ান্ত হয়নি</span>}
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -1140,7 +1277,7 @@ export function ClubCompetitionEngine({ activeClub, clubId, teachers = MOCK_TEAC
           session={editingSession}
           activeClub={currentClub}
           clubId={currentClub}
-          teachers={teachers}
+          teachers={effectiveTeachers}
           clubMeta={clubMeta}
           onClose={() => {
             setShowNewModal(false);
