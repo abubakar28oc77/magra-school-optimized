@@ -130,16 +130,17 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
     } catch {}
   };
 
-  // Departments (Wings) State (ensure new Mathematics & ICT wings appear smoothly)
+  // Departments (Wings) State (Math & Science Club wings; exclude old merged ICT wing)
   const [departments, setDepartments] = useState(() => {
     try {
       const raw = localStorage.getItem(SCIENCE_DEPTS_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length) {
-          const existingIds = new Set(parsed.map(d => d.id));
+          const filtered = parsed.filter(d => d && d.id !== 'dept-5');
+          const existingIds = new Set(filtered.map(d => d.id));
           const missing = DEFAULT_SCIENCE_DEPTS.filter(d => !existingIds.has(d.id));
-          return missing.length ? [...parsed, ...missing] : parsed;
+          return missing.length ? [...filtered, ...missing] : filtered;
         }
       }
     } catch {}
@@ -2412,16 +2413,16 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 12px 0;">
           <span class="doc-badge">🔬 ক্লাব প্রোফাইল ও পরিচিতি</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব (Science Club)</h2>
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব (Math &amp; Science Club)</h2>
           <div style="font-size:12px; color:#475569;">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • কালিহাতি, টাঙ্গাইল</div>
         </div>
 
         <table class="info-table">
-          <tr><td class="lbl">ক্লাবের নাম</td><td><b>বিজ্ঞান ক্লাব (মগড়া ইয়ুথ সায়েন্স ক্লাব)</b></td></tr>
-          <tr><td class="lbl">ইংরেজি নাম</td><td><b>Science Club</b></td></tr>
+          <tr><td class="lbl">ক্লাবের নাম</td><td><b>মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</b></td></tr>
+          <tr><td class="lbl">ইংরেজি নাম</td><td><b>Math &amp; Science Club</b></td></tr>
           <tr><td class="lbl">প্রতিষ্ঠানের নাম</td><td>মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</td></tr>
           <tr><td class="lbl">পরিচালনা</td><td>পৃষ্ঠপোষক ও কেন্দ্রীয় উপদেষ্টা পরিষদের তত্ত্বাবধানে</td></tr>
-          <tr><td class="lbl">ক্লাব সমন্বয়ক</td><td>রসায়ন, পদার্থ ও জীববিজ্ঞান বিষয়ের শিক্ষকবৃন্দ</td></tr>
+          <tr><td class="lbl">ক্লাব সমন্বয়ক</td><td>গণিত, রসায়ন, পদার্থ ও জীববিজ্ঞান বিষয়ের শিক্ষকবৃন্দ</td></tr>
           <tr><td class="lbl">সদস্য যোগ্যতা</td><td>ষষ্ঠ থেকে দশম শ্রেণির সকল নিয়মিত শিক্ষার্থী</td></tr>
           <tr><td class="lbl">প্রধান কার্যক্রম</td><td>বিজ্ঞান, প্রযুক্তি, গবেষণা, উদ্ভাবন ও বিজ্ঞান মেলা</td></tr>
           <tr><td class="lbl">মূলনীতি</td><td><b>জানব, বুঝব, পরীক্ষা করব, উদ্ভাবন করব</b></td></tr>
@@ -2618,20 +2619,20 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
               fontWeight: 800,
               marginBottom: '10px'
             }}>
-              ✨ জানব, বুঝব, পরীক্ষা করব, উদ্ভাবন করব • বিজ্ঞান ও প্রযুক্তির নব দিগন্ত
+              ✨ জানব, বুঝব, পরীক্ষা করব, উদ্ভাবন করব • গণিত ও বিজ্ঞানের নব দিগন্ত
             </div>
             <h1 style={{ margin: '0 0 6px 0', fontSize: '24px', fontWeight: 900, letterSpacing: '-0.3px' }}>
-              মগড়া পালস্ বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব
+              মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব
             </h1>
             <p style={{ margin: '0 0 14px 0', fontSize: '13.5px', opacity: 0.95, lineHeight: '1.6', maxWidth: '820px' }}>
-              “বিজ্ঞান, গণিত ও প্রযুক্তির সমন্বয়ে উদ্ভাবন, যুক্তি ও ডিজিটাল দক্ষতায় সমৃদ্ধ আগামী” — পদার্থ, রসায়ন, জীববিজ্ঞান, গণিত অলিম্পিয়াড এবং শেখ রাসেল ডিজিটাল ল্যাবে কোডিং ও প্রযুক্তি উদ্ভাবনের একীভূত একাডেমি।
+              “গণিতের যুক্তি ও বিজ্ঞানের উদ্ভাবনে গড়ব আলোকিত দেশ” — পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান এবং গণিত অলিম্পিয়াডের জটিল সূত্রকে সহজ পরীক্ষার মাধ্যমে উন্মোচন ও ক্ষুদে গবেষক তৈরির নিবেদিত একাডেমি।
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '12px' }}>
               <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🏛️ স্থাপিত: ২০১৯ খ্রি.</span>
-              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🔬 কেন্দ্রীয় বিজ্ঞানাগার ও শেখ রাসেল ডিজিটাল ল্যাব</span>
-              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>📐 গণিত অলিম্পিয়াড ও কোডিং উইং</span>
-              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🚀 বার্ষিক বিজ্ঞান ও প্রযুক্তি মেলা</span>
-              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>👥 সমন্বিত সদস্যবর্গ</span>
+              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🔬 কেন্দ্রীয় বিজ্ঞানাগার ও রিসার্চ ল্যাব</span>
+              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>📐 গণিত অলিম্পিয়াড ও জ্যামিতি উইং</span>
+              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🚀 বার্ষিক বিজ্ঞান মেলা ও উদ্ভাবন প্রদর্শনী</span>
+              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>👥 সক্রিয় গণিত ও বিজ্ঞান সদস্যবর্গ</span>
             </div>
           </div>
 
@@ -2669,7 +2670,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
               }}
             >
-              🚀 বার্ষিক বিজ্ঞান ও প্রযুক্তি মেলা ২০২৬ ➔
+              🚀 বার্ষিক বিজ্ঞান মেলা ২০২৬ ➔
             </button>
           </div>
         </div>
@@ -2695,7 +2696,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           gap: '6px'
         }}>
           <span style={{ fontSize: '12px', fontWeight: 800, color: '#047857', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-            বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাবের ১৪টি মূল ফিচার ডিরেক্টরি:
+            মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাবের ১৪টি মূল ফিচার ডিরেক্টরি:
           </span>
           <span style={{ fontSize: '11px', color: '#64748b' }}>
             যেকোনো ফিচারে ক্লিক করে সরাসরি পরিচালনা ও প্রিন্ট করুন
@@ -2807,11 +2808,11 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
               <tbody>
                 <tr style={{ borderBottom: '1px solid #dcfce7' }}>
                   <td style={{ width: '220px', padding: '10px 14px', fontWeight: 800, color: '#047857', background: 'rgba(220,252,231,0.5)' }}>ক্লাবের নাম</td>
-                  <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0f172a' }}>বিজ্ঞান ক্লাব (মগড়া ইয়ুথ সায়েন্স ক্লাব)</td>
+                  <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0f172a' }}>মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #dcfce7' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#047857', background: 'rgba(220,252,231,0.5)' }}>ইংরেজি নাম</td>
-                  <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0f172a' }}>Science Club</td>
+                  <td style={{ padding: '10px 14px', fontWeight: 700, color: '#0f172a' }}>Math &amp; Science Club</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #dcfce7' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#047857', background: 'rgba(220,252,231,0.5)' }}>প্রতিষ্ঠানের নাম</td>
@@ -3612,7 +3613,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 ফিচার ৫
               </span>
               <h2 style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: 900, color: '#047857' }}>
-                🧪 বিজ্ঞান ক্লাবের বিভাগসমূহ (৩টি মূল একাডেমিক উইং)
+                🧪 গণিত ও বিজ্ঞান ক্লাবের বিভাগসমূহ (৪টি মূল একাডেমিক উইং)
               </h2>
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -3668,7 +3669,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </div>
 
           <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '16px', lineHeight: '1.6' }}>
-            শিক্ষার্থীদের বিষয়ভিত্তিক দক্ষতা ও গভীর অনুসন্ধিৎসা গড়ে তুলতে বিজ্ঞান ক্লাবের যাবতীয় কার্যক্রম পদার্থবিজ্ঞান, রসায়ন এবং জীববিজ্ঞান এই ৩টি প্রধান শাখায় বিভক্ত:
+            শিক্ষার্থীদের বিষয়ভিত্তিক দক্ষতা ও গভীর অনুসন্ধিৎসা গড়ে তুলতে মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাবের কার্যক্রম পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান এবং গণিত ও অলিম্পিয়াড — এই ৪টি প্রধান শাখায় বিভক্ত:
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
@@ -4894,9 +4895,9 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           <ClubCompetitionEngine
             activeClub="science"
             clubId="science"
-            clubName="মগড়া ইয়ুথ সায়েন্স ক্লাব (বিজ্ঞান ক্লাব)"
+            clubName="মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব"
             teachers={teachers}
-            defaultEventType="বিজ্ঞান অলিম্পিয়াড"
+            defaultEventType="গণিত ও বিজ্ঞান অলিম্পিয়াড"
           />
         </div>
       )}

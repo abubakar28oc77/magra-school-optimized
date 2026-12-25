@@ -32,17 +32,17 @@ export const DEFAULT_ADVISORY_DATA = {
     {
       id: 'adv-sci-1',
       clubKey: 'science',
-      clubName: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
+      clubName: 'মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব',
       teacherId: 'T08',
       teacherName: 'মোঃ হাবিবুর রহমান',
       teacherDesignation: 'সিনিয়র শিক্ষক (গণিত ও বিজ্ঞান)',
-      roleTitle: 'প্রধান উপদেষ্টা (বিজ্ঞান ও গণিত উইং)',
+      roleTitle: 'প্রধান উপদেষ্টা ও গণিত-বিজ্ঞান ইনচার্জ',
       phone: '01718-445566'
     },
     {
       id: 'adv-sci-2',
       clubKey: 'science',
-      clubName: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
+      clubName: 'মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব',
       teacherId: 'T14',
       teacherName: 'মোঃ রফিকুল ইসলাম',
       teacherDesignation: 'সহকারী শিক্ষক (ভৌত বিজ্ঞান)',
@@ -50,29 +50,29 @@ export const DEFAULT_ADVISORY_DATA = {
       phone: '01719-556677'
     },
     {
-      id: 'adv-sci-3',
-      clubKey: 'science',
-      clubName: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
+      id: 'adv-ict-1',
+      clubKey: 'ict',
+      clubName: 'মগড়া স্কুল আইসিটি ক্লাব',
       teacherId: 'T06',
       teacherName: 'মুহাম্মদ আবুবকর সিদ্দিক',
       teacherDesignation: 'সহকারী শিক্ষক (আইসিটি)',
-      roleTitle: 'সমন্বয়ক ও প্রযুক্তি/কোডিং মেন্টর',
+      roleTitle: 'প্রধান উপদেষ্টা ও কোডিং মেন্টর',
       phone: '01717-334455'
     },
     {
       id: 'adv-lit-1',
       clubKey: 'literature',
-      clubName: 'সাহিত্য ও বিতর্ক ক্লাব',
+      clubName: 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
       teacherId: 'T03',
       teacherName: 'মোঃ আব্দুল খালেক',
       teacherDesignation: 'সহকারী শিক্ষক (বাংলা)',
-      roleTitle: 'প্রধান উপদেষ্টা (সাহিত্য, কিশলয় ও বাংলা বিতর্ক)',
+      roleTitle: 'প্রধান উপদেষ্টা (ভাষা, সাহিত্য, কিশলয় ও বাংলা বিতর্ক)',
       phone: '01716-223344'
     },
     {
       id: 'adv-lit-2',
       clubKey: 'literature',
-      clubName: 'সাহিত্য ও বিতর্ক ক্লাব',
+      clubName: 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
       teacherId: 'T04',
       teacherName: 'মোঃ আশরাফুল আলম',
       teacherDesignation: 'সহকারী শিক্ষক (ইংরেজি)',
@@ -84,27 +84,31 @@ export const DEFAULT_ADVISORY_DATA = {
 
 export const CLUB_ORDER_PRIORITY = {
   science: 1,
-  literature: 2,
-  all: 3
+  ict: 2,
+  literature: 3,
+  all: 4
 };
 
-const UNIFIED_CLUB_NAME_MAP = {
-  science: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
-  ict: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
-  literature: 'সাহিত্য ও বিতর্ক ক্লাব',
-  debate: 'সাহিত্য ও বিতর্ক ক্লাব',
+const THREE_CLUB_NAME_MAP = {
+  science: 'মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব',
+  ict: 'মগড়া স্কুল আইসিটি ক্লাব',
+  literature: 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
+  debate: 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
   all: 'সার্বিক একাডেমি পরিষদ'
 };
 
-function migrateAdvisoryToTwoClubModel(parsed) {
+function migrateAdvisoryToThreeClubModel(parsed) {
   const list = Array.isArray(parsed?.clubAdvisors) ? parsed.clubAdvisors : [];
   const seen = new Set();
   const normalized = [];
   list.forEach(a => {
     if (!a) return;
     const rawKey = String(a.clubKey || '').trim();
-    const mappedKey = (rawKey === 'ict' || rawKey === 'science')
-      ? 'science'
+    const isIctAdvisorFromTwoClubMerge =
+      a.id === 'adv-sci-3' ||
+      (rawKey === 'science' && (a.teacherId === 'T06' || String(a.roleTitle || '').includes('কোডিং')));
+    const mappedKey = isIctAdvisorFromTwoClubMerge || rawKey === 'ict'
+      ? 'ict'
       : (rawKey === 'debate' || rawKey === 'literature')
       ? 'literature'
       : rawKey === 'all'
@@ -116,7 +120,7 @@ function migrateAdvisoryToTwoClubModel(parsed) {
     normalized.push({
       ...a,
       clubKey: mappedKey,
-      clubName: UNIFIED_CLUB_NAME_MAP[mappedKey] || a.clubName
+      clubName: THREE_CLUB_NAME_MAP[mappedKey] || a.clubName
     });
   });
   return {
@@ -139,7 +143,7 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.chiefPatron && Array.isArray(parsed.clubAdvisors)) {
-          return migrateAdvisoryToTwoClubModel(parsed);
+          return migrateAdvisoryToThreeClubModel(parsed);
         }
       }
     } catch {}
@@ -237,8 +241,9 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
     if (!foundTeacher) return;
 
     const clubNameMap = {
-      science: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
-      literature: 'সাহিত্য ও বিতর্ক ক্লাব',
+      science: 'মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব',
+      ict: 'মগড়া স্কুল আইসিটি ক্লাব',
+      literature: 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
       all: 'সার্বিক একাডেমি পরিষদ'
     };
 
@@ -294,8 +299,9 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
     const foundTeacher = activeTeachers.find(t => (t.id === editForm.teacherId || t.employee_id === editForm.teacherId)) || activeTeachers[0];
 
     const clubNameMap = {
-      science: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
-      literature: 'সাহিত্য ও বিতর্ক ক্লাব',
+      science: 'মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব',
+      ict: 'মগড়া স্কুল আইসিটি ক্লাব',
+      literature: 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
       all: 'সার্বিক একাডেমি পরিষদ'
     };
 
@@ -403,7 +409,7 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
           <span class="doc-badge">🏛️ সহশিক্ষা ও একাডেমি পরিষদ</span>
           <h2 style="margin:4px 0; color:#065f46; font-size:18px;">মগড়া পালস্ সহশিক্ষা ও ক্লাব একাডেমি — পৃষ্ঠপোষক ও উপদেষ্টা পরিষদ</h2>
           <div class="doc-meta">
-            অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬ • সক্রিয় সমন্বিত ক্লাবসত্ত্বা: ২টি
+            অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬ • সক্রিয় ক্লাবসত্ত্বা: ৩টি
           </div>
         </div>
 
@@ -568,7 +574,7 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
           }}
         >
           <span style={{ fontSize: '18px' }}>🚀</span>
-          <span>ফিচার ৩: সক্রিয় ২টি সমন্বিত ক্লাব ডিরেক্টরি</span>
+          <span>ফিচার ৩: সক্রিয় ৩টি ক্লাব ডিরেক্টরি</span>
         </button>
 
         <button
@@ -623,19 +629,20 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                 💡 ফিচার ১: অবহিতকরণ ও দিকনির্দেশনা
               </span>
               <h3 style={{ margin: '4px 0 2px 0', fontSize: '19px', fontWeight: 900, color: '#065f46' }}>
-                বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব এবং সাহিত্য ও বিতর্ক ক্লাব গঠনের প্রয়োজনীয়তা ও করণীয়
+                গণিত ও বিজ্ঞান ক্লাব, আইসিটি ক্লাব এবং ভাষা সাহিত্য ও বিতর্ক ক্লাব গঠনের প্রয়োজনীয়তা ও করণীয়
               </h3>
               <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
-                মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়ের সহশিক্ষা অগ্রযাত্রায় সমন্বিত ২টি ক্লাবের গুরুত্ব, শিক্ষার্থীদের ভূমিকা ও বাস্তবমুখী কর্মপরিকল্পনা
+                মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়ের সহশিক্ষা অগ্রযাত্রায় সক্রিয় ৩টি ক্লাবের গুরুত্ব, শিক্ষার্থীদের ভূমিকা ও বাস্তবমুখী কর্মপরিকল্পনা
               </p>
             </div>
 
             {/* Filter Pills */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
               {[
-                { id: 'all', label: 'সবগুলো (২টি সমন্বিত ক্লাব)' },
-                { id: 'science', label: '🔬 বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব' },
-                { id: 'literature', label: '📚 সাহিত্য ও বিতর্ক ক্লাব' }
+                { id: 'all', label: 'সবগুলো (৩টি ক্লাব)' },
+                { id: 'science', label: '🔬 গণিত ও বিজ্ঞান ক্লাব' },
+                { id: 'ict', label: '💻 আইসিটি ক্লাব' },
+                { id: 'literature', label: '📚 ভাষা সাহিত্য ও বিতর্ক ক্লাব' }
               ].map(f => (
                 <button
                   key={f.id}
@@ -658,9 +665,9 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
             </div>
           </div>
 
-          {/* 2 Unified Cards Grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '18px' }}>
-            {/* 1. SCIENCE, MATH & TECH CLUB CARD */}
+          {/* 3 Clubs Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))', gap: '18px' }}>
+            {/* 1. MATH & SCIENCE CLUB CARD */}
             {(feature1Filter === 'all' || feature1Filter === 'science') && (
               <div style={{
                 background: '#f0fdf4',
@@ -675,14 +682,14 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <span style={{ fontSize: '28px' }}>🔬</span>
                     <span style={{ background: '#dcfce7', color: '#166534', border: '1px solid #86efac', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
-                      বিজ্ঞান, গণিত ও প্রযুক্তি (STEM)
+                      গণিত, বিজ্ঞান ও গবেষণা
                     </span>
                   </div>
                   <h4 style={{ margin: '0 0 4px 0', fontSize: '16.5px', color: '#14532d', fontWeight: 800 }}>
-                    মগড়া বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব
+                    মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব
                   </h4>
                   <div style={{ fontSize: '12px', fontStyle: 'italic', color: '#15803d', marginBottom: '10px', fontWeight: 600 }}>
-                    “বিজ্ঞান, গণিত ও প্রযুক্তির সমন্বয়ে উদ্ভাবন, যুক্তি ও ডিজিটাল দক্ষতায় সমৃদ্ধ আগামী”
+                    “গণিতের যুক্তি ও বিজ্ঞানের উদ্ভাবনে গড়ব আলোকিত দেশ”
                   </div>
 
                   {/* Necessity */}
@@ -691,10 +698,10 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                       <span>📌</span> ক্লাব গঠনের প্রয়োজনীয়তা:
                     </b>
                     <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#334155', lineHeight: '1.55' }}>
-                      <li>বিজ্ঞান, গণিত ও আইসিটি শিক্ষাকে মুখস্থের বদলে ব্যবহারিক পরীক্ষা ও বাস্তব উদ্ভাবনে রূপান্তর।</li>
-                      <li>গণিত অলিম্পিয়াড, অ্যালগরিদম, পাইথন-স্ক্র্যাচ কোডিং ও লজিক্যাল থিংকিংয়ের ভিত্তি স্থাপন।</li>
-                      <li>সৌরশক্তি, রোবটিক্স, সাইবার নিরাপত্তা ও পরিবেশবান্ধব প্রযুক্তির সাথে শিক্ষার্থীদের পরিচয়।</li>
-                      <li>উপজেলা ও জাতীয় বিজ্ঞান মেলা, গণিত ও কোডিং অলিম্পিয়াডে অংশগ্রহণের উপযোগী দক্ষ দল তৈরি।</li>
+                      <li>গণিত ও বিজ্ঞান শিক্ষাকে মুখস্থের বদলে ব্যবহারিক পরীক্ষা ও যুক্তিভিত্তিক পর্যবেক্ষণে রূপান্তর।</li>
+                      <li>গণিত অলিম্পিয়াড, দ্রুত গণনা ও অনুসন্ধানমূলক গাণিতিক-বৈজ্ঞানিক দৃষ্টিভঙ্গি তৈরি।</li>
+                      <li>পদার্থ, রসায়ন, জীববিজ্ঞান ও সৌরশক্তিনির্ভর পরিবেশবান্ধব উদ্ভাবনের সাথে পরিচয়।</li>
+                      <li>উপজেলা ও জাতীয় বিজ্ঞান মেলা এবং গণিত অলিম্পিয়াডে অংশগ্রহণের উপযোগী দল গঠন।</li>
                     </ul>
                   </div>
 
@@ -704,27 +711,91 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                       <span>🎯</span> আমাদের করণীয় ও কর্মপরিকল্পনা:
                     </b>
                     <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#334155', lineHeight: '1.55' }}>
-                      <li><b>বিদ্যালয় ও কমিটি:</b> বিজ্ঞানাগার ও শেখ রাসেল ডিজিটাল ল্যাব সার্বক্ষণিক সচল রাখা।</li>
-                      <li><b>উপদেষ্টামণ্ডলী:</b> বিজ্ঞান, গণিত ও আইসিটি শিক্ষকদের সমন্বয়ে ব্যবহারিক ও কোডিং সেশন।</li>
-                      <li><b>শিক্ষার্থীবৃন্দ:</b> বিজ্ঞান মডেল, গণিত অনুশীলন ও ওয়েব/সফটওয়্যার প্রজেক্ট তৈরি।</li>
+                      <li><b>বিদ্যালয় ও কমিটি:</b> বিজ্ঞানাগার সার্বক্ষণিক সচল রাখা ও গণিত-বিজ্ঞান উপকরণ সরবরাহ।</li>
+                      <li><b>উপদেষ্টামণ্ডলী:</b> প্রতি মাসে গণিত অনুশীলন ও উদ্ভাবনী প্র্যাকটিক্যাল সেশন পরিচালনা।</li>
+                      <li><b>শিক্ষার্থীবৃন্দ:</b> দৈনন্দিন জীবনের সমস্যা সমাধানে নতুন মডেল ও সায়েন্স প্রজেক্ট তৈরি।</li>
                     </ul>
                   </div>
                 </div>
 
                 <div style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px dashed #86efac', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: '#166534', fontWeight: 700 }}>
-                  <span>🎯 লক্ষ্য: বিজ্ঞান, গণিত ও প্রযুক্তি উৎসব</span>
+                  <span>🎯 বাৎসরিক লক্ষ্য: বিজ্ঞান মেলা ও গণিত উৎসব</span>
                   <button
                     type="button"
                     onClick={() => onSelectClub && onSelectClub('science', 'overview')}
                     style={{ background: '#047857', color: '#ffffff', border: 'none', padding: '5px 12px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
                   >
-                    বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাবে প্রবেশ ➔
+                    গণিত ও বিজ্ঞান ক্লাবে প্রবেশ ➔
                   </button>
                 </div>
               </div>
             )}
 
-            {/* 2. LITERATURE & DEBATE CLUB CARD */}
+            {/* 2. ICT CLUB CARD */}
+            {(feature1Filter === 'all' || feature1Filter === 'ict') && (
+              <div style={{
+                background: '#f0f9ff',
+                border: '2px solid #7dd3fc',
+                borderRadius: '10px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between'
+              }}>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <span style={{ fontSize: '28px' }}>💻</span>
+                    <span style={{ background: '#e0f2fe', color: '#0369a1', border: '1px solid #7dd3fc', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
+                      আইসিটি, কোডিং ও প্রযুক্তি
+                    </span>
+                  </div>
+                  <h4 style={{ margin: '0 0 4px 0', fontSize: '16.5px', color: '#075985', fontWeight: 800 }}>
+                    মগড়া স্কুল আইসিটি ক্লাব
+                  </h4>
+                  <div style={{ fontSize: '12px', fontStyle: 'italic', color: '#0284c7', marginBottom: '10px', fontWeight: 600 }}>
+                    “কোডের ছন্দে গড়ব ভবিষ্যৎ, প্রযুক্তির আলোয় আলোকিত হোক জগৎ”
+                  </div>
+
+                  {/* Necessity */}
+                  <div style={{ background: '#ffffff', borderRadius: '8px', padding: '10px 12px', marginBottom: '10px', border: '1px solid #bae6fd' }}>
+                    <b style={{ color: '#0284c7', fontSize: '12.5px', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
+                      <span>📌</span> ক্লাব গঠনের প্রয়োজনীয়তা:
+                    </b>
+                    <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#334155', lineHeight: '1.55' }}>
+                      <li>৪র্থ শিল্পবিপ্লব ও স্মার্ট বাংলাদেশের উপযোগী কম্পিউটার ও প্রোগ্রামিং দক্ষতা অর্জন।</li>
+                      <li>মুখস্থ বিদ্যার বিকল্প হিসেবে অ্যালগরিদম, স্ক্র্যাচ ও পাইথন কোডিংয়ের ভিত্তি স্থাপন।</li>
+                      <li>সাইবার নিরাপত্তা, নিরাপদ ইন্টারনেট ও সোশ্যাল মিডিয়ার দায়িত্বশীল ব্যবহার শিক্ষা।</li>
+                      <li>গ্রাফিক্স ডিজাইন, ওয়েব ডিজাইন ও ভবিষ্যৎ প্রযুক্তি পেশার প্রাথমিক বুনিয়াদ।</li>
+                    </ul>
+                  </div>
+
+                  {/* Our Duties */}
+                  <div style={{ background: '#ffffff', borderRadius: '8px', padding: '10px 12px', border: '1px solid #bae6fd' }}>
+                    <b style={{ color: '#0369a1', fontSize: '12.5px', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '4px' }}>
+                      <span>🎯</span> আমাদের করণীয় ও কর্মপরিকল্পনা:
+                    </b>
+                    <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#334155', lineHeight: '1.55' }}>
+                      <li><b>বিদ্যালয় ও কমিটি:</b> শেখ রাসেল ডিজিটাল ল্যাব ও উচ্চগতির ইন্টারনেট নিরবচ্ছিন্ন রাখা।</li>
+                      <li><b>উপদেষ্টামণ্ডলী:</b> স্ক্র্যাচ কোডিং, পাইথন ও অফিস অ্যাপ্লিকেশন কর্মশালা পরিচালনা।</li>
+                      <li><b>শিক্ষার্থীবৃন্দ:</b> কোডিং প্রজেক্ট, ওয়েব পেজ ডিজাইন ও টাইপিং প্রতিযোগিতায় সক্রিয় থাকা।</li>
+                    </ul>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: '12px', paddingTop: '8px', borderTop: '1px dashed #7dd3fc', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: '#0284c7', fontWeight: 700 }}>
+                  <span>🎯 বাৎসরিক লক্ষ্য: কোডিং অলিম্পিয়াড ও আইসিটি ফেয়ার</span>
+                  <button
+                    type="button"
+                    onClick={() => onSelectClub && onSelectClub('ict', 'overview')}
+                    style={{ background: '#0284c7', color: '#ffffff', border: 'none', padding: '5px 12px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
+                  >
+                    আইসিটি ক্লাবে প্রবেশ ➔
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* 3. LANGUAGE, LITERATURE & DEBATE CLUB CARD */}
             {(feature1Filter === 'all' || feature1Filter === 'literature') && (
               <div style={{
                 background: '#eef2ff',
@@ -743,7 +814,7 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                     </span>
                   </div>
                   <h4 style={{ margin: '0 0 4px 0', fontSize: '16.5px', color: '#312e81', fontWeight: 800 }}>
-                    মগড়া সাহিত্য ও বিতর্ক ক্লাব
+                    মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব
                   </h4>
                   <div style={{ fontSize: '12px', fontStyle: 'italic', color: '#4338ca', marginBottom: '10px', fontWeight: 600 }}>
                     “শব্দের শক্তিতে বিকশিত মেধা, যুক্তি ও সাহিত্যের আলোয় আলোকিত চেতনা”
@@ -782,7 +853,7 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                     onClick={() => onSelectClub && onSelectClub('literature', 'overview')}
                     style={{ background: '#312e81', color: '#ffffff', border: 'none', padding: '5px 12px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
                   >
-                    সাহিত্য ও বিতর্ক ক্লাবে প্রবেশ ➔
+                    ভাষা সাহিত্য ও বিতর্ক ক্লাবে প্রবেশ ➔
                   </button>
                 </div>
               </div>
@@ -840,7 +911,7 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                   gap: '6px'
                 }}
               >
-                <span>🚀 সক্রিয় ২টি ক্লাব ডিরেক্টরি (ফিচার ৩) ➔</span>
+                <span>🚀 সক্রিয় ৩টি ক্লাব ডিরেক্টরি (ফিচার ৩) ➔</span>
               </button>
             </div>
           </div>
@@ -1203,7 +1274,7 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                   বিভিন্ন ক্লাবের জন্য একাধিক উপদেষ্টা নির্বাচন ও অন্তর্ভুক্তি
                 </b>
                 <div style={{ fontSize: '12px', color: '#64748b' }}>
-                  বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব এবং সাহিত্য ও বিতর্ক ক্লাবের জন্য শিক্ষকদের ড্রপ-ডাউন থেকে নতুন উপদেষ্টা যুক্ত করুন:
+                  মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব, আইসিটি ক্লাব এবং ভাষা সাহিত্য ও বিতর্ক ক্লাবের জন্য শিক্ষকদের ড্রপ-ডাউন থেকে নতুন উপদেষ্টা যুক্ত করুন:
                 </div>
               </div>
             </div>
@@ -1237,8 +1308,9 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                     background: '#ffffff'
                   }}
                 >
-                  <option value="science">🔬 বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব</option>
-                  <option value="literature">📚 সাহিত্য ও বিতর্ক ক্লাব</option>
+                  <option value="science">🔬 মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</option>
+                  <option value="ict">💻 মগড়া স্কুল আইসিটি ক্লাব</option>
+                  <option value="literature">📚 মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</option>
                   <option value="all">🏛️ সকল ক্লাব (সার্বিক একাডেমি পরিষদ)</option>
                 </select>
               </div>
@@ -1496,7 +1568,7 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                 gap: '6px'
               }}
             >
-              <span>👉 পরবর্তী ফিচার: সক্রিয় ২টি ক্লাবের কার্যক্রম (ফিচার ৩) ➔</span>
+              <span>👉 পরবর্তী ফিচার: সক্রিয় ৩টি ক্লাবের কার্যক্রম (ফিচার ৩) ➔</span>
             </button>
           </div>
         </div>
@@ -1614,16 +1686,16 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
               🏛️ সহশিক্ষা ও ক্লাব একাডেমি
             </div>
             <h2 style={{ margin: '0 0 6px 0', fontSize: '22px', fontWeight: 900 }}>
-              মগড়া পালস ইউনিয়ন উচ্চ বিদ্যালয় — সমন্বিত ২টি ক্লাব একাডেমি
+              মগড়া পালস ইউনিয়ন উচ্চ বিদ্যালয় — সক্রিয় ৩টি ক্লাব একাডেমি
             </h2>
             <p style={{ margin: 0, fontSize: '13px', color: '#cbd5e1', lineHeight: '1.6' }}>
-              সীমিত শিক্ষক ও শিক্ষার্থী নেতৃত্বে সর্বোচ্চ কার্যকারিতা নিশ্চিত করতে ৪টি ক্লাবকে ২টি সমন্বিত ক্লাবে সাজানো হয়েছে — যেকোনো ক্লাবে প্রবেশ করুন:
+              আমাদের বিদ্যালয়ের ৩টি সক্রিয় ক্লাবের একক কার্যক্রম ও সেশন দেখতে যেকোনো একটি ক্লাবে প্রবেশ করুন:
             </p>
           </div>
 
-          {/* 2 UNIFIED CLUB CARDS GRID */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '18px' }}>
-            {/* CARD 1: SCIENCE, MATH & TECH CLUB */}
+          {/* 3 ACTIVE CLUB CARDS GRID */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '18px' }}>
+            {/* CARD 1: MATH & SCIENCE CLUB */}
             <div style={{
               background: '#ffffff',
               border: '2px solid #a7f3d0',
@@ -1638,17 +1710,17 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '36px' }}>🔬</span>
                   <span style={{ background: '#dcfce7', color: '#065f46', fontSize: '11px', fontWeight: 800, padding: '3px 10px', borderRadius: '6px' }}>
-                    বিজ্ঞান + গণিত + আইসিটি (একীভূত)
+                    গণিত ও বিজ্ঞান
                   </span>
                 </div>
                 <h3 style={{ margin: '8px 0 4px 0', fontSize: '18px', color: '#0f172a', fontWeight: 900 }}>
-                  বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব
+                  মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব
                 </h3>
                 <p style={{ fontSize: '13px', color: '#475569', lineHeight: '1.55', margin: '0 0 12px 0' }}>
-                  “বিজ্ঞান, গণিত ও প্রযুক্তির সমন্বয়ে উদ্ভাবন, যুক্তি ও ডিজিটাল দক্ষতায় সমৃদ্ধ আগামী” — বিজ্ঞান মেলা, গণিত অলিম্পিয়াড, শেখ রাসেল ডিজিটাল ল্যাব ও কোডিং প্রোগ্রামিং কার্যক্রম।
+                  “গণিতের যুক্তি ও বিজ্ঞানের উদ্ভাবনে গড়ব আলোকিত দেশ” — পদার্থ, রসায়ন, জীববিজ্ঞান, গণিত অলিম্পিয়াড ও বার্ষিক বিজ্ঞান মেলা উদ্ভাবন প্রতিযোগিতা।
                 </p>
                 <div style={{ fontSize: '12px', color: '#047857', fontWeight: 700, marginBottom: '14px', background: '#f0fdf4', padding: '8px 10px', borderRadius: '6px', border: '1px solid #bbf7d0' }}>
-                  👨‍🏫 সমন্বয়ক প্যানেল: মোঃ হাবিবুর রহমান (গণিত ও বিজ্ঞান), মোঃ রফিকুল ইসলাম ও মুহাম্মদ আবুবকর সিদ্দিক (আইসিটি)
+                  👨‍🏫 সমন্বয়ক প্যানেল: মোঃ হাবিবুর রহমান (গণিত ও বিজ্ঞান) ও মোঃ রফিকুল ইসলাম
                 </div>
               </div>
               <button
@@ -1666,11 +1738,58 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                   width: '100%'
                 }}
               >
-                👉 বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাবে প্রবেশ করুন ➔
+                👉 গণিত ও বিজ্ঞান ক্লাবে প্রবেশ করুন ➔
               </button>
             </div>
 
-            {/* CARD 2: LITERATURE & DEBATING CLUB */}
+            {/* CARD 2: ICT CLUB */}
+            <div style={{
+              background: '#ffffff',
+              border: '2px solid #bae6fd',
+              borderRadius: '12px',
+              padding: '20px',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              boxShadow: '0 4px 10px rgba(2, 132, 199, 0.08)'
+            }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '36px' }}>💻</span>
+                  <span style={{ background: '#e0f2fe', color: '#0369a1', fontSize: '11px', fontWeight: 800, padding: '3px 10px', borderRadius: '6px' }}>
+                    আইসিটি, কোডিং ও প্রযুক্তি
+                  </span>
+                </div>
+                <h3 style={{ margin: '8px 0 4px 0', fontSize: '18px', color: '#0f172a', fontWeight: 900 }}>
+                  মগড়া স্কুল আইসিটি ক্লাব
+                </h3>
+                <p style={{ fontSize: '13px', color: '#475569', lineHeight: '1.55', margin: '0 0 12px 0' }}>
+                  “কোডের ছন্দে গড়ব ভবিষ্যৎ, প্রযুক্তির আলোয় আলোকিত হোক জগৎ” — শেখ রাসেল ডিজিটাল ল্যাব, পাইথন ও স্ক্র্যাচ কোডিং অলিম্পিয়াড ও রোবটিক্স।
+                </p>
+                <div style={{ fontSize: '12px', color: '#0284c7', fontWeight: 700, marginBottom: '14px', background: '#f0f9ff', padding: '8px 10px', borderRadius: '6px', border: '1px solid #bae6fd' }}>
+                  👨‍🏫 সমন্বয়ক প্যানেল: মুহাম্মদ আবুবকর সিদ্দিক (সহকারী শিক্ষক - আইসিটি)
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onSelectClub && onSelectClub('ict', 'overview')}
+                style={{
+                  background: '#0284c7',
+                  color: '#ffffff',
+                  border: 'none',
+                  padding: '10px 16px',
+                  borderRadius: '6px',
+                  fontSize: '13px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  width: '100%'
+                }}
+              >
+                👉 আইসিটি ক্লাবে প্রবেশ করুন ➔
+              </button>
+            </div>
+
+            {/* CARD 3: LANGUAGE, LITERATURE & DEBATING CLUB */}
             <div style={{
               background: '#ffffff',
               border: '2px solid #c7d2fe',
@@ -1685,11 +1804,11 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '36px' }}>📚</span>
                   <span style={{ background: '#e0e7ff', color: '#312e81', fontSize: '11px', fontWeight: 800, padding: '3px 10px', borderRadius: '6px' }}>
-                    সাহিত্য + ভাষা + বিতর্ক (একীভূত)
+                    ভাষা + সাহিত্য + বিতর্ক (একীভূত)
                   </span>
                 </div>
                 <h3 style={{ margin: '8px 0 4px 0', fontSize: '18px', color: '#0f172a', fontWeight: 900 }}>
-                  সাহিত্য ও বিতর্ক ক্লাব
+                  মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব
                 </h3>
                 <p style={{ fontSize: '13px', color: '#475569', lineHeight: '1.55', margin: '0 0 12px 0' }}>
                   “শব্দের শক্তিতে বিকশিত মেধা, যুক্তি ও সাহিত্যের আলোয় আলোকিত চেতনা” — প্রমিত বাচন, স্বরচিত লেখালেখি, দেয়াল পত্রিকা ‘কিশলয়’ ও সংসদীয় বিতর্ক প্রতিযোগিতা।
@@ -1713,7 +1832,7 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                   width: '100%'
                 }}
               >
-                👉 সাহিত্য ও বিতর্ক ক্লাবে প্রবেশ করুন ➔
+                👉 ভাষা সাহিত্য ও বিতর্ক ক্লাবে প্রবেশ করুন ➔
               </button>
             </div>
           </div>
@@ -1853,8 +1972,9 @@ export function ClubAcademyUnifiedHub({ teachers = [], onSelectClub }) {
                     background: '#ffffff'
                   }}
                 >
-                  <option value="science">🔬 বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব</option>
-                  <option value="literature">📚 সাহিত্য ও বিতর্ক ক্লাব</option>
+                  <option value="science">🔬 মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</option>
+                  <option value="ict">💻 মগড়া স্কুল আইসিটি ক্লাব</option>
+                  <option value="literature">📚 মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</option>
                   <option value="all">🏛️ সকল ক্লাব (সার্বিক একাডেমি পরিষদ)</option>
                 </select>
               </div>

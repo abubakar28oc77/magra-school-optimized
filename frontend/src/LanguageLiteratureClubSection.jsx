@@ -20,13 +20,16 @@ import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
 export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }) {
   const determineInitialClub = () => {
     if (
-      menuKey === 'public.nav.sport.science' ||
       menuKey === 'public.nav.sport.ict' ||
-      initialTitle?.includes('বিজ্ঞান') ||
-      initialTitle?.includes('গণিত') ||
-      initialTitle?.includes('প্রযুক্তি') ||
+      menuKey === 'public.nav.co_curricular.ict' ||
       initialTitle?.includes('আইসিটি') ||
       initialTitle?.includes('কোডিং')
+    ) return 'ict';
+    if (
+      menuKey === 'public.nav.sport.science' ||
+      menuKey === 'public.nav.co_curricular.science' ||
+      initialTitle?.includes('বিজ্ঞান') ||
+      initialTitle?.includes('গণিত')
     ) return 'science';
     if (
       menuKey === 'public.nav.sport.literature' ||
@@ -1048,8 +1051,17 @@ export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }
         />
       )}
 
-      {/* WHEN SCIENCE, MATH & TECH CLUB IS ACTIVE */}
-      {(activeClub === 'science' || activeClub === 'ict') && (
+      {/* WHEN ICT CLUB IS ACTIVE */}
+      {activeClub === 'ict' && (
+        <IctClubMasterSection
+          teachers={teachers}
+          initialTab={clubTab}
+          onBackToHub={() => setActiveClub('hub')}
+        />
+      )}
+
+      {/* WHEN MATH & SCIENCE CLUB IS ACTIVE */}
+      {activeClub === 'science' && (
         <ScienceClubMasterSection
           teachers={teachers}
           initialTab={clubTab}

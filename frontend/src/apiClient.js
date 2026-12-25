@@ -1524,10 +1524,10 @@ function handleMockRequest(path, opts = {}) {
       const cType = body.club_id || body.club_type || 'literature';
       const prefix = cType === 'debate' ? 'DEB' : cType === 'science' ? 'SCI' : cType === 'ict' ? 'ICT' : 'LIT';
       const clubNames = {
-        literature: 'সাহিত্য ও বিতর্ক ক্লাব',
-        debate: 'সাহিত্য ও বিতর্ক ক্লাব',
-        science: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
-        ict: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব'
+        literature: 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
+        debate: 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
+        science: 'মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব',
+        ict: 'মগড়া স্কুল আইসিটি ক্লাব'
       };
       const newSub = {
         id: 'sub-' + Date.now(),

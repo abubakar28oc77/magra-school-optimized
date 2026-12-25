@@ -1227,7 +1227,7 @@ export function LiteratureClubMasterSection({
           ✨ ঐতিহ্যবাহী মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • সাহিত্য ও যুক্তিবাদী চর্চার সমন্বিত অঙ্গন
         </div>
         <h2 style={{ margin: '0 0 6px 0', fontSize: '24px', fontWeight: 900 }}>
-          মগড়া পালস্ সাহিত্য ও বিতর্ক ক্লাব
+          মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব
         </h2>
         <p style={{ margin: 0, fontSize: '13px', color: '#d1fae5', lineHeight: '1.6' }}>
           “শব্দের শক্তিতে বিকশিত মেধা, যুক্তি ও সাহিত্যের আলোয় আলোকিত চেতনা” — মাতৃভাষার শুদ্ধ উচ্চারণ, সৃজনশীল লেখালেখি, কবিতা আবৃত্তি, দেয়াল পত্রিকা ‘কিশলয়’ এবং সংসদীয় ও সনাতনী বিতর্কচর্চায় শিক্ষার্থীদের আত্মবিশ্বাসী করে তোলার সমন্বিত অঙ্গন।
@@ -1302,7 +1302,7 @@ export function LiteratureClubMasterSection({
           borderBottom: '1px solid #e2e8f0'
         }}>
           <span style={{ fontSize: '13px', fontWeight: 900, color: '#0f172a' }}>
-            সাহিত্য ও বিতর্ক ক্লাবের ১১টি মূল ফিচার ডিরেক্টরি:
+            মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাবের ১১টি মূল ফিচার ডিরেক্টরি:
           </span>
           <span style={{ fontSize: '11px', color: '#64748b' }}>
             যেকোনো ফিচারে ক্লিক করে সরাসরি পরিচালনা ও প্রিন্ট করুন
@@ -1386,11 +1386,11 @@ export function LiteratureClubMasterSection({
               <tbody>
                 <tr style={{ borderBottom: '1px solid #e2e8f0', background: '#ffffff' }}>
                   <td style={{ width: '220px', padding: '10px 14px', fontWeight: 800, color: '#1e293b', background: '#f1f5f9' }}>ক্লাবের নাম</td>
-                  <td style={{ padding: '10px 14px', fontWeight: 900, color: '#065f46', fontSize: '15px' }}>সাহিত্য ও বিতর্ক ক্লাব</td>
+                  <td style={{ padding: '10px 14px', fontWeight: 900, color: '#065f46', fontSize: '15px' }}>মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#1e293b', background: '#f1f5f9' }}>ইংরেজি নাম</td>
-                  <td style={{ padding: '10px 14px', fontWeight: 800, color: '#334155' }}>Literature &amp; Debating Club</td>
+                  <td style={{ padding: '10px 14px', fontWeight: 800, color: '#334155' }}>Magra School Language, Literature &amp; Debating Club</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #e2e8f0', background: '#ffffff' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#1e293b', background: '#f1f5f9' }}>প্রতিষ্ঠানের নাম</td>

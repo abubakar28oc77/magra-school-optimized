@@ -261,17 +261,17 @@ export function ClubCompetitionEngine({ activeClub, clubId, teachers = MOCK_TEAC
   // Club specific styling and labels
   const clubMeta = {
     debate: {
-      title: 'সাহিত্য ও বিতর্ক ক্লাব',
-      badge: '⚔️ বিতর্ক ও সাহিত্য প্রতিযোগিতা',
-      actionBtn: '+ নতুন বিতর্ক/সাহিত্য প্রতিযোগিতা আয়োজন করুন',
+      title: 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
+      badge: '⚔️ ভাষা, সাহিত্য ও বিতর্ক প্রতিযোগিতা',
+      actionBtn: '+ নতুন সাহিত্য/বিতর্ক প্রতিযোগিতা আয়োজন করুন',
       themeColor: '#312e81',
       lightBg: '#e0e7ff',
       borderColor: '#c7d2fe',
       formatPlaceholder: 'যেমন: সংসদীয় বিতর্ক / সনাতনী বিতর্ক / বারোয়ারি বিতর্ক'
     },
     literature: {
-      title: 'সাহিত্য ও বিতর্ক ক্লাব',
-      badge: '📜 সাহিত্য ও বিতর্ক প্রতিযোগিতা',
+      title: 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
+      badge: '📜 ভাষা, সাহিত্য ও বিতর্ক প্রতিযোগিতা',
       actionBtn: '+ নতুন সাহিত্য/বিতর্ক প্রতিযোগিতা আয়োজন করুন',
       themeColor: '#312e81',
       lightBg: '#e0e7ff',
@@ -279,18 +279,18 @@ export function ClubCompetitionEngine({ activeClub, clubId, teachers = MOCK_TEAC
       formatPlaceholder: 'যেমন: সংসদীয় বিতর্ক / উপস্থিত বক্তৃতা / কবিতা আবৃত্তি / রচনা প্রতিযোগিতা'
     },
     science: {
-      title: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
-      badge: '🔬 বিজ্ঞান, গণিত ও প্রযুক্তি প্রদর্শনী',
-      actionBtn: '+ নতুন বিজ্ঞান/গণিত/প্রযুক্তি প্রতিযোগিতা আয়োজন করুন',
+      title: 'মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব',
+      badge: '🔬 গণিত ও বিজ্ঞান প্রদর্শনী',
+      actionBtn: '+ নতুন গণিত ও বিজ্ঞান প্রতিযোগিতা আয়োজন করুন',
       themeColor: '#047857',
       lightBg: '#dcfce7',
       borderColor: '#a7f3d0',
-      formatPlaceholder: 'যেমন: বিজ্ঞান প্রজেক্ট মেলা / গণিত অলিম্পিয়াড / কোডিং প্রতিযোগিতা'
+      formatPlaceholder: 'যেমন: বিজ্ঞান প্রজেক্ট মেলা / গণিত অলিম্পিয়াড / মডেল পরীক্ষণ'
     },
     ict: {
-      title: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
-      badge: '💻 গণিত, আইসিটি ও কোডিং অলিম্পিয়াড',
-      actionBtn: '+ নতুন প্রযুক্তি/কোডিং প্রতিযোগিতা আয়োজন করুন',
+      title: 'মগড়া স্কুল আইসিটি ক্লাব',
+      badge: '💻 আইসিটি ও কোডিং অলিম্পিয়াড',
+      actionBtn: '+ নতুন আইসিটি/কোডিং প্রতিযোগিতা আয়োজন করুন',
       themeColor: '#0284c7',
       lightBg: '#e0f2fe',
       borderColor: '#bae6fd',

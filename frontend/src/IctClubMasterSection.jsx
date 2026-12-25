@@ -576,7 +576,7 @@ export function IctClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">💻 আইসিটি ও কোডিং ক্লাব</span>
+          <span class="doc-badge">💻 মগড়া স্কুল আইসিটি ক্লাব</span>
           <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">সমন্বয়ক পরিষদ ও স্থায়ী বিচারক প্যানেল</h2>
           <div style="font-size:12px; color:#475569;">অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
@@ -710,7 +710,7 @@ export function IctClubMasterSection({
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 8px 0;">
           <span class="doc-badge">👥 শিক্ষার্থী নেতৃত্ব</span>
-          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">আইসিটি ও কোডিং ক্লাব — কার্যনির্বাহী পরিষদ (২০২৬)</h2>
+          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">মগড়া স্কুল আইসিটি ক্লাব — কার্যনির্বাহী পরিষদ (২০২৬)</h2>
           <div style="font-size:12px; color:#475569;">অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
 
@@ -1088,7 +1088,7 @@ export function IctClubMasterSection({
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 12px 0;">
           <span class="doc-badge">📝 সদস্য নিবন্ধন আবেদনপত্র / স্বীকৃতিপত্র</span>
-          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">আইসিটি ও কোডিং ক্লাব — সদস্যপদ নিবন্ধন রসিদ</h2>
+          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">মগড়া স্কুল আইসিটি ক্লাব — সদস্যপদ নিবন্ধন রসিদ</h2>
           <div style="font-size:12px; color:#475569;">ট্র্যাকিং নম্বর: <b style="color:#0369a1; font-size:14px;">${receipt.trackingId}</b> • আবেদনের তারিখ: ${receipt.date || toBn(new Date().toLocaleDateString('bn-BD'))}</div>
         </div>
 
@@ -1190,7 +1190,7 @@ export function IctClubMasterSection({
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 8px 0;">
           <span class="doc-badge">👥 সাধারণ সদস্য ডিরেক্টরি</span>
-          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">আইসিটি ও কোডিং ক্লাব — নিবন্ধিত সদস্য তালিকা (২০২৬)</h2>
+          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">মগড়া স্কুল আইসিটি ক্লাব — নিবন্ধিত সদস্য তালিকা (২০২৬)</h2>
           <div style="font-size:12px; color:#475569;">মোট সদস্য: ${toBn(memberships.length)} জন • অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))}</div>
         </div>
 
@@ -1411,7 +1411,7 @@ export function IctClubMasterSection({
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
           <span class="doc-badge">🏅 সম্মাননা ও গৌরবগাথা</span>
-          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">আইসিটি ও কোডিং ক্লাব — জাতীয় ও আঞ্চলিক অর্জনের তালিকা</h2>
+          <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">মগড়া স্কুল আইসিটি ক্লাব — জাতীয় ও আঞ্চলিক অর্জনের তালিকা</h2>
           <div style="font-size:12px; color:#475569;">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • শিক্ষাবর্ষ: ২০২৪-২০২৬</div>
         </div>
 
@@ -2284,7 +2284,7 @@ export function IctClubMasterSection({
           letterSpacing: '-0.3px',
           color: '#ffffff'
         }}>
-          মগড়া পালস্ ডিজিটাল আইসিটি ও কোডিং ক্লাব
+          মগড়া স্কুল আইসিটি ক্লাব
         </h1>
 
         <p style={{
@@ -2363,7 +2363,7 @@ export function IctClubMasterSection({
           borderBottom: '1px solid #f1f5f9'
         }}>
           <span style={{ fontSize: '12px', fontWeight: 800, color: '#0369a1', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-            আইসিটি ও কোডিং ক্লাবের ১৩টি মূল ফিচার ডিরেক্টরি:
+            মগড়া স্কুল আইসিটি ক্লাবের ১৩টি মূল ফিচার ডিরেক্টরি:
           </span>
           <span style={{ fontSize: '11px', color: '#64748b' }}>
             যেকোনো ফিচারে ক্লিক করে সরাসরি পরিচালনা ও প্রিন্ট করুন
@@ -2429,7 +2429,7 @@ export function IctClubMasterSection({
                 ফিচার ১
               </span>
               <h2 style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: 900, color: '#0369a1' }}>
-                🏛️ ক্লাব পরিচিতি (ICT & Coding Club Identity)
+                🏛️ ক্লাব পরিচিতি (Magra School ICT Club Identity)
               </h2>
             </div>
             <button
@@ -2445,11 +2445,11 @@ export function IctClubMasterSection({
             <tbody>
               <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
                 <td style={{ padding: '10px 14px', width: '220px', fontWeight: 800, color: '#0369a1', background: '#f8fafc' }}>ক্লাবের নাম</td>
-                <td style={{ padding: '10px 14px', fontWeight: 900, color: '#0f172a' }}>আইসিটি ও কোডিং ক্লাব</td>
+                <td style={{ padding: '10px 14px', fontWeight: 900, color: '#0f172a' }}>মগড়া স্কুল আইসিটি ক্লাব</td>
               </tr>
               <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
                 <td style={{ padding: '10px 14px', fontWeight: 800, color: '#0369a1', background: '#f8fafc' }}>ইংরেজি নাম</td>
-                <td style={{ padding: '10px 14px', fontWeight: 800, color: '#0369a1' }}>ICT & Coding Club</td>
+                <td style={{ padding: '10px 14px', fontWeight: 800, color: '#0369a1' }}>Magra School ICT Club</td>
               </tr>
               <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
                 <td style={{ padding: '10px 14px', fontWeight: 800, color: '#0369a1', background: '#f8fafc' }}>প্রতিষ্ঠানের নাম</td>
@@ -2568,7 +2568,7 @@ export function IctClubMasterSection({
           </div>
 
           <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '16px', lineHeight: '1.6' }}>
-            মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়ের আইসিটি ও কোডিং ক্লাব শিক্ষার্থীদের আধুনিক বিশ্বের প্রযুক্তিতে দক্ষ, নৈতিক ও সৃষ্টিশীল নাগরিক হিসেবে গড়ে তোলার লক্ষ্যে নিম্নলিখিত ১০টি সুনির্দিষ্ট উদ্দেশ্য নিয়ে পরিচালিত হয়:
+            মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়ের <b>মগড়া স্কুল আইসিটি ক্লাব</b> শিক্ষার্থীদের আধুনিক বিশ্বের প্রযুক্তিতে দক্ষ, নৈতিক ও সৃষ্টিশীল নাগরিক হিসেবে গড়ে তোলার লক্ষ্যে নিম্নলিখিত ১০টি সুনির্দিষ্ট উদ্দেশ্য নিয়ে পরিচালিত হয়:
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>
