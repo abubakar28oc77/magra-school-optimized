@@ -518,6 +518,27 @@ export function IctClubMasterSection({
   // Add Executive Member State
   const [newMemberName, setNewMemberName] = useState('');
   const [newMemberClass, setNewMemberClass] = useState('৮ম');
+
+  // Inline Assign Core Executive Officer State (matches Image 1 layout)
+  const [inlinePostKey, setInlinePostKey] = useState('president');
+  const [inlinePostName, setInlinePostName] = useState('');
+  const [inlinePostClass, setInlinePostClass] = useState('১০ম');
+  const [inlinePostSection, setInlinePostSection] = useState('বিজ্ঞান');
+  const [inlinePostRoll, setInlinePostRoll] = useState('');
+  const [inlinePostPhone, setInlinePostPhone] = useState('');
+
+  const handleInlinePostClassChange = (cls) => {
+    setInlinePostClass(cls);
+    if (cls === '৯ম' || cls === '১০ম') {
+      if (!['বিজ্ঞান', 'মানবিক', 'ব্যবসায় শিক্ষা', 'শাখা ক', 'শাখা খ'].includes(inlinePostSection)) {
+        setInlinePostSection('বিজ্ঞান');
+      }
+    } else {
+      if (!['শাখা ক', 'শাখা খ', 'সাধারণ'].includes(inlinePostSection)) {
+        setInlinePostSection('শাখা ক');
+      }
+    }
+  };
   const [newMemberSection, setNewMemberSection] = useState('শাখা ক');
   const [newMemberRoll, setNewMemberRoll] = useState('');
 
@@ -1798,6 +1819,37 @@ export function IctClubMasterSection({
     setNewMemberName('');
     setNewMemberRoll('');
     showToast(`সদস্য "${newM.name}" সফলভাবে কার্যনির্বাহী পরিষদে যুক্ত হয়েছে!`);
+  };
+
+  // Assign / Update Core Executive Post Inline
+  const handleAssignCorePostInline = (e) => {
+    e.preventDefault();
+    if (!inlinePostName.trim()) return;
+    const postLabels = {
+      president: 'সভাপতি',
+      vicePresident: 'সহ-সভাপতি',
+      generalSecretary: 'সাধারণ সম্পাদক',
+      jointSecretary: 'যুগ্ম সম্পাদক',
+      organizingSecretary: 'সাংগঠনিক সম্পাদক',
+      publicitySecretary: 'প্রচার ও প্রকাশনা সম্পাদক',
+      financeSecretary: 'অর্থ সম্পাদক'
+    };
+    const updated = {
+      ...execData,
+      [inlinePostKey]: {
+        name: inlinePostName.trim(),
+        class: inlinePostClass,
+        section: inlinePostSection,
+        roll: inlinePostRoll.trim() || '—',
+        phone: inlinePostPhone.trim() || '—'
+      }
+    };
+    setExecData(updated);
+    persistExec(updated);
+    setInlinePostName('');
+    setInlinePostRoll('');
+    setInlinePostPhone('');
+    showToast(`✓ ${postLabels[inlinePostKey] || 'পদাধিকারী'} পদে "${updated[inlinePostKey].name}" নির্ধারিত হয়েছে!`);
   };
 
   // Remove Exec Member
@@ -3271,6 +3323,120 @@ export function IctClubMasterSection({
                     </div>
                   )}
                 </div>
+
+                {/* Inline Assign Executive Officer Box with Student Entry Picker */}
+                <div style={{
+                  background: '#f0f9ff',
+                  border: '1px solid #bae6fd',
+                  borderRadius: '10px',
+                  padding: '16px',
+                  marginBottom: '16px'
+                }}>
+                  <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#0369a1', fontWeight: 800 }}>
+                    ⚙️ মূল কার্যনির্বাহী পদাধিকারী নির্ধারণ / পরিবর্তন (শিক্ষার্থী এন্ট্রি তালিকা থেকে নির্বাচন বা সরাসরি যুক্ত করুন):
+                  </h4>
+                  <StudentEntryPicker
+                    students={allStudents}
+                    accentColor="#0369a1"
+                    onSelect={(picked) => {
+                      setInlinePostName(picked.name);
+                      setInlinePostClass(picked.class);
+                      setInlinePostSection(picked.section);
+                      setInlinePostRoll(picked.roll);
+                      setInlinePostPhone(picked.phone);
+                    }}
+                  />
+                  <form onSubmit={handleAssignCorePostInline} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', alignItems: 'flex-end' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>পদবী:</label>
+                      <select
+                        value={inlinePostKey}
+                        onChange={e => setInlinePostKey(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#fff' }}
+                      >
+                        {corePostDefs.map(cp => (
+                          <option key={cp.key} value={cp.key}>{cp.icon} {cp.role}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শিক্ষার্থীর নাম:</label>
+                      <input
+                        type="text"
+                        required
+                        value={inlinePostName}
+                        onChange={e => setInlinePostName(e.target.value)}
+                        placeholder="শিক্ষার্থীর নাম"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শ্রেণি:</label>
+                      <select
+                        value={inlinePostClass}
+                        onChange={e => handleInlinePostClassChange(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                      >
+                        <option value="৬ষ্ঠ">৬ষ্ঠ শ্রেণি</option>
+                        <option value="৭ম">৭ম শ্রেণি</option>
+                        <option value="৮ম">৮ম শ্রেণি</option>
+                        <option value="৯ম">৯ম শ্রেণি</option>
+                        <option value="১০ম">১০ম শ্রেণি</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শাখা / বিভাগ:</label>
+                      <select
+                        value={inlinePostSection}
+                        onChange={e => setInlinePostSection(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                      >
+                        {getSectionOptionsForClass(inlinePostClass).map(opt => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>রোল নং:</label>
+                      <input
+                        type="text"
+                        value={inlinePostRoll}
+                        onChange={e => setInlinePostRoll(e.target.value)}
+                        placeholder="রোল"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>মোবাইল:</label>
+                      <input
+                        type="text"
+                        value={inlinePostPhone}
+                        onChange={e => setInlinePostPhone(e.target.value)}
+                        placeholder="017..."
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <button
+                        type="submit"
+                        style={{
+                          width: '100%',
+                          background: '#0284c7',
+                          color: '#ffffff',
+                          border: 'none',
+                          padding: '8px 14px',
+                          borderRadius: '6px',
+                          fontSize: '13px',
+                          fontWeight: 800,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        ✓ পদাধিকারী নির্ধারণ
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', marginBottom: '24px' }}>
                   {activeCorePosts.map(p => (
                     <div key={p.key} style={{
