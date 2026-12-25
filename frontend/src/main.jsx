@@ -44,6 +44,7 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter, useNavigate, useLocation, Link } from 'react-router-dom';
 import './styles.css';
 import { publicNavConfig } from './publicNavConfig';
+import { getStoredAcademicYears, getActiveAcademicYear, toBnDigitsYear, normalizeYearStr } from './academicYearUtils';
 import { LanguageProvider, useLanguage, bilingual, LanguageSwitcher } from './i18n';
 import { requestApi, deduplicateTeachers } from './apiClient';
 import { AUTHENTIC_TEST_MARKS } from './authenticTestMarks';
@@ -3793,12 +3794,17 @@ const DISABILITY_OPTIONS = [
   'অন্যান্য'
 ];
 
-const emptyStudent = { student_id: '', roll_no: '', name_bn: '', name_en: '', class_name: '6', group_name: '', group: '', section: '', gender: '', date_of_birth: '', blood_group: '', religion: 'ইসলাম', is_special_needs: 'না', disability_type: '', father_name: '', father_name_en: '', father_nid_no: '', father_profession: '', father_mobile: '', father_abroad_country: '', mother_name: '', mother_name_en: '', mother_nid_no: '', mother_profession: '', mother_mobile: '', mother_death_year: '', guardian_name: '', guardian_name_en: '', guardian_nid_no: '', guardian_relation: '', guardian_phone: '', guardian_email: '', address: '', current_village: '', current_post_office: '', current_upazila: '', current_district: '', permanent_village: '', permanent_post_office: '', permanent_upazila: '', permanent_district: '', admission_date: '', admission_class: '6', admission_group: '', previous_school: '', birth_registration_no: '', student_nid_no: '', primary_school_name: '', primary_registration_no: '', primary_completion_year: '', emergency_phone: '', photo_url: '', special_needs: '', additional_notes: '', status: 'active', extended_profile: {} };
+const emptyStudent = { student_id: '', roll_no: '', academic_year: '', name_bn: '', name_en: '', class_name: '6', group_name: '', group: '', section: '', gender: '', date_of_birth: '', blood_group: '', religion: 'ইসলাম', is_special_needs: 'না', disability_type: '', father_name: '', father_name_en: '', father_nid_no: '', father_profession: '', father_mobile: '', father_abroad_country: '', mother_name: '', mother_name_en: '', mother_nid_no: '', mother_profession: '', mother_mobile: '', mother_death_year: '', guardian_name: '', guardian_name_en: '', guardian_nid_no: '', guardian_relation: '', guardian_phone: '', guardian_email: '', address: '', current_village: '', current_post_office: '', current_upazila: '', current_district: '', permanent_village: '', permanent_post_office: '', permanent_upazila: '', permanent_district: '', admission_date: '', admission_class: '6', admission_group: '', previous_school: '', birth_registration_no: '', student_nid_no: '', primary_school_name: '', primary_registration_no: '', primary_completion_year: '', emergency_phone: '', photo_url: '', special_needs: '', additional_notes: '', status: 'active', extended_profile: {} };
 
 function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
   const { lang } = useLanguage();
   const [view, setView] = useState(sub === 'new' ? 'form' : sub === 'csv' ? 'csv' : sub === 'voter' ? 'voter' : 'list');
   const [students, setStudents] = useState([]);
+  const [academicYearsList, setAcademicYearsList] = useState(() => getStoredAcademicYears());
+  const [academicYear, setAcademicYear] = useState(() => getActiveAcademicYear());
+  const [showAddYearBox, setShowAddYearBox] = useState(false);
+  const [newYearVal, setNewYearVal] = useState('');
+  const [newYearTitle, setNewYearTitle] = useState('');
   const [form, setForm] = useState({ ...emptyStudent, extended_profile: { education: [], notes: '' } });
   const [editing, setEditing] = useState(null);
   const [q, setQ] = useState('');
@@ -3969,6 +3975,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
     let filterLabel = 'সকল শিক্ষার্থী';
 
     const filterInfo = [];
+    if (academicYear && academicYear !== 'all') filterInfo.push(`শিক্ষাবর্ষ: ${toBnDigitsYear(academicYear)}`);
     if (className) filterInfo.push(`শ্রেণি: শ্রেণি ${className}`);
     if (groupFilter) filterInfo.push(`বিভাগ: ${groupFilter.includes('বিজ্ঞান') ? 'বিজ্ঞান বিভাগ' : groupFilter.includes('মানবিক') ? 'মানবিক বিভাগ' : groupFilter.includes('ব্যবসায়') ? 'ব্যবসায় শিক্ষা শাখা' : groupFilter}`);
     if (disabilityFilter) filterInfo.push(`প্রতিবন্ধিতা: ${disabilityFilter === 'special_only' ? 'সকল বিশেষ চাহিদা' : disabilityFilter}`);
@@ -4155,8 +4162,62 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
     api('/admin/form-fields?form_key=student').then(setCustomFields).catch(() => setCustomFields([]));
   }, []);
 
+  useEffect(() => {
+    const syncYears = () => {
+      api('/academic-years').then(yrs => {
+        if (Array.isArray(yrs) && yrs.length) setAcademicYearsList(yrs);
+      }).catch(() => setAcademicYearsList(getStoredAcademicYears()));
+    };
+    syncYears();
+    window.addEventListener('magra_academic_years_updated', syncYears);
+    return () => window.removeEventListener('magra_academic_years_updated', syncYears);
+  }, []);
+
+  const activeCurrentYear = useMemo(() => getActiveAcademicYear(academicYearsList), [academicYearsList]);
+
+  const handleQuickAddYear = async (e) => {
+    e.preventDefault();
+    const yr = normalizeYearStr(newYearVal, '');
+    if (!yr || yr.length < 4) {
+      setMsg('সঠিক ৪ অঙ্কের শিক্ষাবর্ষ লিখুন (যেমন: 2031)');
+      return;
+    }
+    try {
+      await api('/academic-years', {
+        method: 'POST',
+        body: JSON.stringify({
+          year: yr,
+          title_bn: newYearTitle.trim() || `${toBnDigitsYear(yr)} শিক্ষাবর্ষ`,
+          status: 'active',
+          remarks: 'নতুন যোগকৃত শিক্ষাবর্ষ'
+        })
+      });
+      setAcademicYear(yr);
+      setNewYearVal('');
+      setNewYearTitle('');
+      setShowAddYearBox(false);
+      setMsg(`✓ "${toBnDigitsYear(yr)} শিক্ষাবর্ষ" তৈরি ও সক্রিয় করা হয়েছে!`);
+    } catch (err) {
+      setMsg(err.message || 'শিক্ষাবর্ষ তৈরি ব্যর্থ হয়েছে');
+    }
+  };
+
+  const handleSaveSessionSnapshot = async () => {
+    const targetYr = academicYear && academicYear !== 'all' ? academicYear : activeCurrentYear;
+    try {
+      const res = await api('/student-archives/snapshot', {
+        method: 'POST',
+        body: JSON.stringify({ academic_year: targetYr, replace_all: true })
+      });
+      setMsg(`✓ ${res.message || `${toBnDigitsYear(targetYr)} শিক্ষাবর্ষের স্ন্যাপশট সংরক্ষিত হয়েছে!`}`);
+    } catch (err) {
+      setMsg(err.message || 'স্ন্যাপশট সংরক্ষণ ব্যর্থ হয়েছে');
+    }
+  };
+
   const load = () => {
-    api(`/students?q=${encodeURIComponent(q)}&class_name=${encodeURIComponent(className)}&section=${encodeURIComponent(section)}&group=${encodeURIComponent(groupFilter)}&gender=${encodeURIComponent(genderFilter)}&status=${encodeURIComponent(status)}&religion=${encodeURIComponent(religionFilter)}&custom_field_key=${encodeURIComponent(customFieldKey)}&custom_field_value=${encodeURIComponent(customFieldValue)}`)
+    const yrParam = academicYear ? `&academic_year=${encodeURIComponent(academicYear)}` : '';
+    api(`/students?q=${encodeURIComponent(q)}&class_name=${encodeURIComponent(className)}&section=${encodeURIComponent(section)}&group=${encodeURIComponent(groupFilter)}&gender=${encodeURIComponent(genderFilter)}&status=${encodeURIComponent(status)}&religion=${encodeURIComponent(religionFilter)}&custom_field_key=${encodeURIComponent(customFieldKey)}&custom_field_value=${encodeURIComponent(customFieldValue)}${yrParam}`)
       .then(data => {
         setStudents(Array.isArray(data) ? data : (data?.items || []));
       })
@@ -4168,11 +4229,11 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
 
   useEffect(() => {
     load();
-  }, [q, className, section, groupFilter, genderFilter, status, religionFilter, customFieldKey, customFieldValue]);
+  }, [q, className, section, groupFilter, genderFilter, status, religionFilter, customFieldKey, customFieldValue, academicYear]);
 
   useEffect(() => {
     const onStudentSync = (e) => {
-      if (e?.type === 'magra_data_sync' && e?.detail?.key && e.detail.key !== 'magra_db_students') return;
+      if (e?.type === 'magra_data_sync' && e?.detail?.key && e.detail.key !== 'magra_db_students' && e.detail.key !== 'magra_db_student_year_archives') return;
       load();
     };
     window.addEventListener('magra_data_sync', onStudentSync);
@@ -4181,12 +4242,13 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
       window.removeEventListener('magra_data_sync', onStudentSync);
       window.removeEventListener('magra_students_updated', onStudentSync);
     };
-  }, [q, className, section, groupFilter, genderFilter, status, religionFilter, customFieldKey, customFieldValue]);
+  }, [q, className, section, groupFilter, genderFilter, status, religionFilter, customFieldKey, customFieldValue, academicYear]);
 
   const exportStudents = () => {
     const custom = customFields.filter(f => f.enabled && !f.is_system);
     const headers = [
       'Student ID',
+      'Academic Year',
       'Roll',
       'Name (Bangla)',
       'Name (English)',
@@ -4237,6 +4299,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
       const c = flattenCustom(x);
       return {
         'Student ID': x.student_id || '',
+        'Academic Year': x.academic_year || (academicYear !== 'all' ? academicYear : activeCurrentYear),
         'Roll': x.roll_no || '',
         'Name (Bangla)': x.name_bn || '',
         'Name (English)': x.name_en || '',
@@ -4365,6 +4428,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
         'name': 'name_bn', 'name (bangla)': 'name_bn', 'নাম': 'name_bn', 'নাম (বাংলা)': 'name_bn', 'name_bangla': 'name_bn', 'শিক্ষার্থীর নাম': 'name_bn', 'শিক্ষার্থীর নাম (বাংলা)': 'name_bn', 'ছাত্র/ছাত্রীর নাম': 'name_bn',
         'name (english)': 'name_en', 'name_english': 'name_en', 'নাম (ইংরেজি)': 'name_en', 'শিক্ষার্থীর নাম (ইংরেজি)': 'name_en',
         'class': 'class_name', 'class name': 'class_name', 'class_name': 'class_name', 'শ্রেণি': 'class_name', 'শ্রেণী': 'class_name',
+        'academic year': 'academic_year', 'academic_year': 'academic_year', 'session': 'academic_year', 'শিক্ষাবর্ষ': 'academic_year', 'সেশন': 'academic_year',
         'department': 'department', 'group': 'department', 'group_name': 'department', 'বিভাগ': 'department', 'বিভাগ / গ্রুপ': 'department',
         'section': 'section', 'শাখা': 'section',
         'gender': 'gender', 'লিঙ্গ': 'gender', 'জেন্ডার': 'gender',
@@ -4428,7 +4492,8 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
         return obj;
       }).filter(Boolean);
       if (!rows.length) throw new Error('কোনো বৈধ শিক্ষার্থী তথ্য পাওয়া যায়নি');
-      const result = await api('/students/bulk-import', { method: 'POST', body: JSON.stringify({ students: rows }) });
+      const targetImportYr = (academicYear && academicYear !== 'all') ? academicYear : activeCurrentYear;
+      const result = await api('/students/bulk-import', { method: 'POST', body: JSON.stringify({ students: rows, academic_year: targetImportYr }) });
       setMsg(result.message || `${rows.length} জন শিক্ষার্থী সফলভাবে ইমপোর্ট হয়েছে`);
       setView('list');
       load();
@@ -4559,6 +4624,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
       const defaultSid = 'STU-' + String(cleanClass).padStart(2, '0') + '-' + String(cleanRoll).padStart(2, '0');
       const payload = {
         ...form,
+        academic_year: normalizeYearStr(form.academic_year || (academicYear !== 'all' ? academicYear : activeCurrentYear), activeCurrentYear),
         student_id: form.student_id || defaultSid,
         class_name: cleanClass,
         roll_no: parseInt(cleanRoll, 10) || cleanRoll,
@@ -4839,6 +4905,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
             <div className="field"><label>Student ID *</label><input value={form.student_id} onChange={e => change('student_id', e.target.value)} required disabled={!!editing} /></div>
             <div className="field"><label>নাম (বাংলা) *</label><input value={form.name_bn} onChange={e => change('name_bn', e.target.value)} required /></div>
             <div className="field"><label>নাম (ইংরেজি)</label><input value={form.name_en} onChange={e => change('name_en', e.target.value)} /></div>
+            <div className="field"><label>শিক্ষাবর্ষ (Academic Year)</label><select value={normalizeYearStr(form.academic_year || (academicYear !== 'all' ? academicYear : activeCurrentYear), activeCurrentYear)} onChange={e => change('academic_year', e.target.value)}>{academicYearsList.map(ay => <option key={ay.year} value={ay.year}>{ay.title_bn || `${toBnDigitsYear(ay.year)} শিক্ষাবর্ষ`}</option>)}</select></div>
             <div className="field"><label>শ্রেণি *</label><select value={form.class_name} onChange={e => change('class_name', e.target.value)}>{classes.map(c => <option key={c} value={c}>শ্রেণি {c}</option>)}</select></div>
             <div className="field"><label>বিভাগ {['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? '* (৯ম/১০ম শ্রেণির জন্য)' : '(৯ম ও ১০ম শ্রেণির জন্য)'}</label><select value={form.group_name || form.group || ''} onChange={e => { change('group_name', e.target.value); change('group', e.target.value) }} style={{ borderColor: ['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? '#16a34a' : undefined, fontWeight: ['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? 600 : 'normal' }}><option value="">{['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? 'বিভাগ নির্বাচন করুন *' : 'প্রযোজ্য নয় / সাধারণ (৬ষ্ঠ-৮ম)'}</option><option value="বিজ্ঞান বিভাগ">বিজ্ঞান বিভাগ</option><option value="মানবিক বিভাগ">মানবিক বিভাগ</option><option value="ব্যবসায় শিক্ষা শাখা">ব্যবসায় শিক্ষা শাখা</option></select></div>
             <div className="field"><label>রোল নম্বর</label><input type="number" value={form.roll_no} onChange={e => change('roll_no', e.target.value)} /></div>
@@ -4978,6 +5045,113 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
             <span style={{ fontWeight: 700, color: '#0f172a', background: '#f1f5f9', padding: '4px 10px', borderRadius: '6px' }}>{studentList.length} জন</span>{onLivePreview && <button className="mini" type="button" onClick={onLivePreview} style={{ background: '#0284c7', color: '#fff', fontWeight: 700, border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(2,132,199,0.25)' }}>🌐 ভিউপেজ প্রিভিউ</button>}{onNavigatePromotion && <button className="mini" type="button" onClick={onNavigatePromotion} style={{ background: '#047857', color: '#fff', fontWeight: 700, border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(4,120,87,0.25)' }}>📈 প্রমোশন ও SSC ফরমপূরণ ➔</button>}
           </div>
         </div>
+
+        {/* শিক্ষাবর্ষ / সেশন সুইচার ও আর্কাইভ বার */}
+        <div style={{
+          background: 'linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%)',
+          border: '1.5px solid #bfdbfe',
+          borderRadius: '10px',
+          padding: '10px 14px',
+          marginBottom: '12px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 800, fontSize: '13px', color: '#0f172a' }}>📅 শিক্ষাবর্ষ অনুযায়ী শিক্ষার্থী দেখুন (Session Switcher):</span>
+              {academicYearsList.map(ay => {
+                const yr = String(ay.year);
+                const selected = academicYear === yr;
+                return (
+                  <button
+                    key={ay.id || yr}
+                    type="button"
+                    onClick={() => setAcademicYear(yr)}
+                    style={{
+                      padding: '5px 12px',
+                      borderRadius: '999px',
+                      border: selected ? '2px solid #047857' : '1px solid #cbd5e1',
+                      background: selected ? '#047857' : '#ffffff',
+                      color: selected ? '#ffffff' : '#1e293b',
+                      fontWeight: selected ? 800 : 700,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      boxShadow: selected ? '0 2px 6px rgba(4,120,87,0.22)' : 'none'
+                    }}
+                  >
+                    <span>{ay.title_bn || `${toBnDigitsYear(yr)} শিক্ষাবর্ষ`}</span>
+                    {ay.is_current && <span style={{ fontSize: '10px', background: selected ? 'rgba(255,255,255,0.25)' : '#dcfce7', color: selected ? '#fff' : '#166534', padding: '1px 6px', borderRadius: '8px' }}>চলমান</span>}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setAcademicYear('all')}
+                style={{
+                  padding: '5px 12px',
+                  borderRadius: '999px',
+                  border: academicYear === 'all' ? '2px solid #1d4ed8' : '1px solid #cbd5e1',
+                  background: academicYear === 'all' ? '#1d4ed8' : '#ffffff',
+                  color: academicYear === 'all' ? '#ffffff' : '#334155',
+                  fontWeight: 700,
+                  fontSize: '12px',
+                  cursor: 'pointer'
+                }}
+              >
+                সকল শিক্ষাবর্ষ
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="mini"
+                onClick={handleSaveSessionSnapshot}
+                style={{ background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, padding: '5px 11px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px' }}
+                title="বর্তমান শিক্ষাবর্ষের শ্রেণি-রোল স্ন্যাপশট সংরক্ষণ করুন"
+              >
+                📸 স্ন্যাপশট সেভ
+              </button>
+              <button
+                type="button"
+                className="mini"
+                onClick={() => setShowAddYearBox(v => !v)}
+                style={{ background: '#ffffff', color: '#047857', border: '1px solid #16a34a', fontWeight: 700, padding: '5px 11px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px' }}
+              >
+                + নতুন শিক্ষাবর্ষ
+              </button>
+            </div>
+          </div>
+          {academicYear && academicYear !== 'all' && academicYear !== activeCurrentYear && (
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: '6px', padding: '5px 10px' }}>
+              📁 আর্কাইভ/সেশন ভিউ: <b>{toBnDigitsYear(academicYear)} শিক্ষাবর্ষ</b>-এর সংরক্ষিত শ্রেণি, রোল ও বিভাগ অনুযায়ী তালিকা প্রদর্শিত হচ্ছে।
+            </div>
+          )}
+          {showAddYearBox && (
+            <form onSubmit={handleQuickAddYear} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px', alignItems: 'center', background: '#ffffff', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+              <input
+                type="text"
+                placeholder="সাল (যেমন: 2031)"
+                value={newYearVal}
+                onChange={e => setNewYearVal(e.target.value)}
+                style={{ maxWidth: '140px' }}
+                required
+              />
+              <input
+                type="text"
+                placeholder="শিরোনাম (যেমন: ২০৩১ শিক্ষাবর্ষ)"
+                value={newYearTitle}
+                onChange={e => setNewYearTitle(e.target.value)}
+                style={{ minWidth: '190px' }}
+              />
+              <button type="submit" className="mini" style={{ background: '#16a34a', color: '#fff', fontWeight: 700, border: 'none', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer' }}>
+                ✓ যোগ করুন
+              </button>
+              <button type="button" className="mini" onClick={() => setShowAddYearBox(false)}>বাতিল</button>
+            </form>
+          )}
+        </div>
+
         <div className="filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '16px' }}>
           <input placeholder="🔍 নাম / ID / অভিভাবক / মোবাইল খুঁজুন" style={{ minWidth: '220px', flex: 1 }} value={q} onChange={e => setQ(e.target.value)} />
           <select value={className} onChange={e => setClassName(e.target.value)} style={{ fontWeight: 600 }}>
@@ -5118,7 +5292,12 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}><code>{s.student_id}</code></td>
                     <td style={{ whiteSpace: 'nowrap' }}><b>{studentName || '—'}</b></td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{classDisplay}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {classDisplay}
+                      <span style={{ display: 'block', fontSize: '10.5px', color: '#64748b', fontWeight: 600 }}>
+                        {toBnDigitsYear(s.academic_year || (academicYear !== 'all' ? academicYear : activeCurrentYear))} শিক্ষাবর্ষ
+                      </span>
+                    </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
                       {s.department || s.group_name || s.group ? (
                         <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600 }}>

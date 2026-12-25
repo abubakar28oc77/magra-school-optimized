@@ -14143,10 +14143,13 @@ export const MOCK_NOTICES = [
 ];
 
 export const DEFAULT_ACADEMIC_YEARS = [
-  { id: 'ay-2026', year: '2026', title_bn: '২০২৬ শিক্ষাবর্ষ', is_current: true, status: 'active', remarks: 'চলমান প্রধান শিক্ষাবর্ষ' },
+  { id: 'ay-2024', year: '2024', title_bn: '২০২৪ শিক্ষাবর্ষ', is_current: false, status: 'completed', remarks: 'আর্কাইভ শিক্ষাবর্ষ' },
   { id: 'ay-2025', year: '2025', title_bn: '২০২৫ শিক্ষাবর্ষ', is_current: false, status: 'completed', remarks: 'বিগত শিক্ষাবর্ষ' },
+  { id: 'ay-2026', year: '2026', title_bn: '২০২৬ শিক্ষাবর্ষ', is_current: true, status: 'active', remarks: 'চলমান প্রধান শিক্ষাবর্ষ' },
   { id: 'ay-2027', year: '2027', title_bn: '২০২৭ শিক্ষাবর্ষ', is_current: false, status: 'upcoming', remarks: 'পরবর্তী শিক্ষাবর্ষ' },
-  { id: 'ay-2024', year: '2024', title_bn: '২০২৪ শিক্ষাবর্ষ', is_current: false, status: 'completed', remarks: 'আর্কাইভ শিক্ষাবর্ষ' }
+  { id: 'ay-2028', year: '2028', title_bn: '২০২৮ শিক্ষাবর্ষ', is_current: false, status: 'upcoming', remarks: 'আগামী শিক্ষাবর্ষ' },
+  { id: 'ay-2029', year: '2029', title_bn: '২০২৯ শিক্ষাবর্ষ', is_current: false, status: 'upcoming', remarks: 'আগামী শিক্ষাবর্ষ' },
+  { id: 'ay-2030', year: '2030', title_bn: '২০৩০ শিক্ষাবর্ষ', is_current: false, status: 'upcoming', remarks: 'আগামী শিক্ষাবর্ষ' }
 ];
 
 export const MOCK_EXAMS = [

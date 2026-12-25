@@ -40,12 +40,17 @@ export function PromotionPanel({
   const [fallbackExams, setFallbackExams] = useState([]);
 
   useEffect(() => {
-    if (!academicYears || !academicYears.length) {
+    const refreshYears = () => {
       api('/academic-years').then(res => { if (Array.isArray(res)) setFallbackYears(res); }).catch(() => {});
+    };
+    if (!academicYears || !academicYears.length) {
+      refreshYears();
     }
     if (!exams || !exams.length) {
       api('/exams').then(res => { if (Array.isArray(res)) setFallbackExams(res); }).catch(() => {});
     }
+    window.addEventListener('magra_academic_years_updated', refreshYears);
+    return () => window.removeEventListener('magra_academic_years_updated', refreshYears);
   }, [academicYears, exams]);
 
   const effectiveAcademicYears = (academicYears && academicYears.length) ? academicYears : fallbackYears;
@@ -135,7 +140,7 @@ export function PromotionPanel({
       setAllStudents(stdList);
 
       try {
-        const targetStdRaw = await api(`/students?class_name=${nextCls}`);
+        const targetStdRaw = await api(`/students?class_name=${nextCls}&academic_year=${encodeURIComponent(targetYear)}`);
         const alreadyInTarget = (Array.isArray(targetStdRaw) ? targetStdRaw : []).filter(s =>
           String(s.academic_year || '') === String(targetYear) &&
           Array.isArray(s.extended_profile?.promotion_history) &&
@@ -840,11 +845,17 @@ export function PromotionPanel({
                 <label>পরবর্তী শিক্ষাবর্ষ:</label>
                 <input
                   type="text"
+                  list="promo-target-year-list"
                   className="input-compact"
                   value={targetYear}
                   onChange={(e) => setTargetYear(e.target.value)}
                   placeholder="2027"
                 />
+                <datalist id="promo-target-year-list">
+                  {effectiveAcademicYears.map(ay => (
+                    <option key={ay.year} value={ay.year}>{ay.title_bn || ay.year}</option>
+                  ))}
+                </datalist>
               </div>
             </div>
 

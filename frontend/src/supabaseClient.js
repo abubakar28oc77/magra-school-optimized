@@ -15,6 +15,8 @@ export const SYNC_KEYS = [
   'magra_finance_incomes',
   'magra_finance_expenses',
   'magra_db_students',
+  'magra_db_academic_years',
+  'magra_db_student_year_archives',
   'magra_db_teachers',
   'magra_db_staff',
   'magra_db_marks',

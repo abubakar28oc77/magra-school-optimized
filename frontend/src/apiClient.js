@@ -105,6 +105,14 @@ try {
       }
     }
     try {
+      if (!localStorage.getItem('magra_db_academic_years_seeded_v2')) {
+        const curYears = JSON.parse(localStorage.getItem('magra_db_academic_years') || '[]');
+        const upgradedYears = ensureAcademicYearsList(curYears);
+        localStorage.setItem('magra_db_academic_years', JSON.stringify(upgradedYears));
+        localStorage.setItem('magra_db_academic_years_seeded_v2', 'true');
+      }
+    } catch (_) { }
+    try {
       const curFeatures = JSON.parse(localStorage.getItem('magra_db_features') || '[]');
       if (Array.isArray(curFeatures) && curFeatures.length > 0) {
         if (syncResultFeaturesInList(curFeatures)) {
@@ -251,6 +259,16 @@ export function sortStudentsList(list) {
   });
 }
 
+import {
+  ensureAcademicYearsList,
+  getActiveAcademicYear,
+  getStoredYearArchives,
+  snapshotStudentsToArchive,
+  resolveStudentsForYear,
+  buildStudentSessionRecord,
+  normalizeYearStr,
+  toBnDigitsYear
+} from './academicYearUtils.js';
 import { AUTHENTIC_TEST_MARKS } from './authenticTestMarks.js';
 import {
   MOCK_MARKS,
@@ -1870,7 +1888,15 @@ function handleMockRequest(path, opts = {}) {
       });
 
       if (existingIdx >= 0) {
-        const merged = { ...allStudents[existingIdx], ...body, class_name: c, student_id: targetSid, religion: normalizeReligion(body.religion), status: st, updated_at: new Date().toISOString() };
+        const activeYr = getActiveAcademicYear();
+        const ay = normalizeYearStr(body.academic_year || allStudents[existingIdx].academic_year || activeYr, activeYr);
+        const prevExt = allStudents[existingIdx].extended_profile || {};
+        const merged = { ...allStudents[existingIdx], ...body, academic_year: ay, class_name: c, student_id: targetSid, religion: normalizeReligion(body.religion), status: st, updated_at: new Date().toISOString() };
+        merged.extended_profile = {
+          ...prevExt,
+          ...(body.extended_profile || {}),
+          session_records: { ...(prevExt.session_records || {}), [ay]: buildStudentSessionRecord(merged, ay) }
+        };
         if (body.photo_url || body.photo) {
           merged.photo_url = body.photo_url || body.photo;
           merged.photo = body.photo_url || body.photo;
@@ -1879,11 +1905,16 @@ function handleMockRequest(path, opts = {}) {
         clearStudentDeletions([merged]);
         allStudents[existingIdx] = merged;
         setLocalStore('students', allStudents);
+        const archives = getStoredYearArchives();
+        if (archives[ay]) snapshotStudentsToArchive(ay, [merged], { mergeWithExisting: true });
         return merged;
       }
 
+      const activeYrNew = getActiveAcademicYear();
+      const ayNew = normalizeYearStr(body.academic_year || activeYrNew, activeYrNew);
       const newSt = {
         ...body,
+        academic_year: ayNew,
         class_name: c,
         id: body.id || ('std_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
         student_id: targetSid,
@@ -1891,16 +1922,28 @@ function handleMockRequest(path, opts = {}) {
         status: st,
         updated_at: new Date().toISOString()
       };
+      newSt.extended_profile = {
+        ...(newSt.extended_profile || {}),
+        session_records: { ...((newSt.extended_profile || {}).session_records || {}), [ayNew]: buildStudentSessionRecord(newSt, ayNew) }
+      };
       clearStudentDeletions([newSt]);
       if (newSt.photo_url) {
         saveStudentCustomPhoto(newSt, newSt.photo_url);
       }
       allStudents.unshift(newSt);
       setLocalStore('students', allStudents);
+      const archivesAfterNew = getStoredYearArchives();
+      if (archivesAfterNew[ayNew] || ayNew !== activeYrNew) {
+        snapshotStudentsToArchive(ayNew, [newSt], { mergeWithExisting: true });
+      }
       return newSt;
     }
 
     let students = getLocalStore('students', MOCK_STUDENTS);
+    const academicYearParam = params.get('academic_year');
+    if (academicYearParam && academicYearParam !== 'all') {
+      students = resolveStudentsForYear(students, academicYearParam, getStoredYearArchives(), getActiveAcademicYear());
+    }
     const q = params.get('q')?.trim().toLowerCase();
     const c = params.get('class_name');
     const sec = params.get('section');
@@ -2009,7 +2052,15 @@ function handleMockRequest(path, opts = {}) {
         const match = (s.id && String(s.id).toLowerCase() === id.toLowerCase()) ||
           (s.student_id && String(s.student_id).toLowerCase() === id.toLowerCase());
         if (match) {
-          const merged = { ...s, ...body, class_name: body.class_name ? normalizeClassCode(body.class_name, s.class_name) : s.class_name, religion: normalizeReligion(body.religion || s.religion), updated_at: new Date().toISOString() };
+          const activeYrPut = getActiveAcademicYear();
+          const ayPut = normalizeYearStr(body.academic_year || s.academic_year || activeYrPut, activeYrPut);
+          const prevExt = s.extended_profile || {};
+          const merged = { ...s, ...body, academic_year: ayPut, class_name: body.class_name ? normalizeClassCode(body.class_name, s.class_name) : s.class_name, religion: normalizeReligion(body.religion || s.religion), updated_at: new Date().toISOString() };
+          merged.extended_profile = {
+            ...prevExt,
+            ...(body.extended_profile || {}),
+            session_records: { ...(prevExt.session_records || {}), [ayPut]: buildStudentSessionRecord(merged, ayPut) }
+          };
           if (body.photo_url || body.photo) {
             merged.photo_url = body.photo_url || body.photo;
             merged.photo = body.photo_url || body.photo;
@@ -2019,8 +2070,11 @@ function handleMockRequest(path, opts = {}) {
         }
         return s;
       });
-      if (updatedObj && (body.photo_url || body.photo)) {
-        saveStudentCustomPhoto(updatedObj, body.photo_url || body.photo);
+      if (updatedObj) {
+        if (body.photo_url || body.photo) saveStudentCustomPhoto(updatedObj, body.photo_url || body.photo);
+        const archivesPut = getStoredYearArchives();
+        const ayPut = updatedObj.academic_year || getActiveAcademicYear();
+        if (archivesPut[ayPut]) snapshotStudentsToArchive(ayPut, [updatedObj], { mergeWithExisting: true });
       }
       setLocalStore('students', students);
       return { success: true };
@@ -2090,11 +2144,15 @@ function handleMockRequest(path, opts = {}) {
       }
       usedBatchIds.add(finalSid.toUpperCase());
 
-      return {
+      const activeYrCsv = getActiveAcademicYear();
+      const targetCsvYear = normalizeYearStr(st.academic_year || body.academic_year || matchedExisting?.academic_year || activeYrCsv, activeYrCsv);
+      const prevExtCsv = matchedExisting?.extended_profile || {};
+      const builtCsv = {
         ...(matchedExisting || {}),
         ...st,
         id: matchedExisting?.id || ('std_' + (Date.now() + i) + '_' + Math.random().toString(36).slice(2, 6)),
         student_id: finalSid,
+        academic_year: targetCsvYear,
         class_name: cls,
         admission_class: admCls,
         roll_no: rollVal,
@@ -2102,6 +2160,12 @@ function handleMockRequest(path, opts = {}) {
         status: statusVal,
         updated_at: nowIso
       };
+      builtCsv.extended_profile = {
+        ...prevExtCsv,
+        ...(st.extended_profile || {}),
+        session_records: { ...(prevExtCsv.session_records || {}), [targetCsvYear]: buildStudentSessionRecord(builtCsv, targetCsvYear) }
+      };
+      return builtCsv;
     });
 
     const replacedIds = new Set();
@@ -2126,7 +2190,44 @@ function handleMockRequest(path, opts = {}) {
     clearStudentDeletions(added);
     students = [...added, ...remainingExisting];
     setLocalStore('students', students);
+    const importYr = normalizeYearStr(body.academic_year || getActiveAcademicYear(), '2026');
+    const archivesImp = getStoredYearArchives();
+    if (archivesImp[importYr] || importYr !== getActiveAcademicYear()) {
+      snapshotStudentsToArchive(importYr, added, { mergeWithExisting: true });
+    }
     return { success: true, count: added.length, total: students.length, message: `${added.length} জন শিক্ষার্থী সফলভাবে ইমপোর্ট ও ক্লাউডে সংরক্ষণ হয়েছে` };
+  }
+
+  // Student Session Archives (Year-by-Year Snapshots: 2026, 2027, 2028...)
+  if (cleanPath === '/student-archives') {
+    const allStudents = getLocalStore('students', MOCK_STUDENTS);
+    const years = getLocalStore('academic_years', DEFAULT_ACADEMIC_YEARS);
+    const archives = getStoredYearArchives();
+    const activeYr = getActiveAcademicYear(years);
+    const summary = years.map(ay => {
+      const yr = String(ay.year);
+      const listForYr = resolveStudentsForYear(allStudents, yr, archives, activeYr);
+      return {
+        year: yr,
+        title_bn: ay.title_bn,
+        is_current: !!ay.is_current,
+        has_snapshot: Boolean(archives[yr]),
+        saved_at: archives[yr]?.saved_at || null,
+        count: listForYr.length
+      };
+    });
+    return { active_year: activeYr, archives, summary };
+  }
+
+  if (cleanPath === '/student-archives/snapshot' && method === 'POST') {
+    const targetYr = normalizeYearStr(body.academic_year || body.year || getActiveAcademicYear(), '2026');
+    const allStudents = getLocalStore('students', MOCK_STUDENTS);
+    const currentForYr = resolveStudentsForYear(allStudents, targetYr, getStoredYearArchives(), getActiveAcademicYear());
+    const snap = snapshotStudentsToArchive(targetYr, currentForYr, { replaceAll: !!body.replace_all });
+    if (typeof window !== 'undefined') {
+      try { window.dispatchEvent(new CustomEvent('magra_students_updated', { detail: { academic_year: targetYr } })); } catch {}
+    }
+    return { ok: true, year: targetYr, count: snap?.count || 0, message: `${toBnDigitsYear(targetYr)} শিক্ষাবর্ষের ${toBnDigitsYear(snap?.count || 0)} জন শিক্ষার্থীর স্ন্যাপশট সংরক্ষিত হয়েছে` };
   }
 
   // 5. Voter List
@@ -2514,11 +2615,11 @@ function handleMockRequest(path, opts = {}) {
   if (cleanPath === '/academic-years') {
     let years = getLocalStore('academic_years', DEFAULT_ACADEMIC_YEARS);
     if (method === 'POST') {
-      const yearStr = String(body.year || '').trim();
+      const yearStr = normalizeYearStr(body.year || '', String(new Date().getFullYear()));
       const newY = {
         id: 'ay-' + (yearStr || Date.now()),
         year: yearStr || String(new Date().getFullYear()),
-        title_bn: body.title_bn || (yearStr ? yearStr + ' শিক্ষাবর্ষ' : 'নতুন শিক্ষাবর্ষ'),
+        title_bn: body.title_bn || (yearStr ? `${toBnDigitsYear(yearStr)} শিক্ষাবর্ষ` : 'নতুন শিক্ষাবর্ষ'),
         is_current: !!body.is_current,
         status: body.status || 'active',
         remarks: body.remarks || '',
@@ -2527,8 +2628,12 @@ function handleMockRequest(path, opts = {}) {
       if (newY.is_current) {
         years = years.map(y => ({ ...y, is_current: false }));
       }
-      years = [newY, ...years.filter(y => String(y.id) !== String(newY.id) && String(y.year) !== String(newY.year))];
+      years = [newY, ...years.filter(y => String(y.id) !== String(newY.id) && String(y.year) !== String(newY.year))]
+        .sort((a, b) => Number(a.year) - Number(b.year));
       setLocalStore('academic_years', years);
+      if (typeof window !== 'undefined') {
+        try { window.dispatchEvent(new CustomEvent('magra_academic_years_updated', { detail: years })); } catch {}
+      }
       return newY;
     }
     return years;
@@ -2547,6 +2652,9 @@ function handleMockRequest(path, opts = {}) {
       return y;
     });
     setLocalStore('academic_years', years);
+    if (typeof window !== 'undefined') {
+      try { window.dispatchEvent(new CustomEvent('magra_academic_years_updated', { detail: years })); } catch {}
+    }
     return { success: true, updated: id };
   }
 
@@ -2555,6 +2663,9 @@ function handleMockRequest(path, opts = {}) {
     let years = getLocalStore('academic_years', DEFAULT_ACADEMIC_YEARS);
     years = years.filter(y => String(y.id) !== String(id) && String(y.year) !== String(id));
     setLocalStore('academic_years', years);
+    if (typeof window !== 'undefined') {
+      try { window.dispatchEvent(new CustomEvent('magra_academic_years_updated', { detail: years })); } catch {}
+    }
     return { success: true, deleted: id };
   }
 
@@ -3241,7 +3352,9 @@ function handleMockRequest(path, opts = {}) {
       cls = '10';
     }
 
-    const students = getLocalStore('students', MOCK_STUDENTS);
+    const allStudents = getLocalStore('students', MOCK_STUDENTS);
+    const examYear = examObj?.academic_year ? String(examObj.academic_year) : '';
+    const students = examYear ? resolveStudentsForYear(allStudents, examYear, getStoredYearArchives(), getActiveAcademicYear()) : allStudents;
     let subs = getCanonicalSubjects();
     const allMarks = sanitizeAndRepairMarks(getLocalStore('marks', AUTHENTIC_TEST_MARKS), students, exams);
     setLocalStore('marks', allMarks);
@@ -3381,9 +3494,12 @@ function handleMockRequest(path, opts = {}) {
       processed = force ? null : getLocalStore(`results_${examId}_10`, null);
     }
     if (!processed || !Array.isArray(processed) || !processed.length || processed.some(p => p.is_all_absent === undefined)) {
-      const students = getLocalStore('students', MOCK_STUDENTS);
-      let subs = getCanonicalSubjects();
+      const allStudentsList = getLocalStore('students', MOCK_STUDENTS);
       let exams = getLocalStore('exams', MOCK_EXAMS);
+      const examObjSum = exams.find(e => String(e.id) === String(examId));
+      const examYearSum = examObjSum?.academic_year ? String(examObjSum.academic_year) : '';
+      const students = examYearSum ? resolveStudentsForYear(allStudentsList, examYearSum, getStoredYearArchives(), getActiveAcademicYear()) : allStudentsList;
+      let subs = getCanonicalSubjects();
       const allMarks = sanitizeAndRepairMarks(getLocalStore('marks', AUTHENTIC_TEST_MARKS), students, exams);
       setLocalStore('marks', allMarks);
       const examMarks = allMarks.filter(m => String(m.exam_id) === String(examId) || areExamsEquivalent(m.exam_id, examId, exams));
@@ -3410,9 +3526,12 @@ function handleMockRequest(path, opts = {}) {
       processed = force ? null : getLocalStore(`results_${examId}_10`, null);
     }
     if (!processed || !Array.isArray(processed) || !processed.length || processed.some(p => p.is_all_absent === undefined)) {
-      const students = getLocalStore('students', MOCK_STUDENTS);
-      let subs = getCanonicalSubjects();
+      const allStudentsList = getLocalStore('students', MOCK_STUDENTS);
       let exams = getLocalStore('exams', MOCK_EXAMS);
+      const examObjSum = exams.find(e => String(e.id) === String(examId));
+      const examYearSum = examObjSum?.academic_year ? String(examObjSum.academic_year) : '';
+      const students = examYearSum ? resolveStudentsForYear(allStudentsList, examYearSum, getStoredYearArchives(), getActiveAcademicYear()) : allStudentsList;
+      let subs = getCanonicalSubjects();
       const allMarks = sanitizeAndRepairMarks(getLocalStore('marks', AUTHENTIC_TEST_MARKS), students, exams);
       setLocalStore('marks', allMarks);
       const examMarks = allMarks.filter(m => String(m.exam_id) === String(examId) || areExamsEquivalent(m.exam_id, examId, exams));
@@ -3429,7 +3548,16 @@ function handleMockRequest(path, opts = {}) {
   // 10. Student Promotion and SSC Form Fill-up Endpoints
   if (cleanPath === '/promotion/execute' && method === 'POST') {
     const { source_year, target_year, source_class, target_class, promotions } = body;
+    const srcYr = normalizeYearStr(source_year || getActiveAcademicYear(), '2026');
+    const tgtYr = normalizeYearStr(target_year || String(Number(srcYr) + 1), '2027');
     let students = getLocalStore('students', MOCK_STUDENTS);
+
+    // Freeze full pre-promotion snapshot of source_year before updating any student
+    const prePromoSourceStudents = students.filter(s => s && normalizeYearStr(s.academic_year || '2026', '2026') === srcYr);
+    if (prePromoSourceStudents.length > 0) {
+      snapshotStudentsToArchive(srcYr, prePromoSourceStudents, { mergeWithExisting: true });
+    }
+
     let promotedCount = 0;
     const promoMap = new Map();
     (promotions || []).forEach(p => {
@@ -3437,20 +3565,27 @@ function handleMockRequest(path, opts = {}) {
       if (p.id) promoMap.set(String(p.id), p);
     });
 
+    const targetYearUpdatedList = [];
+
     students = students.map(s => {
       const p = promoMap.get(String(s.student_id)) || promoMap.get(String(s.id));
       if (!p) return s;
 
       const oldClass = s.class_name;
       const oldRoll = s.roll_no;
+      const nextRoll = Number(p.new_roll) || oldRoll;
+      const nextClass = p.action === 'promote' ? String(target_class) : String(oldClass);
+      const nextDept = p.action === 'promote' ? (p.department || s.department || 'সাধারণ') : (s.department || 'সাধারণ');
+      const nextSection = p.action === 'promote' ? (p.section || s.section || 'A') : (s.section || 'A');
+
       const historyItem = {
         date: new Date().toISOString().slice(0, 10),
-        from_year: source_year || '2026',
-        to_year: target_year || '2027',
+        from_year: srcYr,
+        to_year: tgtYr,
         from_class: oldClass,
-        to_class: p.action === 'promote' ? String(target_class) : oldClass,
+        to_class: nextClass,
         from_roll: oldRoll,
-        to_roll: Number(p.new_roll) || oldRoll,
+        to_roll: nextRoll,
         action: p.action, // 'promote' or 'repeat'
         method: p.method, // 'merit' or 'special_approval'
         approval_note: p.approval_note || ''
@@ -3458,41 +3593,63 @@ function handleMockRequest(path, opts = {}) {
 
       const ext = s.extended_profile || {};
       const history = Array.isArray(ext.promotion_history) ? [...ext.promotion_history, historyItem] : [historyItem];
+      const existingSessions = ext.session_records && typeof ext.session_records === 'object' ? ext.session_records : {};
+      const sourceSessionEntry = existingSessions[srcYr] || buildStudentSessionRecord({ ...s, class_name: oldClass, roll_no: oldRoll }, srcYr);
 
       if (p.action === 'promote') {
         promotedCount++;
-        return {
+        const promotedStudent = {
           ...s,
-          class_name: String(target_class),
-          roll_no: Number(p.new_roll) || oldRoll,
-          academic_year: String(target_year || '2027'),
-          department: p.department || s.department || 'সাধারণ',
-          section: p.section || s.section || 'A',
+          class_name: nextClass,
+          roll_no: nextRoll,
+          academic_year: tgtYr,
+          department: nextDept,
+          group_name: nextDept,
+          group: nextDept,
+          section: nextSection,
+          status: 'active',
           updated_at: new Date().toISOString(),
           extended_profile: {
             ...ext,
-            promotion_history: history
+            promotion_history: history,
+            session_records: {
+              ...existingSessions,
+              [srcYr]: sourceSessionEntry,
+              [tgtYr]: buildStudentSessionRecord({ ...s, class_name: nextClass, roll_no: nextRoll, department: nextDept, group_name: nextDept, section: nextSection, status: 'active', approval_note: p.approval_note }, tgtYr)
+            }
           }
         };
+        targetYearUpdatedList.push(promotedStudent);
+        return promotedStudent;
       } else {
-        return {
+        const repeatStudent = {
           ...s,
-          roll_no: Number(p.new_roll) || oldRoll,
-          academic_year: String(target_year || s.academic_year || '2027'),
+          roll_no: nextRoll,
+          academic_year: tgtYr,
           updated_at: new Date().toISOString(),
           extended_profile: {
             ...ext,
-            promotion_history: history
+            promotion_history: history,
+            session_records: {
+              ...existingSessions,
+              [srcYr]: sourceSessionEntry,
+              [tgtYr]: buildStudentSessionRecord({ ...s, class_name: oldClass, roll_no: nextRoll, status: s.status || 'active', approval_note: p.approval_note }, tgtYr)
+            }
           }
         };
+        targetYearUpdatedList.push(repeatStudent);
+        return repeatStudent;
       }
     });
 
     setLocalStore('students', students);
+    if (targetYearUpdatedList.length > 0) {
+      snapshotStudentsToArchive(tgtYr, targetYearUpdatedList, { mergeWithExisting: true });
+    }
     return {
       ok: true,
       count: promotedCount,
-      message: `শ্রেণি ${source_class} থেকে শ্রেণি ${target_class} এ ${promotedCount} জন শিক্ষার্থীর প্রমোশন সফলভাবে সম্পন্ন ও সংরক্ষিত হয়েছে`
+      message: `শ্রেণি ${source_class} থেকে শ্রেণি ${target_class} (${toBnDigitsYear(tgtYr)} শিক্ষাবর্ষ)-এ ${promotedCount} জন শিক্ষার্থীর প্রমোশন সফলভাবে সম্পন্ন ও ${toBnDigitsYear(srcYr)} আর্কাইভ সংরক্ষিত হয়েছে`
     };
   }
 

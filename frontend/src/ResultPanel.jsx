@@ -660,7 +660,7 @@ export function ResultPanel({ sub, userRole }) {
     }
 
     try {
-      let url = '/students?class_name=' + className;
+      let url = '/students?class_name=' + className + (selectedYear ? '&academic_year=' + encodeURIComponent(selectedYear) : '');
       if (isSSC && department && department !== 'all' && department !== 'সকল বিভাগ') {
         url += '&department=' + encodeURIComponent(department);
       }
@@ -3180,7 +3180,7 @@ export function ResultPanel({ sub, userRole }) {
       // Always load the complete student roster for effectiveClass to ensure 100% match rate
       let allClassStudents = [];
       try {
-        const fetchedSt = await api('/students?class_name=' + effectiveClass);
+        const fetchedSt = await api('/students?class_name=' + effectiveClass + (selectedYear ? '&academic_year=' + encodeURIComponent(selectedYear) : ''));
         if (Array.isArray(fetchedSt) && fetchedSt.length) {
           allClassStudents = fetchedSt;
         }

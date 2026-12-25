@@ -109,6 +109,12 @@ import { requestApi } from './apiClient';
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
 import schoolLogo from '../public/school-logo.png';
 import { RoutinePanel } from './RoutinePanel';
+import {
+  getStoredAcademicYears,
+  getActiveAcademicYear,
+  resolveStudentsForYear,
+  toBnDigitsYear
+} from './academicYearUtils';
 import { 
   getStoredAdmissionResults,
   getStoredHalfYearlyResults,
@@ -587,6 +593,14 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
   const [filterReligion, setFilterReligion] = useState('all');
   const [filterGender, setFilterGender] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [studentYearFilter, setStudentYearFilter] = useState(() => getActiveAcademicYear());
+  const [academicYearsList, setAcademicYearsList] = useState(() => getStoredAcademicYears());
+
+  useEffect(() => {
+    const syncYrs = () => setAcademicYearsList(getStoredAcademicYears());
+    window.addEventListener('magra_academic_years_updated', syncYrs);
+    return () => window.removeEventListener('magra_academic_years_updated', syncYrs);
+  }, []);
   const [selectedTeacherId, setSelectedTeacherId] = useState('all');
   const [libraryCategory, setLibraryCategory] = useState('all');
   const [examScore, setExamScore] = useState(null);
@@ -5186,7 +5200,7 @@ function renderTeacherEducationTable(teacher, themeColor = '#047857', badgeBg = 
         );
       }
 
-      // 3.6 Default: অধ্যয়নরত শিক্ষার্থী (Full Directory)
+      // 3.6 Default: অধ্যয়নরত শিক্ষার্থী (Full Directory with Multi-Year Session Switcher)
       let liveStudents = [];
       try {
         const raw = JSON.parse(localStorage.getItem('magra_db_students') || '[]');
@@ -5194,6 +5208,7 @@ function renderTeacherEducationTable(teacher, themeColor = '#047857', badgeBg = 
       } catch {
         liveStudents = Array.isArray(MOCK_STUDENTS) ? MOCK_STUDENTS : [];
       }
+      liveStudents = resolveStudentsForYear(liveStudents, studentYearFilter);
 
       const filteredList = sortStudentsList(liveStudents)
         .filter(s => filterClass === 'all' || String(s.class_name) === String(filterClass))
@@ -5231,6 +5246,7 @@ function renderTeacherEducationTable(teacher, themeColor = '#047857', badgeBg = 
           return;
         }
         const filterInfo = [];
+        if (studentYearFilter && studentYearFilter !== 'all') filterInfo.push(`শিক্ষাবর্ষ: ${toBnDigitsYear(studentYearFilter)}`);
         if (filterClass !== 'all') filterInfo.push(`শ্রেণি: শ্রেণি ${filterClass}`);
         if (filterGroup !== 'all') filterInfo.push(`বিভাগ: ${filterGroup}`);
         if (filterReligion !== 'all') filterInfo.push(`ধর্ম: ${filterReligion}`);
@@ -5384,8 +5400,10 @@ function renderTeacherEducationTable(teacher, themeColor = '#047857', badgeBg = 
 
       return (
         <div className="submenu-content">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
-            <div className="modal-hero-badge" style={{ margin: 0 }}>👥 অধ্যয়নরত শিক্ষার্থী তালিকা ({filteredList.length} জন)</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+            <div className="modal-hero-badge" style={{ margin: 0 }}>
+              👥 অধ্যয়নরত শিক্ষার্থী তালিকা ({filteredList.length} জন){studentYearFilter !== 'all' ? ` • ${toBnDigitsYear(studentYearFilter)} শিক্ষাবর্ষ` : ''}
+            </div>
             <button
               type="button"
               onClick={handlePrintPublicStudents}
@@ -5405,6 +5423,58 @@ function renderTeacherEducationTable(teacher, themeColor = '#047857', badgeBg = 
               }}
             >
               🖨️ প্রিন্ট / PDF রিপোর্ট
+            </button>
+          </div>
+          <div style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '6px',
+            alignItems: 'center',
+            background: '#f0fdf4',
+            border: '1px solid #bbf7d0',
+            borderRadius: '8px',
+            padding: '8px 12px',
+            marginBottom: '12px'
+          }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#065f46', marginRight: '4px' }}>📅 শিক্ষাবর্ষ:</span>
+            {academicYearsList.map(ay => {
+              const yr = String(ay.year);
+              const isSelected = studentYearFilter === yr;
+              return (
+                <button
+                  key={ay.id || yr}
+                  type="button"
+                  onClick={() => setStudentYearFilter(yr)}
+                  style={{
+                    padding: '4px 11px',
+                    borderRadius: '999px',
+                    border: isSelected ? '2px solid #047857' : '1px solid #cbd5e1',
+                    background: isSelected ? '#047857' : '#ffffff',
+                    color: isSelected ? '#ffffff' : '#1e293b',
+                    fontWeight: isSelected ? 800 : 600,
+                    fontSize: '12px',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {ay.title_bn || `${toBnDigitsYear(yr)} শিক্ষাবর্ষ`}{ay.is_current ? ' ★' : ''}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setStudentYearFilter('all')}
+              style={{
+                padding: '4px 11px',
+                borderRadius: '999px',
+                border: studentYearFilter === 'all' ? '2px solid #1d4ed8' : '1px solid #cbd5e1',
+                background: studentYearFilter === 'all' ? '#1d4ed8' : '#ffffff',
+                color: studentYearFilter === 'all' ? '#ffffff' : '#334155',
+                fontWeight: 700,
+                fontSize: '12px',
+                cursor: 'pointer'
+              }}
+            >
+              সকল
             </button>
           </div>
           <div className="filter-bar-modal" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
