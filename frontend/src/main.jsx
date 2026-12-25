@@ -1778,7 +1778,95 @@ function Home() {
           </div>
         </section>
 
-
+        {/* বিদ্যালয় সম্পর্কে ও বিস্তারিত পরিচিতি (বাম কলামের নিচের খালি অংশ পূর্ণ করে সাইডবারের সাথে সমান্তরাল) */}
+        <section
+          id="school-info"
+          className="ref-section about-panel"
+          style={{
+            marginTop: '20px',
+            marginBottom: 0,
+            borderRadius: '10px',
+            border: '1px solid #cbd5e1',
+            background: 'linear-gradient(135deg, #eef6ff 0%, #f8fbff 100%)',
+            padding: '24px 22px',
+            minHeight: '420px',
+            display: 'grid',
+            alignContent: 'space-between'
+          }}
+        >
+          <div className="about-logo" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
+            <img src={logo} alt="বিদ্যালয়ের লোগো" />
+            <span style={{
+              fontSize: '11px',
+              fontWeight: 800,
+              color: '#065f46',
+              background: '#dcfce7',
+              border: '1px solid #86efac',
+              borderRadius: '999px',
+              padding: '3px 10px',
+              whiteSpace: 'nowrap'
+            }}>
+              স্থাপিত: ১৯৪৬ খ্রি.
+            </span>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <h2 style={{ margin: 0 }}>বিদ্যালয় সম্পর্কে</h2>
+              <button
+                type="button"
+                className="mini"
+                style={{ background: '#0b8050', color: '#fff', border: 'none', fontWeight: 700, padding: '7px 15px', cursor: 'pointer', borderRadius: '6px', boxShadow: '0 2px 6px rgba(11,128,80,0.22)' }}
+                onClick={() => setActiveModal({ key: 'public.nav.institution.about', title: 'বিদ্যালয় পরিচিতি' })}
+              >
+                🏛️ বিস্তারিত পরিচিতি ও ইতিহাস →
+              </button>
+            </div>
+            <p style={{ fontSize: '13.5px', lineHeight: '1.85', margin: 0, color: '#334155' }}>
+              মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয় মগড়া, কালিহাতি, টাংগাইলে অবস্থিত একটি ঐতিহ্যবাহী মাধ্যমিক শিক্ষা প্রতিষ্ঠান। ১৯৪৬ খ্রি. প্রতিষ্ঠিত এই বিদ্যালয়ের লক্ষ্য মানসম্মত শিক্ষা, শৃঙ্খলা, নৈতিকতা ও আধুনিক প্রযুক্তিনির্ভর শিক্ষার সমন্বয়ে শিক্ষার্থীদের প্রস্তুত করা। এই ডিজিটাল প্ল্যাটফর্মে বিদ্যালয়ের প্রশাসনিক তথ্য, শিক্ষা কার্যক্রম, ফলাফল, নোটিশ, শিক্ষক-শিক্ষার্থী তথ্য এবং অনলাইন সেবা পূর্ণাঙ্গভাবে পরিচালিত হচ্ছে।
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}>
+              {[
+                ['EIIN নম্বর', '114290'],
+                ['MPO কোড', '4206071302'],
+                ['শিক্ষা বোর্ড', 'মাধ্যমিক ও উচ্চ মাধ্যমিক শিক্ষা বোর্ড, ঢাকা'],
+                ['অবস্থান', 'মগড়া, কালিহাতি, টাংগাইল']
+              ].map(([k, v]) => (
+                <div key={k} style={{ background: '#ffffff', border: '1px solid #dbeafe', borderRadius: '8px', padding: '9px 12px' }}>
+                  <span style={{ display: 'block', fontSize: '11px', color: '#64748b', fontWeight: 700 }}>{k}</span>
+                  <strong style={{ fontSize: '12.5px', color: '#0f172a' }}>{v}</strong>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingTop: '2px' }}>
+              {[
+                ['public.nav.institution.history', '📜 বিদ্যালয়ের ইতিহাস', 'বিদ্যালয়ের ইতিহাস'],
+                ['public.nav.institution.committee', '👥 পরিচালনা পর্ষদ', 'পরিচালনা পর্ষদ'],
+                ['public.nav.institution.regulations', '📋 বিধি বিধান', 'বিধি বিধান'],
+                ['public.nav.institution.library', '📚 গ্রন্থাগার/লাইব্রেরী', 'গ্রন্থাগার/লাইব্রেরী'],
+                ['public.nav.institution.curriculum', '🎓 পাঠ্যক্রম', 'পাঠ্যক্রম'],
+                ['public.nav.institution.master_plan', '🧭 মুখ্য পরিকল্পনা', 'মুখ্য পরিকল্পনা']
+              ].map(([key, labelText, modalTitle]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setActiveModal({ key, title: modalTitle })}
+                  style={{
+                    background: '#ffffff',
+                    color: '#1e3a8a',
+                    border: '1px solid #bfdbfe',
+                    borderRadius: '6px',
+                    padding: '6px 12px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {labelText}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
 
       </div>
         <aside className="ref-sidebar">
@@ -1949,24 +2037,6 @@ function Home() {
 
         {/* নিচের সেকশনগুলো উভয় পাশে সমান্তরালভাবে পুরো পেজ জুড়ে বিস্তৃত (Full Width 100%) */}
         <div className="ref-fullwidth-sections" style={{ marginTop: '28px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {/* ১. বিদ্যালয় সম্পর্কে (পুরো পেজের প্রস্থ জুড়ে সমান্তরাল) */}
-          <section id="school-info" className="ref-section about-panel" style={{ marginBottom: 0, borderRadius: '10px' }}>
-            <div className="about-logo"><img src={logo} alt="বিদ্যালয়ের লোগো" /></div>
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '6px' }}>
-                <h2 style={{ margin: 0 }}>বিদ্যালয় সম্পর্কে</h2>
-                <button
-                  type="button"
-                  className="mini"
-                  style={{ background: '#0b8050', color: '#fff', border: 'none', fontWeight: 700, padding: '5px 12px', cursor: 'pointer', borderRadius: '6px' }}
-                  onClick={() => setActiveModal({ key: 'public.nav.institution.about', title: 'বিদ্যালয় পরিচিতি' })}
-                >
-                  🏛️ বিস্তারিত পরিচিতি ও ইতিহাস →
-                </button>
-              </div>
-              <p style={{ fontSize: '13px', lineHeight: '1.8', margin: 0 }}>মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয় মগড়া, কালিহাতি, টাংগাইলে অবস্থিত একটি ঐতিহ্যবাহী মাধ্যমিক শিক্ষা প্রতিষ্ঠান। ১৯৪৬ খ্রি. প্রতিষ্ঠিত এই বিদ্যালয়ের লক্ষ্য মানসম্মত শিক্ষা, শৃঙ্খলা, নৈতিকতা ও আধুনিক প্রযুক্তিনির্ভর শিক্ষার সমন্বয়ে শিক্ষার্থীদের প্রস্তুত করা। এই ডিজিটাল প্ল্যাটফর্মে বিদ্যালয়ের প্রশাসনিক তথ্য, শিক্ষা কার্যক্রম, ফলাফল, নোটিশ, শিক্ষক-শিক্ষার্থী তথ্য এবং অনলাইন সেবা পূর্ণাঙ্গভাবে পরিচালিত হচ্ছে।</p>
-            </div>
-          </section>
           {/* ৩. সক্রিয় সকল শিক্ষকের ছবিসহ নাম, পদবী, মোবাইলসহ রোলিং ক্যারোসেল (সভাপতি বাদ) */}
           <section id="teachers" className="ref-section rolling-teachers-section">
             <div className="rolling-teachers-header">
