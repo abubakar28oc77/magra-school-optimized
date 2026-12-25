@@ -1026,20 +1026,68 @@ export function IctClubMasterSection({
     setTimeout(() => { w.print(); }, 400);
   };
 
-  // 4. Print Yearly Calendar & Plans (USES LIVE STATE quarterlyPlans & monthlyCalendar)
-  const handlePrintProgramsPad = () => {
+  // 4. Print Yearly Calendar & Plans (SEPARATE QUARTERLY ROADMAP & 12-MONTH CALENDAR PAGES)
+  const buildIctPrintDocumentHtml = (docTitle, bodyHtml, extraCss = '') => `
+      <!DOCTYPE html>
+      <html lang="bn">
+      <head>
+        <meta charset="utf-8">
+        <title>${docTitle}</title>
+        <style>
+          ${SCHOOL_PAD_STYLES}
+          @page { size: A4 portrait; margin: 6mm 12mm 10mm 12mm; }
+          body { font-family: 'SolaimanLipi', Arial, sans-serif; padding: 6px 12px 12px 12px; margin: 0; color: #0f172a; }
+          .doc-badge { display: inline-block; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 4px 14px; border-radius: 20px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+          th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
+          th { background: #f0f9ff; color: #0369a1; font-weight: 800; }
+          .sig-grid { margin-top: 32px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align:center; }
+          .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
+          .print-page-section { break-inside: avoid; }
+          .print-page-break { page-break-before: always; break-before: page; }
+          ${extraCss}
+        </style>
+      </head>
+      <body>
+        ${bodyHtml}
+      </body>
+      </html>
+  `;
+
+  const openIctPrintWindow = (html) => {
     const w = window.open('', '_blank');
     if (!w) return;
+    w.document.write(html);
+    w.document.close();
+    w.focus();
+    setTimeout(() => { w.print(); }, 400);
+  };
 
+  const buildQuarterlyRoadmapSectionHtml = () => {
     const quarterHtml = quarterlyPlans.map(q => `
-      <div style="margin-bottom:12px; padding:10px; border:1px solid #bae6fd; border-radius:6px; background:#f0f9ff;">
-        <b style="color:#0369a1; font-size:13px;">${q.quarter}: ${q.title}</b>
-        <ul style="margin:6px 0 0 18px; padding:0; font-size:11.5px; color:#334155;">
+      <div style="margin-bottom:8px; padding:8px 11px; border:1px solid #bae6fd; border-radius:6px; background:#f0f9ff; break-inside:avoid;">
+        <b style="color:#0369a1; font-size:12.5px;">${q.quarter}: ${q.title}</b>
+        <ul style="margin:4px 0 0 18px; padding:0; font-size:11.5px; color:#334155; line-height:1.45;">
           ${(q.items || []).map(it => `<li>${it}</li>`).join('')}
         </ul>
       </div>
     `).join('');
 
+    return `
+      <div class="print-page-section">
+        ${SCHOOL_PAD_HEADER_HTML}
+        <div style="text-align:center; margin: 8px 0 6px 0;">
+          ${ICT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#0369a1; font-size:17px;">🎯 ত্রৈমাসিক কর্মপরিকল্পনা (Quarterly Roadmap — ২০২৬)</h2>
+          <div style="font-size:11.5px; color:#475569;">ভেন্যু: শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
+        </div>
+        ${quarterHtml}
+        ${ICT_CLUB_PRINT_SIGNATURES}
+      </div>
+    `;
+  };
+
+  const buildMonthlyCalendarSectionHtml = () => {
     const monthRows = monthlyCalendar.map((m, i) => `
       <tr>
         <td style="text-align:center; font-weight:700;">${toBn(i + 1)}.</td>
@@ -1050,58 +1098,61 @@ export function IctClubMasterSection({
       </tr>
     `).join('');
 
-    w.document.write(`
-      <!DOCTYPE html>
-      <html lang="bn">
-      <head>
-        <meta charset="utf-8">
-        <title>বার্ষিক কর্মপরিকল্পনা ও ক্যালেন্ডার — মগড়া স্কুল আইসিটি ক্লাব</title>
-        <style>
-          ${SCHOOL_PAD_STYLES}
-          @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
-          body { font-family: 'SolaimanLipi', Arial, sans-serif; padding: 6px 12px 15px 12px; margin: 0; color: #0f172a; }
-          .doc-badge { display: inline-block; background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; padding: 4px 14px; border-radius: 20px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 11.5px; }
-          th, td { border: 1px solid #94a3b8; padding: 5px 8px; text-align: left; }
-          th { background: #f0f9ff; color: #0369a1; font-weight: 800; }
-          .sig-grid { margin-top: 35px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align:center; }
-          .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
-        </style>
-      </head>
-      <body>
+    return `
+      <div class="print-page-section">
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 10px 0 8px 0;">
           ${ICT_CLUB_PRINT_BADGE}
-          <h2 style="margin:4px 0; color:#0369a1; font-size:17px;">বাৎসরিক কর্মপরিকল্পনা ও ক্যালেন্ডার (২০২৬)</h2>
+          <h2 style="margin:4px 0; color:#0369a1; font-size:17px;">🗓️ ১২ মাসের ধারাবাহিক ইভেন্ট ক্যালেন্ডার (২০২৬)</h2>
           <div style="font-size:11.5px; color:#475569;">ভেন্যু: শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
-
-        <h3 style="font-size:13px; color:#0369a1; margin:10px 0 4px 0;">🎯 ত্রৈমাসিক কর্মপরিকল্পনা (Quarterly Roadmap)</h3>
-        ${quarterHtml}
-
-        <h3 style="font-size:13px; color:#0c4a6e; margin:12px 0 4px 0;">🗓️ ১২ মাসের ধারাবাহিক ইভেন্ট ক্যালেন্ডার</h3>
         <table>
           <thead>
             <tr>
-              <th style="width:30px; text-align:center;">ক্র.</th>
-              <th style="width:70px;">মাস</th>
+              <th style="width:32px; text-align:center;">ক্র.</th>
+              <th style="width:75px;">মাস</th>
               <th>কর্মসূচি ও ইভেন্টের বিবরণ</th>
-              <th style="width:90px; text-align:center;">সম্ভাব্য তারিখ</th>
-              <th style="width:130px;">দায়িত্বপ্রাপ্ত শিক্ষক</th>
+              <th style="width:95px; text-align:center;">সম্ভাব্য তারিখ</th>
+              <th style="width:140px;">দায়িত্বপ্রাপ্ত শিক্ষক</th>
             </tr>
           </thead>
           <tbody>
             ${monthRows}
           </tbody>
         </table>
-
         ${ICT_CLUB_PRINT_SIGNATURES}
-      </body>
-      </html>
-    `);
-    w.document.close();
-    w.focus();
-    setTimeout(() => { w.print(); }, 400);
+      </div>
+    `;
+  };
+
+  // 4A. Print ONLY Quarterly Roadmap (Single Page)
+  const handlePrintQuarterlyPad = () => {
+    openIctPrintWindow(
+      buildIctPrintDocumentHtml(
+        'ত্রৈমাসিক কর্মপরিকল্পনা (Quarterly Roadmap) — মগড়া স্কুল আইসিটি ক্লাব',
+        buildQuarterlyRoadmapSectionHtml()
+      )
+    );
+  };
+
+  // 4B. Print ONLY 12-Month Event Calendar (Single Page)
+  const handlePrintMonthlyCalendarPad = () => {
+    openIctPrintWindow(
+      buildIctPrintDocumentHtml(
+        '১২ মাসের ধারাবাহিক ইভেন্ট ক্যালেন্ডার (২০২৬) — মগড়া স্কুল আইসিটি ক্লাব',
+        buildMonthlyCalendarSectionHtml()
+      )
+    );
+  };
+
+  // 4C. Print Full Yearly Plans & Calendar (Separate Page 1 & Page 2)
+  const handlePrintProgramsPad = () => {
+    openIctPrintWindow(
+      buildIctPrintDocumentHtml(
+        'বার্ষিক কর্মপরিকল্পনা ও ক্যালেন্ডার — মগড়া স্কুল আইসিটি ক্লাব',
+        `${buildQuarterlyRoadmapSectionHtml()}<div class="print-page-break"></div>${buildMonthlyCalendarSectionHtml()}`
+      )
+    );
   };
 
   // 5. Print Membership Rules
@@ -3717,23 +3768,63 @@ export function IctClubMasterSection({
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                onClick={handlePrintProgramsPad}
+                onClick={handlePrintQuarterlyPad}
                 style={{
                   background: '#f0f9ff',
                   color: '#0369a1',
                   border: '1.5px solid #7dd3fc',
-                  padding: '7px 16px',
+                  padding: '7px 13px',
                   borderRadius: '6px',
-                  fontSize: '12.5px',
+                  fontSize: '12px',
                   fontWeight: 800,
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '6px'
+                  gap: '5px'
                 }}
               >
                 <span>🖨️</span>
-                <span>বিদ্যালয়ের প্যাডে প্রিন্ট করুন</span>
+                <span>ত্রৈমাসিক পরিকল্পনা প্রিন্ট</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintMonthlyCalendarPad}
+                style={{
+                  background: '#ecfeff',
+                  color: '#0e7490',
+                  border: '1.5px solid #67e8f9',
+                  padding: '7px 13px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                <span>🖨️</span>
+                <span>১২ মাসের ক্যালেন্ডার প্রিন্ট</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintProgramsPad}
+                style={{
+                  background: '#f8fafc',
+                  color: '#334155',
+                  border: '1.5px solid #cbd5e1',
+                  padding: '7px 13px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                <span>🖨️</span>
+                <span>২ পাতায় পূর্ণাঙ্গ প্যাড প্রিন্ট</span>
               </button>
               <button
                 type="button"
@@ -3750,22 +3841,40 @@ export function IctClubMasterSection({
             <h3 style={{ fontSize: '15px', color: '#0369a1', margin: 0, fontWeight: 800 }}>
               🎯 ত্রৈমাসিক কর্মপরিকল্পনা রোডম্যাপ (Quarterly Roadmap — প্রতিটি কার্ডে এডিট ও ডিলিট):
             </h3>
-            <button
-              type="button"
-              onClick={handleAddNewQuarter}
-              style={{
-                background: '#f0fdf4',
-                color: '#166534',
-                border: '1px solid #86efac',
-                padding: '5px 12px',
-                borderRadius: '6px',
-                fontSize: '12px',
-                fontWeight: 800,
-                cursor: 'pointer'
-              }}
-            >
-              ➕ নতুন ত্রৈমাসিক রোডম্যাপ যুক্ত করুন
-            </button>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handlePrintQuarterlyPad}
+                style={{
+                  background: '#f0f9ff',
+                  color: '#0369a1',
+                  border: '1px solid #7dd3fc',
+                  padding: '5px 12px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  cursor: 'pointer'
+                }}
+              >
+                🖨️ ত্রৈমাসিক পরিকল্পনা প্যাডে প্রিন্ট
+              </button>
+              <button
+                type="button"
+                onClick={handleAddNewQuarter}
+                style={{
+                  background: '#f0fdf4',
+                  color: '#166534',
+                  border: '1px solid #86efac',
+                  padding: '5px 12px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  cursor: 'pointer'
+                }}
+              >
+                ➕ নতুন ত্রৈমাসিক রোডম্যাপ যুক্ত করুন
+              </button>
+            </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: '14px', marginBottom: '26px' }}>
@@ -3841,22 +3950,40 @@ export function IctClubMasterSection({
             <h3 style={{ fontSize: '15px', color: '#0c4a6e', margin: 0, fontWeight: 800 }}>
               🗓️ ১২ মাসের ধারাবাহিক অ্যাক্টিভিটি ক্যালেন্ডার (প্রতিটি মাসে এডিট ও ডিলিট অপশন):
             </h3>
-            <button
-              type="button"
-              onClick={handleAddNewMonth}
-              style={{
-                background: '#f0f9ff',
-                color: '#0369a1',
-                border: '1px solid #7dd3fc',
-                padding: '5px 12px',
-                borderRadius: '6px',
-                fontSize: '12px',
-                fontWeight: 800,
-                cursor: 'pointer'
-              }}
-            >
-              ➕ নতুন মাসের কর্মসূচি যুক্ত করুন
-            </button>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handlePrintMonthlyCalendarPad}
+                style={{
+                  background: '#ecfeff',
+                  color: '#0e7490',
+                  border: '1px solid #67e8f9',
+                  padding: '5px 12px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  cursor: 'pointer'
+                }}
+              >
+                🖨️ ১২ মাসের ক্যালেন্ডার প্যাডে প্রিন্ট
+              </button>
+              <button
+                type="button"
+                onClick={handleAddNewMonth}
+                style={{
+                  background: '#f0f9ff',
+                  color: '#0369a1',
+                  border: '1px solid #7dd3fc',
+                  padding: '5px 12px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  cursor: 'pointer'
+                }}
+              >
+                ➕ নতুন মাসের কর্মসূচি যুক্ত করুন
+              </button>
+            </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
