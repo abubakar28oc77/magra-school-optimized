@@ -19,10 +19,23 @@ import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
 
 export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }) {
   const determineInitialClub = () => {
-    if (menuKey === 'public.nav.sport.debate' || initialTitle?.includes('ডিবেট') || initialTitle?.includes('বিতর্ক')) return 'debate';
-    if (menuKey === 'public.nav.sport.science' || initialTitle?.includes('বিজ্ঞান')) return 'science';
-    if (menuKey === 'public.nav.sport.ict' || initialTitle?.includes('আইসিটি')) return 'ict';
-    if (menuKey === 'public.nav.sport.literature' || initialTitle?.includes('সাহিত্য') || initialTitle?.includes('ভাষা')) return 'literature';
+    if (
+      menuKey === 'public.nav.sport.science' ||
+      menuKey === 'public.nav.sport.ict' ||
+      initialTitle?.includes('বিজ্ঞান') ||
+      initialTitle?.includes('গণিত') ||
+      initialTitle?.includes('প্রযুক্তি') ||
+      initialTitle?.includes('আইসিটি') ||
+      initialTitle?.includes('কোডিং')
+    ) return 'science';
+    if (
+      menuKey === 'public.nav.sport.literature' ||
+      menuKey === 'public.nav.sport.debate' ||
+      initialTitle?.includes('সাহিত্য') ||
+      initialTitle?.includes('ভাষা') ||
+      initialTitle?.includes('বিতর্ক') ||
+      initialTitle?.includes('ডিবেট')
+    ) return 'literature';
     // If opened as general clubs directory:
     return 'hub';
   };
@@ -1025,37 +1038,19 @@ export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }
         </div>
       )}
 
-      {/* WHEN LITERATURE CLUB IS ACTIVE: SHOW COMPLETE 11-FEATURE MASTER SECTION */}
-      {activeClub === 'literature' && (
+      {/* WHEN LITERATURE & DEBATING CLUB IS ACTIVE */}
+      {(activeClub === 'literature' || activeClub === 'debate') && (
         <LiteratureClubMasterSection
           teachers={teachers}
           dynamicContent={dynamicContent}
-          initialTab={clubTab}
+          initialTab={activeClub === 'debate' && clubTab === 'overview' ? 'competitions' : clubTab}
           onBackToHub={() => setActiveClub('hub')}
         />
       )}
 
-      {/* WHEN ICT CLUB IS ACTIVE: SHOW COMPLETE 13-FEATURE MASTER SECTION */}
-      {activeClub === 'ict' && (
-        <IctClubMasterSection
-          teachers={teachers}
-          initialTab={clubTab}
-          onBackToHub={() => setActiveClub('hub')}
-        />
-      )}
-
-      {/* WHEN SCIENCE CLUB IS ACTIVE: SHOW COMPLETE 14-FEATURE MASTER SECTION */}
-      {activeClub === 'science' && (
+      {/* WHEN SCIENCE, MATH & TECH CLUB IS ACTIVE */}
+      {(activeClub === 'science' || activeClub === 'ict') && (
         <ScienceClubMasterSection
-          teachers={teachers}
-          initialTab={clubTab}
-          onBackToHub={() => setActiveClub('hub')}
-        />
-      )}
-
-      {/* WHEN DEBATE CLUB IS ACTIVE: SHOW COMPLETE 12-FEATURE MASTER SECTION */}
-      {activeClub === 'debate' && (
-        <DebateClubMasterSection
           teachers={teachers}
           initialTab={clubTab}
           onBackToHub={() => setActiveClub('hub')}

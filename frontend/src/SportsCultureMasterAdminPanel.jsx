@@ -252,10 +252,25 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
         boxShadow: '0 2px 6px rgba(0,0,0,0.04)'
       }}>
 
-        {/* CLUBS AND ORGANIZATIONS (ক্লাব ও সংগঠন) */}
-        {activeTab === 'clubs' && (
+        {/* CLUBS AND ORGANIZATIONS (সমন্বিত ২টি ক্লাব ও সংগঠন) */}
+        {(activeTab === 'clubs' || activeTab === 'science' || activeTab === 'ict' || activeTab === 'literature' || activeTab === 'debate') && (
           <div>
-            <LanguageLiteratureClubSection initialTitle="ক্লাব ও সংগঠন" />
+            <LanguageLiteratureClubSection
+              initialTitle={
+                (activeTab === 'science' || activeTab === 'ict')
+                  ? 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব'
+                  : (activeTab === 'literature' || activeTab === 'debate')
+                  ? 'সাহিত্য ও বিতর্ক ক্লাব'
+                  : 'ক্লাব ও সংগঠন'
+              }
+              menuKey={
+                (activeTab === 'science' || activeTab === 'ict')
+                  ? 'public.nav.sport.science'
+                  : (activeTab === 'literature' || activeTab === 'debate')
+                  ? 'public.nav.sport.literature'
+                  : 'public.nav.sport.clubs'
+              }
+            />
           </div>
         )}
 

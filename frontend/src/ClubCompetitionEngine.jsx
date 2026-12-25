@@ -261,36 +261,36 @@ export function ClubCompetitionEngine({ activeClub, clubId, teachers = MOCK_TEAC
   // Club specific styling and labels
   const clubMeta = {
     debate: {
-      title: 'ডিবেটিং ক্লাব (বিতর্ক পরিষদ)',
-      badge: '⚔️ বিতর্ক অধিবেশন ও প্রতিযোগিতা',
-      actionBtn: '+ নতুন বিতর্ক অধিবেশন আয়োজন করুন',
+      title: 'সাহিত্য ও বিতর্ক ক্লাব',
+      badge: '⚔️ বিতর্ক ও সাহিত্য প্রতিযোগিতা',
+      actionBtn: '+ নতুন বিতর্ক/সাহিত্য প্রতিযোগিতা আয়োজন করুন',
       themeColor: '#312e81',
       lightBg: '#e0e7ff',
       borderColor: '#c7d2fe',
       formatPlaceholder: 'যেমন: সংসদীয় বিতর্ক / সনাতনী বিতর্ক / বারোয়ারি বিতর্ক'
     },
     literature: {
-      title: 'ভাষা ও সাহিত্য ক্লাব',
-      badge: '📜 সাহিত্য ও সাংস্কৃতিক প্রতিযোগিতা',
-      actionBtn: '+ নতুন সাহিত্য প্রতিযোগিতা আয়োজন করুন',
+      title: 'সাহিত্য ও বিতর্ক ক্লাব',
+      badge: '📜 সাহিত্য ও বিতর্ক প্রতিযোগিতা',
+      actionBtn: '+ নতুন সাহিত্য/বিতর্ক প্রতিযোগিতা আয়োজন করুন',
+      themeColor: '#312e81',
+      lightBg: '#e0e7ff',
+      borderColor: '#c7d2fe',
+      formatPlaceholder: 'যেমন: সংসদীয় বিতর্ক / উপস্থিত বক্তৃতা / কবিতা আবৃত্তি / রচনা প্রতিযোগিতা'
+    },
+    science: {
+      title: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
+      badge: '🔬 বিজ্ঞান, গণিত ও প্রযুক্তি প্রদর্শনী',
+      actionBtn: '+ নতুন বিজ্ঞান/গণিত/প্রযুক্তি প্রতিযোগিতা আয়োজন করুন',
       themeColor: '#047857',
       lightBg: '#dcfce7',
       borderColor: '#a7f3d0',
-      formatPlaceholder: 'যেমন: উপস্থিত বক্তৃতা / কবিতা আবৃত্তি / রচনা প্রতিযোগিতা / বানান প্রতিযোগিতা'
-    },
-    science: {
-      title: 'বিজ্ঞান ক্লাব (সায়েন্স একাডেমি)',
-      badge: '🔬 বিজ্ঞান মেলা ও উদ্ভাবন প্রদর্শনী',
-      actionBtn: '+ নতুন বিজ্ঞান প্রতিযোগিতা আয়োজন করুন',
-      themeColor: '#0891b2',
-      lightBg: '#cffafe',
-      borderColor: '#a5f3fc',
-      formatPlaceholder: 'যেমন: বিজ্ঞান প্রজেক্ট প্রদর্শনী / বিজ্ঞান অলিম্পিয়াড / মডেল পরীক্ষণ'
+      formatPlaceholder: 'যেমন: বিজ্ঞান প্রজেক্ট মেলা / গণিত অলিম্পিয়াড / কোডিং প্রতিযোগিতা'
     },
     ict: {
-      title: 'আইসিটি ও কোডিং ক্লাব',
-      badge: '💻 কোডিং অলিম্পিয়াড ও হ্যাকাথন',
-      actionBtn: '+ নতুন আইসিটি/কোডিং প্রতিযোগিতা আয়োজন করুন',
+      title: 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব',
+      badge: '💻 গণিত, আইসিটি ও কোডিং অলিম্পিয়াড',
+      actionBtn: '+ নতুন প্রযুক্তি/কোডিং প্রতিযোগিতা আয়োজন করুন',
       themeColor: '#0284c7',
       lightBg: '#e0f2fe',
       borderColor: '#bae6fd',

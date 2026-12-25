@@ -130,11 +130,18 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
     } catch {}
   };
 
-  // Departments (Wings) State
+  // Departments (Wings) State (ensure new Mathematics & ICT wings appear smoothly)
   const [departments, setDepartments] = useState(() => {
     try {
       const raw = localStorage.getItem(SCIENCE_DEPTS_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) {
+          const existingIds = new Set(parsed.map(d => d.id));
+          const missing = DEFAULT_SCIENCE_DEPTS.filter(d => !existingIds.has(d.id));
+          return missing.length ? [...parsed, ...missing] : parsed;
+        }
+      }
     } catch {}
     return DEFAULT_SCIENCE_DEPTS;
   });
@@ -2614,17 +2621,17 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
               ✨ জানব, বুঝব, পরীক্ষা করব, উদ্ভাবন করব • বিজ্ঞান ও প্রযুক্তির নব দিগন্ত
             </div>
             <h1 style={{ margin: '0 0 6px 0', fontSize: '24px', fontWeight: 900, letterSpacing: '-0.3px' }}>
-              মগড়া পালস্ বিজ্ঞান ক্লাব (Science Club)
+              মগড়া পালস্ বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব
             </h1>
             <p style={{ margin: '0 0 14px 0', fontSize: '13.5px', opacity: 0.95, lineHeight: '1.6', maxWidth: '820px' }}>
-              “উদ্ভাবনে তাক লাগাবে গ্রাম, বিজ্ঞানেই গড়ব দেশের নাম” — পদার্থবিজ্ঞান, রসায়ন ও জীববিজ্ঞানের জটিল সূত্রকে সহজ পরীক্ষার মাধ্যমে উন্মোচন এবং খুদে গবেষক ও আগামী দিনের বিজ্ঞানী তৈরির অগ্রযাত্রায় নিবেদিত বিজ্ঞান একাডেমি।
+              “বিজ্ঞান, গণিত ও প্রযুক্তির সমন্বয়ে উদ্ভাবন, যুক্তি ও ডিজিটাল দক্ষতায় সমৃদ্ধ আগামী” — পদার্থ, রসায়ন, জীববিজ্ঞান, গণিত অলিম্পিয়াড এবং শেখ রাসেল ডিজিটাল ল্যাবে কোডিং ও প্রযুক্তি উদ্ভাবনের একীভূত একাডেমি।
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '12px' }}>
               <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🏛️ স্থাপিত: ২০১৯ খ্রি.</span>
-              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🔬 কেন্দ্রীয় বিজ্ঞানাগার ও রিসার্চ ল্যাব</span>
-              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🚀 বার্ষিক বিজ্ঞান মেলা ও উদ্ভাবন প্রদর্শনী</span>
-              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🏆 জেলা ও উপজেলা চ্যাম্পিয়নশিপ জয়ী</span>
-              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>👥 ১৪০+ সক্রিয় খুদে বিজ্ঞানী সদস্য</span>
+              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🔬 কেন্দ্রীয় বিজ্ঞানাগার ও শেখ রাসেল ডিজিটাল ল্যাব</span>
+              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>📐 গণিত অলিম্পিয়াড ও কোডিং উইং</span>
+              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>🚀 বার্ষিক বিজ্ঞান ও প্রযুক্তি মেলা</span>
+              <span style={{ background: 'rgba(255,255,255,0.16)', padding: '4px 10px', borderRadius: '6px' }}>👥 সমন্বিত সদস্যবর্গ</span>
             </div>
           </div>
 
@@ -2662,7 +2669,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
               }}
             >
-              🚀 বার্ষিক বিজ্ঞান মেলা ২০২৬ ➔
+              🚀 বার্ষিক বিজ্ঞান ও প্রযুক্তি মেলা ২০২৬ ➔
             </button>
           </div>
         </div>
@@ -2688,7 +2695,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           gap: '6px'
         }}>
           <span style={{ fontSize: '12px', fontWeight: 800, color: '#047857', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-            বিজ্ঞান ক্লাবের ১৪টি মূল ফিচার ডিরেক্টরি:
+            বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাবের ১৪টি মূল ফিচার ডিরেক্টরি:
           </span>
           <span style={{ fontSize: '11px', color: '#64748b' }}>
             যেকোনো ফিচারে ক্লিক করে সরাসরি পরিচালনা ও প্রিন্ট করুন

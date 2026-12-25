@@ -1182,8 +1182,8 @@ export function LiteratureClubMasterSection({
     { key: 'executive', label: '৪. কার্যনির্বাহী পরিষদ', icon: '👥' },
     { key: 'membership', label: '৫. সদস্যপদের আবেদন', icon: '📋' },
     { key: 'programs', label: '৬. বাৎসরিক কর্মসূচি ও ক্যালেন্ডার', icon: '🗓️' },
-    { key: 'submission', label: '৭. লেখা জমা', icon: '✍️' },
-    { key: 'competitions', label: '৮. সাহিত্য প্রতিযোগিতা ও ফলাফল', icon: '📜' },
+    { key: 'submission', label: '৭. লেখা জমা ও বিতর্ক প্রস্তাবনা', icon: '✍️' },
+    { key: 'competitions', label: '৮. সাহিত্য ও বিতর্ক প্রতিযোগিতা', icon: '📜' },
     { key: 'showcase', label: '৯. দেয়াল পত্রিকা প্রকাশ', icon: '📰' },
     { key: 'achievements', label: '১০. অর্জন ও ট্রফি গ্যালারি', icon: '🏆' },
     { key: 'conduct', label: '১১. শৃংখলা ও আচরণ বিধি', icon: '⚖️' }
@@ -1224,20 +1224,20 @@ export function LiteratureClubMasterSection({
         boxShadow: '0 4px 14px rgba(6, 95, 70, 0.15)'
       }}>
         <div style={{ display: 'inline-block', background: 'rgba(255,255,255,0.15)', padding: '3px 12px', borderRadius: '20px', fontSize: '11.5px', fontWeight: 800, marginBottom: '6px' }}>
-          ✨ ঐতিহ্যবাহী মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • ভাষা আন্দোলন ও সাহিত্যের আলোয় উদ্ভাসিত
+          ✨ ঐতিহ্যবাহী মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • সাহিত্য ও যুক্তিবাদী চর্চার সমন্বিত অঙ্গন
         </div>
         <h2 style={{ margin: '0 0 6px 0', fontSize: '24px', fontWeight: 900 }}>
-          মগড়া পালস্ ভাষা ও সাহিত্য ক্লাব
+          মগড়া পালস্ সাহিত্য ও বিতর্ক ক্লাব
         </h2>
         <p style={{ margin: 0, fontSize: '13px', color: '#d1fae5', lineHeight: '1.6' }}>
-          “শব্দের শক্তিতে বিকশিত মেধা, সাহিত্যের আলোয় আলোকিত চেতনা” — মাতৃভাষার শুদ্ধ উচ্চারণ, সৃজনশীল লেখালেখি, কবিতা আবৃত্তি, দেয়াল পত্রিকা ‘কিশলয়’ এবং ইংরেজি কথ্যচর্চায় শিক্ষার্থীদের আত্মবিশ্বাসী করে তোলার নিবেদিত অঙ্গন।
+          “শব্দের শক্তিতে বিকশিত মেধা, যুক্তি ও সাহিত্যের আলোয় আলোকিত চেতনা” — মাতৃভাষার শুদ্ধ উচ্চারণ, সৃজনশীল লেখালেখি, কবিতা আবৃত্তি, দেয়াল পত্রিকা ‘কিশলয়’ এবং সংসদীয় ও সনাতনী বিতর্কচর্চায় শিক্ষার্থীদের আত্মবিশ্বাসী করে তোলার সমন্বিত অঙ্গন।
         </p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
           <span style={{ background: 'rgba(255,255,255,0.15)', padding: '3px 10px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 700 }}>🏛️ স্থাপিত: ২০১৯ খ্রি.</span>
           <span style={{ background: 'rgba(255,255,255,0.15)', padding: '3px 10px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 700 }}>📰 ত্রৈমাসিক দেয়াল পত্রিকা: 'কিশলয়'</span>
-          <span style={{ background: 'rgba(255,255,255,0.15)', padding: '3px 10px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 700 }}>📖 পাঠচক্র: প্রতি বৃহস্পতিবার বিকাল ৩:৩০</span>
+          <span style={{ background: 'rgba(255,255,255,0.15)', padding: '3px 10px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 700 }}>🎤 সংসদীয় ও বারোয়ারি বিতর্কচর্চা</span>
           <span style={{ background: 'rgba(255,255,255,0.15)', padding: '3px 10px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 700 }}>🏆 জেলা ও উপজেলা চ্যাম্পিয়নশিপ জয়ী</span>
-          <span style={{ background: 'rgba(255,255,255,0.15)', padding: '3px 10px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 700 }}>👥 ১৫০+ সক্রিয় শিক্ষার্থী সদস্য</span>
+          <span style={{ background: 'rgba(255,255,255,0.15)', padding: '3px 10px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 700 }}>👥 সমন্বিত সদস্যবর্গ</span>
         </div>
         <div style={{ marginTop: '14px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
           <button
@@ -1258,7 +1258,7 @@ export function LiteratureClubMasterSection({
               boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
             }}
           >
-            📜 নতুন সাহিত্য প্রতিযোগিতা আয়োজন ও ফলাফল প্রস্তুত ➔
+            📜 সাহিত্য ও বিতর্ক প্রতিযোগিতা ও ফলাফল প্রস্তুত ➔
           </button>
           <button
             type="button"
@@ -1302,7 +1302,7 @@ export function LiteratureClubMasterSection({
           borderBottom: '1px solid #e2e8f0'
         }}>
           <span style={{ fontSize: '13px', fontWeight: 900, color: '#0f172a' }}>
-            ভাষা ও সাহিত্য ক্লাবের ১১টি মূল ফিচার ডিরেক্টরি:
+            সাহিত্য ও বিতর্ক ক্লাবের ১১টি মূল ফিচার ডিরেক্টরি:
           </span>
           <span style={{ fontSize: '11px', color: '#64748b' }}>
             যেকোনো ফিচারে ক্লিক করে সরাসরি পরিচালনা ও প্রিন্ট করুন
@@ -1386,11 +1386,11 @@ export function LiteratureClubMasterSection({
               <tbody>
                 <tr style={{ borderBottom: '1px solid #e2e8f0', background: '#ffffff' }}>
                   <td style={{ width: '220px', padding: '10px 14px', fontWeight: 800, color: '#1e293b', background: '#f1f5f9' }}>ক্লাবের নাম</td>
-                  <td style={{ padding: '10px 14px', fontWeight: 900, color: '#065f46', fontSize: '15px' }}>ভাষা ও সাহিত্য ক্লাব</td>
+                  <td style={{ padding: '10px 14px', fontWeight: 900, color: '#065f46', fontSize: '15px' }}>সাহিত্য ও বিতর্ক ক্লাব</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#1e293b', background: '#f1f5f9' }}>ইংরেজি নাম</td>
-                  <td style={{ padding: '10px 14px', fontWeight: 800, color: '#334155' }}>Language & Literature Club</td>
+                  <td style={{ padding: '10px 14px', fontWeight: 800, color: '#334155' }}>Literature &amp; Debating Club</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #e2e8f0', background: '#ffffff' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#1e293b', background: '#f1f5f9' }}>প্রতিষ্ঠানের নাম</td>
@@ -1402,7 +1402,7 @@ export function LiteratureClubMasterSection({
                 </tr>
                 <tr style={{ borderBottom: '1px solid #e2e8f0', background: '#ffffff' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#1e293b', background: '#f1f5f9' }}>ক্লাব সমন্বয়ক</td>
-                  <td style={{ padding: '10px 14px', color: '#047857', fontWeight: 700 }}>বাংলা ও ইংরেজি বিষয়ের শিক্ষক</td>
+                  <td style={{ padding: '10px 14px', color: '#047857', fontWeight: 700 }}>বাংলা ও ইংরেজি বিষয়ের শিক্ষকবৃন্দ</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #e2e8f0' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#1e293b', background: '#f1f5f9' }}>সদস্য</td>
@@ -1411,7 +1411,7 @@ export function LiteratureClubMasterSection({
                 <tr style={{ borderBottom: '1px solid #e2e8f0', background: '#ffffff' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#1e293b', background: '#f1f5f9' }}>কার্যক্রম</td>
                   <td style={{ padding: '10px 14px', color: '#334155', lineHeight: '1.6' }}>
-                    ভাষা শিক্ষা, সাহিত্যচর্চা, লেখালেখি ও সংস্কৃতি, সাপ্তাহিক আড্ডা, দেয়ালিকা প্রকাশ, ইভেন্ট ও প্রতিযীগিতার আয়োজন
+                    ভাষা শিক্ষা, সাহিত্যচর্চা, লেখালেখি ও আবৃত্তি, দেয়ালিকা ‘কিশলয়’ প্রকাশ, সংসদীয় ও বারোয়ারি বিতর্ক এবং উপস্থিত বক্তৃতা
                   </td>
                 </tr>
                 <tr style={{ background: '#ecfdf5' }}>
