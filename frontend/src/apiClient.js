@@ -1739,7 +1739,7 @@ function handleMockRequest(path, opts = {}) {
   if (cleanPath === '/admissions/summary') {
     const admissions = getLocalStore('admissions', MOCK_ADMISSIONS);
     const yr = params.get('academic_year');
-    const filtered = yr ? admissions.filter(a => String(a.academic_year) === String(yr)) : admissions;
+    const filtered = (yr && yr !== 'all') ? admissions.filter(a => String(a.academic_year) === String(yr)) : admissions;
     return {
       total: filtered.length,
       submitted: filtered.filter(a => a.status === 'submitted' || a.status === 'new').length,
@@ -4000,7 +4000,11 @@ function handleMockRequest(path, opts = {}) {
     const cls = params.get('class_name') || '6';
     const sec = params.get('section') || '';
     const grp = params.get('group') || params.get('department') || '';
-    const students = getLocalStore('students', MOCK_STUDENTS);
+    const ayParam = params.get('academic_year') || normalizeYearStr(String(d).slice(0, 4), getActiveAcademicYear());
+    const rawStudents = getLocalStore('students', MOCK_STUDENTS);
+    const students = ayParam && ayParam !== 'all'
+      ? resolveStudentsForYear(rawStudents, ayParam, getStoredYearArchives(), getActiveAcademicYear())
+      : rawStudents;
     let filtered = students.filter(s => String(s.class_name).trim() === String(cls).trim());
     if (grp && grp !== 'all' && (cls === '9' || cls === '10' || cls === '৯' || cls === '১০')) {
       filtered = filtered.filter(s => {

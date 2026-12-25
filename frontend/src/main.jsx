@@ -44,6 +44,7 @@ import { createRoot } from 'react-dom/client';
 import { HashRouter, useNavigate, useLocation, Link } from 'react-router-dom';
 import './styles.css';
 import { publicNavConfig } from './publicNavConfig';
+import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
 import { getStoredAcademicYears, getActiveAcademicYear, toBnDigitsYear, normalizeYearStr } from './academicYearUtils';
 import { LanguageProvider, useLanguage, bilingual, LanguageSwitcher } from './i18n';
 import { requestApi, deduplicateTeachers } from './apiClient';
@@ -3802,9 +3803,6 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
   const [students, setStudents] = useState([]);
   const [academicYearsList, setAcademicYearsList] = useState(() => getStoredAcademicYears());
   const [academicYear, setAcademicYear] = useState(() => getActiveAcademicYear());
-  const [showAddYearBox, setShowAddYearBox] = useState(false);
-  const [newYearVal, setNewYearVal] = useState('');
-  const [newYearTitle, setNewYearTitle] = useState('');
   const [form, setForm] = useState({ ...emptyStudent, extended_profile: { education: [], notes: '' } });
   const [editing, setEditing] = useState(null);
   const [q, setQ] = useState('');
@@ -4174,46 +4172,6 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
   }, []);
 
   const activeCurrentYear = useMemo(() => getActiveAcademicYear(academicYearsList), [academicYearsList]);
-
-  const handleQuickAddYear = async (e) => {
-    e.preventDefault();
-    const yr = normalizeYearStr(newYearVal, '');
-    if (!yr || yr.length < 4) {
-      setMsg('সঠিক ৪ অঙ্কের শিক্ষাবর্ষ লিখুন (যেমন: 2031)');
-      return;
-    }
-    try {
-      await api('/academic-years', {
-        method: 'POST',
-        body: JSON.stringify({
-          year: yr,
-          title_bn: newYearTitle.trim() || `${toBnDigitsYear(yr)} শিক্ষাবর্ষ`,
-          status: 'active',
-          remarks: 'নতুন যোগকৃত শিক্ষাবর্ষ'
-        })
-      });
-      setAcademicYear(yr);
-      setNewYearVal('');
-      setNewYearTitle('');
-      setShowAddYearBox(false);
-      setMsg(`✓ "${toBnDigitsYear(yr)} শিক্ষাবর্ষ" তৈরি ও সক্রিয় করা হয়েছে!`);
-    } catch (err) {
-      setMsg(err.message || 'শিক্ষাবর্ষ তৈরি ব্যর্থ হয়েছে');
-    }
-  };
-
-  const handleSaveSessionSnapshot = async () => {
-    const targetYr = academicYear && academicYear !== 'all' ? academicYear : activeCurrentYear;
-    try {
-      const res = await api('/student-archives/snapshot', {
-        method: 'POST',
-        body: JSON.stringify({ academic_year: targetYr, replace_all: true })
-      });
-      setMsg(`✓ ${res.message || `${toBnDigitsYear(targetYr)} শিক্ষাবর্ষের স্ন্যাপশট সংরক্ষিত হয়েছে!`}`);
-    } catch (err) {
-      setMsg(err.message || 'স্ন্যাপশট সংরক্ষণ ব্যর্থ হয়েছে');
-    }
-  };
 
   const load = () => {
     const yrParam = academicYear ? `&academic_year=${encodeURIComponent(academicYear)}` : '';
@@ -5047,110 +5005,12 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
         </div>
 
         {/* শিক্ষাবর্ষ / সেশন সুইচার ও আর্কাইভ বার */}
-        <div style={{
-          background: 'linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%)',
-          border: '1.5px solid #bfdbfe',
-          borderRadius: '10px',
-          padding: '10px 14px',
-          marginBottom: '12px'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 800, fontSize: '13px', color: '#0f172a' }}>📅 শিক্ষাবর্ষ অনুযায়ী শিক্ষার্থী দেখুন (Session Switcher):</span>
-              {academicYearsList.map(ay => {
-                const yr = String(ay.year);
-                const selected = academicYear === yr;
-                return (
-                  <button
-                    key={ay.id || yr}
-                    type="button"
-                    onClick={() => setAcademicYear(yr)}
-                    style={{
-                      padding: '5px 12px',
-                      borderRadius: '999px',
-                      border: selected ? '2px solid #047857' : '1px solid #cbd5e1',
-                      background: selected ? '#047857' : '#ffffff',
-                      color: selected ? '#ffffff' : '#1e293b',
-                      fontWeight: selected ? 800 : 700,
-                      fontSize: '12px',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      boxShadow: selected ? '0 2px 6px rgba(4,120,87,0.22)' : 'none'
-                    }}
-                  >
-                    <span>{ay.title_bn || `${toBnDigitsYear(yr)} শিক্ষাবর্ষ`}</span>
-                    {ay.is_current && <span style={{ fontSize: '10px', background: selected ? 'rgba(255,255,255,0.25)' : '#dcfce7', color: selected ? '#fff' : '#166534', padding: '1px 6px', borderRadius: '8px' }}>চলমান</span>}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => setAcademicYear('all')}
-                style={{
-                  padding: '5px 12px',
-                  borderRadius: '999px',
-                  border: academicYear === 'all' ? '2px solid #1d4ed8' : '1px solid #cbd5e1',
-                  background: academicYear === 'all' ? '#1d4ed8' : '#ffffff',
-                  color: academicYear === 'all' ? '#ffffff' : '#334155',
-                  fontWeight: 700,
-                  fontSize: '12px',
-                  cursor: 'pointer'
-                }}
-              >
-                সকল শিক্ষাবর্ষ
-              </button>
-            </div>
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="mini"
-                onClick={handleSaveSessionSnapshot}
-                style={{ background: '#0284c7', color: '#fff', border: 'none', fontWeight: 700, padding: '5px 11px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px' }}
-                title="বর্তমান শিক্ষাবর্ষের শ্রেণি-রোল স্ন্যাপশট সংরক্ষণ করুন"
-              >
-                📸 স্ন্যাপশট সেভ
-              </button>
-              <button
-                type="button"
-                className="mini"
-                onClick={() => setShowAddYearBox(v => !v)}
-                style={{ background: '#ffffff', color: '#047857', border: '1px solid #16a34a', fontWeight: 700, padding: '5px 11px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px' }}
-              >
-                + নতুন শিক্ষাবর্ষ
-              </button>
-            </div>
-          </div>
-          {academicYear && academicYear !== 'all' && academicYear !== activeCurrentYear && (
-            <div style={{ fontSize: '12px', fontWeight: 700, color: '#92400e', background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: '6px', padding: '5px 10px' }}>
-              📁 আর্কাইভ/সেশন ভিউ: <b>{toBnDigitsYear(academicYear)} শিক্ষাবর্ষ</b>-এর সংরক্ষিত শ্রেণি, রোল ও বিভাগ অনুযায়ী তালিকা প্রদর্শিত হচ্ছে।
-            </div>
-          )}
-          {showAddYearBox && (
-            <form onSubmit={handleQuickAddYear} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '8px', alignItems: 'center', background: '#ffffff', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-              <input
-                type="text"
-                placeholder="সাল (যেমন: 2031)"
-                value={newYearVal}
-                onChange={e => setNewYearVal(e.target.value)}
-                style={{ maxWidth: '140px' }}
-                required
-              />
-              <input
-                type="text"
-                placeholder="শিরোনাম (যেমন: ২০৩১ শিক্ষাবর্ষ)"
-                value={newYearTitle}
-                onChange={e => setNewYearTitle(e.target.value)}
-                style={{ minWidth: '190px' }}
-              />
-              <button type="submit" className="mini" style={{ background: '#16a34a', color: '#fff', fontWeight: 700, border: 'none', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer' }}>
-                ✓ যোগ করুন
-              </button>
-              <button type="button" className="mini" onClick={() => setShowAddYearBox(false)}>বাতিল</button>
-            </form>
-          )}
-        </div>
+        <AcademicYearSwitcherBar
+          selectedYear={academicYear}
+          onSelectYear={setAcademicYear}
+          title="📅 শিক্ষাবর্ষ অনুযায়ী শিক্ষার্থী দেখুন (Session Switcher):"
+          style={{ marginBottom: '12px' }}
+        />
 
         <div className="filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '16px' }}>
           <input placeholder="🔍 নাম / ID / অভিভাবক / মোবাইল খুঁজুন" style={{ minWidth: '220px', flex: 1 }} value={q} onChange={e => setQ(e.target.value)} />

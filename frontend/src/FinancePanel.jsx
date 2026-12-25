@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { MOCK_SCHOOL, MOCK_STUDENTS, MOCK_TEACHERS, MOCK_STAFF, getStudentPhoto, MOCK_FEES, AUTHENTIC_FEE_DEPOSITS, AUTHENTIC_INCOMES, normalizeClassCode } from './mockData';
 import schoolLogo from '../public/school-logo.png';
 import { pushKeyToCloud, recordStoreDeletions, clearStoreDeletions, isStoreRecordDeleted } from './supabaseClient';
+import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
+import { getActiveAcademicYear, resolveStudentsForYear, normalizeYearStr } from './academicYearUtils';
 
 // Bengali Digits & Helpers
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -696,7 +698,26 @@ export function FinancePanel({ sub }) {
   };
 
   const [activeTab, setActiveTab] = useState(getInitialTab(sub));
+  const [selectedSessionYear, setSelectedSessionYear] = useState(() => getActiveAcademicYear());
   const [teacherSuccessMsg, setTeacherSuccessMsg] = useState('');
+
+  const getFinanceRecordYear = (rec) => {
+    if (!rec) return '2026';
+    const rawYear = rec.academic_year || (rec.date ? String(rec.date).slice(0, 4) : (rec.deposit_date ? String(rec.deposit_date).slice(0, 4) : ''));
+    return normalizeYearStr(rawYear, '2026');
+  };
+  const matchesFinanceSessionYear = (rec) => {
+    if (!selectedSessionYear || selectedSessionYear === 'all') return true;
+    return getFinanceRecordYear(rec) === String(selectedSessionYear);
+  };
+  const activeFinanceStampYear = () => (selectedSessionYear && selectedSessionYear !== 'all') ? String(selectedSessionYear) : getActiveAcademicYear();
+  const handleSelectFinanceSessionYear = (yr) => {
+    const val = String(yr || 'all');
+    setSelectedSessionYear(val);
+    if (val !== 'all') {
+      setSelectedBudgetYear(val);
+    }
+  };
 
   // Persistent Class Teachers Configuration (Super Admin setup)
   const [classTeachers, setClassTeachers] = useState(() => {
@@ -1029,8 +1050,10 @@ export function FinancePanel({ sub }) {
         localStorage.setItem('magra_db_students', JSON.stringify(healed));
       } catch { }
     }
-    return healed;
-  }, []);
+    return selectedSessionYear && selectedSessionYear !== 'all'
+      ? resolveStudentsForYear(healed, selectedSessionYear)
+      : healed;
+  }, [selectedSessionYear]);
 
   // Save changes to localStorage & sync to Supabase Cloud
   useEffect(() => {
@@ -1228,12 +1251,12 @@ export function FinancePanel({ sub }) {
   }, [assignedClass]);
 
   const displayedFeeRecords = useMemo(() => {
-    let list = feeRecords.filter(r => !isLegacyMockReceipt(r));
+    let list = feeRecords.filter(r => !isLegacyMockReceipt(r) && matchesFinanceSessionYear(r));
     if (assignedClass) {
       list = list.filter(r => normalizeClass(r.class_name) === assignedClass);
     }
     return [...list].sort((a, b) => parseReceiptSequence(a.receipt_no || a.receiptNo) - parseReceiptSequence(b.receipt_no || b.receiptNo));
-  }, [feeRecords, assignedClass]);
+  }, [feeRecords, assignedClass, selectedSessionYear]);
 
   // Filtered fee records for search & class filter
   const filteredReceipts = useMemo(() => {
@@ -1610,6 +1633,7 @@ export function FinancePanel({ sub }) {
     const newTransaction = {
       id: uniqueId,
       receipt_no: receiptNo,
+      academic_year: activeFinanceStampYear(),
       date: receiptDate || new Date().toISOString().slice(0, 10),
       student_id: selectedStudent.student_id || selectedStudent.id,
       student_name: selectedStudent.name_bn || selectedStudent.name,
@@ -1873,23 +1897,24 @@ export function FinancePanel({ sub }) {
   };
 
   const filteredDisplayIncomes = useMemo(() => {
-    if (!incomeClassFilter || incomeClassFilter === 'all') return displayIncomes;
+    const yearScoped = displayIncomes.filter(matchesFinanceSessionYear);
+    if (!incomeClassFilter || incomeClassFilter === 'all') return yearScoped;
     const target = normalizeClassCode(incomeClassFilter);
-    return displayIncomes.filter(inc => resolveIncomeClassCode(inc) === target);
-  }, [displayIncomes, incomeClassFilter, feeDeposits, feeRecords]);
+    return yearScoped.filter(inc => resolveIncomeClassCode(inc) === target);
+  }, [displayIncomes, incomeClassFilter, feeDeposits, feeRecords, selectedSessionYear]);
 
   const filteredIncomeTotal = useMemo(() => {
     return filteredDisplayIncomes.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
   }, [filteredDisplayIncomes]);
 
   const totalOtherIncome = useMemo(() => {
-    return displayIncomes.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
-  }, [displayIncomes]);
+    return displayIncomes.filter(matchesFinanceSessionYear).reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+  }, [displayIncomes, selectedSessionYear]);
 
   // Pure non-fee institutional incomes (excluding auto-deposited student fee challans to prevent double-counting)
   const pureOtherIncomes = useMemo(() => {
-    return displayIncomes.filter(inc => inc && !inc.is_auto_deposit && !inc.deposit_id && !String(inc.id || '').startsWith('INC-DEP-'));
-  }, [displayIncomes]);
+    return displayIncomes.filter(inc => inc && !inc.is_auto_deposit && !inc.deposit_id && !String(inc.id || '').startsWith('INC-DEP-') && matchesFinanceSessionYear(inc));
+  }, [displayIncomes, selectedSessionYear]);
 
   const totalPureOtherIncome = useMemo(() => {
     return pureOtherIncomes.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
@@ -1897,7 +1922,7 @@ export function FinancePanel({ sub }) {
 
   const allCashBookEntries = useMemo(() => {
     return [
-      ...feeRecords.map(f => {
+      ...feeRecords.filter(matchesFinanceSessionYear).map(f => {
         const clsCode = normalizeClassCode(f.class_name);
         return {
           ...f,
@@ -1915,7 +1940,7 @@ export function FinancePanel({ sub }) {
         inAmt: Number(i.amount) || 0,
         outAmt: 0
       })),
-      ...expenses.map(e => ({
+      ...expenses.filter(matchesFinanceSessionYear).map(e => ({
         ...e,
         txType: 'expense',
         class_code: e.class_name ? normalizeClassCode(e.class_name) : detectClassCodeFromText([e.title, e.category, e.note, e.voucher_no].filter(Boolean).join(' ')),
@@ -1923,7 +1948,7 @@ export function FinancePanel({ sub }) {
         outAmt: Number(e.amount) || 0
       }))
     ].sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-  }, [feeRecords, pureOtherIncomes, expenses, feeDeposits]);
+  }, [feeRecords, pureOtherIncomes, expenses, feeDeposits, selectedSessionYear]);
 
   const computeCashBookSubset = (targetClass = 'all') => {
     const selectedCls = (typeof targetClass === 'string' && targetClass) ? targetClass : 'all';
@@ -3405,7 +3430,8 @@ export function FinancePanel({ sub }) {
     }
     const item = {
       id: `INC-${Date.now()}`,
-      voucher_no: newIncome.voucher_no || `আয়-ভাউচার-২০২৬-${incomes.length + 1}`,
+      academic_year: activeFinanceStampYear(),
+      voucher_no: newIncome.voucher_no || `আয়-ভাউচার-${toBnDigits(activeFinanceStampYear())}-${incomes.length + 1}`,
       date: newIncome.date,
       category: newIncome.category,
       title: newIncome.title,
@@ -3454,7 +3480,8 @@ export function FinancePanel({ sub }) {
     }
     const item = {
       id: `EXP-${Date.now()}`,
-      voucher_no: newExpense.voucher_no || `ব্যয়-ভাউচার-২০২৬-${expenses.length + 1}`,
+      academic_year: activeFinanceStampYear(),
+      voucher_no: newExpense.voucher_no || `ব্যয়-ভাউচার-${toBnDigits(activeFinanceStampYear())}-${expenses.length + 1}`,
       date: newExpense.date,
       category: newExpense.category,
       title: newExpense.title,
@@ -3484,20 +3511,20 @@ export function FinancePanel({ sub }) {
   // CASH BOOK & FINANCIAL SUMMARY
   // ==========================================
   const totalFeesCollected = useMemo(() => {
-    return feeRecords.reduce((acc, r) => acc + (Number(r.paid_amount) || 0), 0);
-  }, [feeRecords]);
+    return feeRecords.filter(matchesFinanceSessionYear).reduce((acc, r) => acc + (Number(r.paid_amount) || 0), 0);
+  }, [feeRecords, selectedSessionYear]);
 
   const totalGrossIncome = totalFeesCollected + totalPureOtherIncome;
 
   const totalExpense = useMemo(() => {
-    return expenses.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
-  }, [expenses]);
+    return expenses.filter(matchesFinanceSessionYear).reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+  }, [expenses, selectedSessionYear]);
 
   const netBalance = totalGrossIncome - totalExpense;
 
   const totalStudentDue = useMemo(() => {
-    return feeRecords.reduce((acc, r) => acc + (Number(r.due_amount) || 0), 0);
-  }, [feeRecords]);
+    return feeRecords.filter(matchesFinanceSessionYear).reduce((acc, r) => acc + (Number(r.due_amount) || 0), 0);
+  }, [feeRecords, selectedSessionYear]);
 
   // Delete Receipt Handler with full synchronization
   const handleDeleteReceipt = (receipt) => {
@@ -4347,7 +4374,7 @@ export function FinancePanel({ sub }) {
 
   // Filtered fee collections ready for deposit selection
   const displayedPendingFeeRecords = useMemo(() => {
-    let list = feeRecords.filter(r => !isLegacyMockReceipt(r)).sort((a, b) => parseReceiptSequence(a.receipt_no || a.receiptNo) - parseReceiptSequence(b.receipt_no || b.receiptNo));
+    let list = feeRecords.filter(r => !isLegacyMockReceipt(r) && matchesFinanceSessionYear(r)).sort((a, b) => parseReceiptSequence(a.receipt_no || a.receiptNo) - parseReceiptSequence(b.receipt_no || b.receiptNo));
 
     if (depositShowOnlyPending) {
       list = list.filter(r => !r.deposit_id);
@@ -4420,7 +4447,7 @@ export function FinancePanel({ sub }) {
 
   // Filtered Deposit Batches in History
   const displayedDepositBatches = useMemo(() => {
-    let list = [...feeDeposits].filter(d => d && d.id !== 'DEP-1732104500000' && d.id !== 'DEP-1795846752608').sort((a, b) => new Date(b.deposit_date || 0) - new Date(a.deposit_date || 0));
+    let list = [...feeDeposits].filter(d => d && d.id !== 'DEP-1732104500000' && d.id !== 'DEP-1795846752608' && matchesFinanceSessionYear(d)).sort((a, b) => new Date(b.deposit_date || 0) - new Date(a.deposit_date || 0));
 
     if (depositHistoryDateFilter !== 'all') {
       const todayStr = new Date().toISOString().slice(0, 10);
@@ -4461,6 +4488,7 @@ export function FinancePanel({ sub }) {
     const generatedNo = newDepositNo.trim() || autoDepositNo;
     const newDepRecord = {
       id: newDepId,
+      academic_year: activeFinanceStampYear(),
       deposit_no: generatedNo,
       class_name: targetClass,
       deposit_date: newDepositDate || new Date().toISOString().slice(0, 10),
@@ -4918,7 +4946,7 @@ export function FinancePanel({ sub }) {
           <div style={{ background: 'rgba(255,255,255,0.12)', borderRadius: '10px', padding: '12px 16px', border: '1px solid rgba(255,255,255,0.15)' }}>
             <span style={{ fontSize: '11.5px', opacity: 0.9 }}>💵 শিক্ষার্থী ফি আদায়</span>
             <div style={{ fontSize: '20px', fontWeight: 800, marginTop: '2px' }}>{formatMoney(totalFeesCollected)}</div>
-            <small style={{ fontSize: '10px', opacity: 0.85 }}>মোট {toBnDigits(feeRecords.length)} টি রসিদ</small>
+            <small style={{ fontSize: '10px', opacity: 0.85 }}>মোট {toBnDigits(feeRecords.filter(matchesFinanceSessionYear).length)} টি রসিদ</small>
           </div>
           <div style={{ background: 'rgba(255,255,255,0.12)', borderRadius: '10px', padding: '12px 16px', border: '1px solid rgba(255,255,255,0.15)' }}>
             <span style={{ fontSize: '11.5px', opacity: 0.9 }}>📥 অন্যান্য প্রাতিষ্ঠানিক আয়</span>
@@ -4939,6 +4967,11 @@ export function FinancePanel({ sub }) {
       </div>
 
       {/* ================= MODERN TAB NAVIGATION (TWO PARALLEL ROWS) ================= */}
+      <AcademicYearSwitcherBar
+        selectedYear={selectedSessionYear}
+        onSelectYear={handleSelectFinanceSessionYear}
+        title="📅 শিক্ষাবর্ষ অনুযায়ী ফি ও হিসাব দেখুন (Session Switcher):"
+      />
       <div className="finance-tab-bar" style={{ width: '100%', marginBottom: '18px' }}>
         {(() => {
           const allTabs = [
@@ -8579,7 +8612,7 @@ export function FinancePanel({ sub }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {expenses.map((exp, idx) => (
+                  {expenses.filter(matchesFinanceSessionYear).map((exp, idx) => (
                     <tr key={exp.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                       <td style={{ textAlign: 'center', padding: '8px 4px', color: '#64748b' }}>{toBnDigits(idx + 1)}</td>
                       <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontWeight: 700, color: '#dc2626' }}>{exp.voucher_no}</td>

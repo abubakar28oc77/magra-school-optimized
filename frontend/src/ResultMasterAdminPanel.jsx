@@ -21,6 +21,8 @@ import {
   calculateRecordTotals
 } from './examResultsDataStore';
 import { requestApi } from './apiClient';
+import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
+import { getActiveAcademicYear, normalizeYearStr } from './academicYearUtils';
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
 import { SubmenuDetailModal } from './SubmenuDetailModal';
 
@@ -59,9 +61,17 @@ export function ResultMasterAdminPanel({
   };
 
   const [activeTab, setActiveTab] = useState(() => getInitialTab(sub));
+  const [selectedSessionYear, setSelectedSessionYear] = useState(() => getActiveAcademicYear());
   const [toastMsg, setToastMsg] = useState('');
   const [previewModal, setPreviewModal] = useState(null);
   const [featureMap, setFeatureMap] = useState({});
+
+  const matchesSessionYear = (item) => {
+    if (!selectedSessionYear || selectedSessionYear === 'all') return true;
+    const yr = normalizeYearStr(item?.academic_year || item?.year || '2026', '2026');
+    return yr === String(selectedSessionYear);
+  };
+  const activeStampYear = () => (selectedSessionYear && selectedSessionYear !== 'all') ? String(selectedSessionYear) : getActiveAcademicYear();
 
   useEffect(() => {
     const loadResultFeatures = () => {
@@ -188,11 +198,12 @@ export function ResultMasterAdminPanel({
     }
     let updated;
     if (editingAdmId) {
-      updated = admissionResults.map(item => item.id === editingAdmId ? { ...item, ...admForm, is_custom: true } : item);
+      updated = admissionResults.map(item => item.id === editingAdmId ? { ...item, ...admForm, academic_year: item.academic_year || activeStampYear(), is_custom: true } : item);
       showToast('ভর্তি পরীক্ষার ফলাফল সফলভাবে আপডেট হয়েছে!');
     } else {
       const newItem = {
         ...admForm,
+        academic_year: activeStampYear(),
         id: 'adm-res-' + Date.now(),
         is_custom: true
       };
@@ -241,10 +252,10 @@ export function ResultMasterAdminPanel({
     }
     let updated;
     if (editingHyId) {
-      updated = halfYearlyResults.map(item => item.id === editingHyId ? { ...item, ...hyForm, is_custom: true } : item);
+      updated = halfYearlyResults.map(item => item.id === editingHyId ? { ...item, ...hyForm, academic_year: item.academic_year || activeStampYear(), is_custom: true } : item);
       showToast('অর্ধ-বার্ষিক পরীক্ষার ফলাফল আপডেট হয়েছে!');
     } else {
-      const newItem = { ...hyForm, id: 'hy-' + Date.now(), is_custom: true };
+      const newItem = { ...hyForm, academic_year: activeStampYear(), id: 'hy-' + Date.now(), is_custom: true };
       updated = [newItem, ...halfYearlyResults];
       showToast('অর্ধ-বার্ষিক ফলাফল সফলভাবে সংরক্ষিত হয়েছে!');
     }
@@ -284,10 +295,10 @@ export function ResultMasterAdminPanel({
     }
     let updated;
     if (editingAnId) {
-      updated = annualResults.map(item => item.id === editingAnId ? { ...item, ...anForm, is_custom: true } : item);
+      updated = annualResults.map(item => item.id === editingAnId ? { ...item, ...anForm, academic_year: item.academic_year || activeStampYear(), is_custom: true } : item);
       showToast('বার্ষিক পরীক্ষার ফলাফল ও প্রমোশন আপডেট হয়েছে!');
     } else {
-      const newItem = { ...anForm, id: 'an-' + Date.now(), is_custom: true };
+      const newItem = { ...anForm, academic_year: activeStampYear(), id: 'an-' + Date.now(), is_custom: true };
       updated = [newItem, ...annualResults];
       showToast('নতুন বার্ষিক ফলাফল সফলভাবে সংরক্ষিত হয়েছে!');
     }
@@ -323,10 +334,10 @@ export function ResultMasterAdminPanel({
     }
     let updated;
     if (editingPtId) {
-      updated = preTestResults.map(item => item.id === editingPtId ? { ...item, ...ptForm, is_custom: true } : item);
+      updated = preTestResults.map(item => item.id === editingPtId ? { ...item, ...ptForm, academic_year: item.academic_year || activeStampYear(), is_custom: true } : item);
       showToast('প্রাক-নির্বাচনী পরীক্ষার ফলাফল আপডেট হয়েছে!');
     } else {
-      const newItem = { ...ptForm, id: 'pt-' + Date.now(), class_name: '১০ম', is_custom: true };
+      const newItem = { ...ptForm, academic_year: activeStampYear(), id: 'pt-' + Date.now(), class_name: '১০ম', is_custom: true };
       updated = [newItem, ...preTestResults];
       showToast('১০ম শ্রেণির প্রাক-নির্বাচনী ফলাফল যোগ হয়েছে!');
     }
@@ -362,10 +373,10 @@ export function ResultMasterAdminPanel({
     }
     let updated;
     if (editingTestId) {
-      updated = testResults.map(item => item.id === editingTestId ? { ...item, ...testForm, is_custom: true } : item);
+      updated = testResults.map(item => item.id === editingTestId ? { ...item, ...testForm, academic_year: item.academic_year || activeStampYear(), is_custom: true } : item);
       showToast('নির্বাচনী পরীক্ষার ফলাফল ও এসএসসি ছাড়পত্র আপডেট হয়েছে!');
     } else {
-      const newItem = { ...testForm, id: 'test-' + Date.now(), class_name: '১০ম', is_custom: true };
+      const newItem = { ...testForm, academic_year: activeStampYear(), id: 'test-' + Date.now(), class_name: '১০ম', is_custom: true };
       updated = [newItem, ...testResults];
       showToast('১০ম শ্রেণির নির্বাচনী ফলাফল ও ছাড়পত্র সংরক্ষিত হয়েছে!');
     }
@@ -730,6 +741,12 @@ export function ResultMasterAdminPanel({
       </div>
 
       {/* 7 Ordered Submenus Tab Bar */}
+      <AcademicYearSwitcherBar
+        selectedYear={selectedSessionYear}
+        onSelectYear={setSelectedSessionYear}
+        title="📅 শিক্ষাবর্ষ অনুযায়ী পরীক্ষার ফলাফল দেখুন (Session Switcher):"
+      />
+
       <div style={{
         background: '#ffffff',
         padding: '8px',
@@ -1017,6 +1034,7 @@ export function ResultMasterAdminPanel({
                 <tbody>
                   {admissionResults
                     .filter(item => {
+                      if (!matchesSessionYear(item)) return false;
                       if (admClassFilter !== 'all' && item.applied_class !== admClassFilter) return false;
                       if (!admSearch) return true;
                       return [item.applicant_name, item.roll_no, item.application_no, item.guardian_name].filter(Boolean).join(' ').toLowerCase().includes(admSearch.toLowerCase());
@@ -1263,6 +1281,7 @@ export function ResultMasterAdminPanel({
                   <tbody>
                     {halfYearlyResults
                       .filter(item => {
+                        if (!matchesSessionYear(item)) return false;
                         if (hyClassFilter !== 'all' && item.class_name !== hyClassFilter) return false;
                         if (!hySearch) return true;
                         return [item.name_bn, item.roll_no, item.section].filter(Boolean).join(' ').toLowerCase().includes(hySearch.toLowerCase());
@@ -1513,6 +1532,7 @@ export function ResultMasterAdminPanel({
                   <tbody>
                     {annualResults
                       .filter(item => {
+                        if (!matchesSessionYear(item)) return false;
                         if (anClassFilter !== 'all' && item.class_name !== anClassFilter) return false;
                         if (!anSearch) return true;
                         return [item.name_bn, item.roll_no, item.promotion_status].filter(Boolean).join(' ').toLowerCase().includes(anSearch.toLowerCase());
@@ -1748,6 +1768,7 @@ export function ResultMasterAdminPanel({
                   <tbody>
                     {preTestResults
                       .filter(item => {
+                        if (!matchesSessionYear(item)) return false;
                         if (ptDeptFilter !== 'all' && item.section !== ptDeptFilter) return false;
                         if (!ptSearch) return true;
                         return [item.name_bn, item.roll_no, item.section, item.notes].filter(Boolean).join(' ').toLowerCase().includes(ptSearch.toLowerCase());
@@ -1967,6 +1988,7 @@ export function ResultMasterAdminPanel({
                   <tbody>
                     {testResults
                       .filter(item => {
+                        if (!matchesSessionYear(item)) return false;
                         if (testDeptFilter !== 'all' && item.section !== testDeptFilter) return false;
                         if (!testSearch) return true;
                         return [item.name_bn, item.roll_no, item.section, item.ssc_clearance].filter(Boolean).join(' ').toLowerCase().includes(testSearch.toLowerCase());

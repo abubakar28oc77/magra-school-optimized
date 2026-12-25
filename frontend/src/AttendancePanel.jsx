@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { requestApi, sortStudentsList } from './apiClient';
+import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
+import { resolveStudentsForYear, getActiveAcademicYear } from './academicYearUtils';
 import { MOCK_SCHOOL, MOCK_STUDENTS, MOCK_TEACHERS, getStudentPhoto } from './mockData';
 import schoolLogo from '../public/school-logo.png';
 
@@ -98,7 +100,15 @@ export function AttendancePanel({ sub = 'daily' }) {
 
   // Monthly Register States (Month 0-11, Year)
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
-  const [selectedYear, setSelectedYear] = useState(2026);
+  const [selectedYear, setSelectedYear] = useState(() => Number(getActiveAcademicYear()) || 2026);
+
+  const handleSelectAttendanceYear = (yr) => {
+    const yrStr = String(yr || getActiveAcademicYear());
+    const yrNum = parseInt(yrStr, 10) || 2026;
+    setSelectedYear(yrNum);
+    setSelectedDate(prev => (prev && prev.length >= 10) ? `${yrStr}-${prev.slice(5, 10)}` : `${yrStr}-01-15`);
+    setSelectedWeekStart(prev => (prev && prev.length >= 10) ? `${yrStr}-${prev.slice(5, 10)}` : `${yrStr}-01-15`);
+  };
 
   // Dynamic Head & Assistant Head Teachers from teacher database
   const headTeacher = useMemo(() => getHeadTeacher(), []);
@@ -167,7 +177,8 @@ export function AttendancePanel({ sub = 'daily' }) {
           date: selectedDate,
           class_name: selectedClass,
           section: selectedSection,
-          group: selectedGroup
+          group: selectedGroup,
+          academic_year: String(selectedYear)
         });
         data = await requestApi(`/attendance/roster?${queryParams.toString()}`);
       } catch (err) {
@@ -182,6 +193,7 @@ export function AttendancePanel({ sub = 'daily' }) {
         } catch {
           allStudents = MOCK_STUDENTS;
         }
+        allStudents = resolveStudentsForYear(allStudents, String(selectedYear));
 
         let filtered = allStudents.filter(s => String(s.class_name).trim() === String(selectedClass).trim());
         
@@ -241,7 +253,7 @@ export function AttendancePanel({ sub = 'daily' }) {
 
   useEffect(() => {
     loadRoster();
-  }, [selectedDate, selectedClass, selectedGroup, selectedSection]);
+  }, [selectedDate, selectedClass, selectedGroup, selectedSection, selectedYear]);
 
   const handleMark = (studentId, status) => {
     setRoster(prev => prev.map(s => s.id === studentId ? { ...s, status } : s));
@@ -751,6 +763,12 @@ ${MOCK_SCHOOL.nameBn || 'মগড়া পালস্‌ ইউনিয়ন উ�
           </div>
 
           {/* Top Filter Bar for Daily Entry / Alerts */}
+          <AcademicYearSwitcherBar
+            selectedYear={String(selectedYear)}
+            onSelectYear={handleSelectAttendanceYear}
+            showAllOption={false}
+            title="📅 শিক্ষাবর্ষ অনুযায়ী উপস্থিতি ও রস্টার দেখুন (Session Switcher):"
+          />
           <div style={{
             background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '14px',
             padding: '16px 20px', marginBottom: '20px', boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
@@ -972,6 +990,13 @@ ${MOCK_SCHOOL.nameBn || 'মগড়া পালস্‌ ইউনিয়ন উ�
           background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '14px',
           padding: '14px 18px', marginBottom: '18px', boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
         }}>
+          <AcademicYearSwitcherBar
+            selectedYear={String(selectedYear)}
+            onSelectYear={handleSelectAttendanceYear}
+            showAllOption={false}
+            title="📅 শিক্ষাবর্ষ অনুযায়ী উপস্থিতি রিপোর্ট দেখুন (Session Switcher):"
+            style={{ marginBottom: '12px' }}
+          />
           {/* Sub-tab navigation bar */}
           <div style={{
             display: 'flex', gap: '8px', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px',

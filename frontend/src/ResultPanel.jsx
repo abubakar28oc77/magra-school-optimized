@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { PromotionPanel } from './PromotionPanel.jsx';
+import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar.jsx';
 import { requestApi, sortStudentsList, getStudentGroupPriority } from './apiClient';
 import {
   DHAKA_BOARD_GRADING_SCALE,
@@ -4946,6 +4947,12 @@ export function ResultPanel({ sub, userRole }) {
       )}
 
       {/* ================= MODERN TAB NAVIGATION (TWO PARALLEL ROWS) ================= */}
+      <AcademicYearSwitcherBar
+        selectedYear={selectedYear}
+        onSelectYear={(yr) => setSelectedYear(String(yr))}
+        showAllOption={false}
+        title="📅 শিক্ষাবর্ষ অনুযায়ী পরীক্ষা ও ফলাফল পরিচালনা (Session Switcher):"
+      />
       <div className="exam-tab-bar">
         {(() => {
           const allTabs = [

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { MOCK_SCHOOL, getStudentPhoto } from './mockData';
 import { DEFAULT_CLASS_TEACHERS } from './FinancePanel';
 import { requestApi } from './apiClient';
+import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
 import schoolLogo from '../public/school-logo.png';
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
 
@@ -468,6 +469,11 @@ export function AdmissionPanel({ sub }) {
       </div>
 
       {/* Toast Notification message */}
+      <AcademicYearSwitcherBar
+        selectedYear={selectedYear}
+        onSelectYear={setSelectedYear}
+        title="📅 শিক্ষাবর্ষ অনুযায়ী ভর্তি আবেদন দেখুন (Session Switcher):"
+      />
       {msg.text && (
         <div style={{
           background: msg.type === 'error' ? '#fee2e2' : '#dcfce7',
