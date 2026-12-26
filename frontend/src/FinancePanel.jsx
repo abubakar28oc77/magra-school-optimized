@@ -512,6 +512,63 @@ const DEFAULT_CLASS_RATES = {
   '10': { tuition: 250, admission: 600, session: 1000, exam: 500, ssc_fee: 1950 }
 };
 
+function normalizeClassRates(raw) {
+  const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  const result = {};
+  ['6', '7', '8', '9', '10'].forEach(cls => {
+    const def = DEFAULT_CLASS_RATES[cls];
+    const entry = (src[cls] && typeof src[cls] === 'object') ? src[cls] : {};
+    result[cls] = {
+      ...def,
+      ...entry,
+      tuition: entry.tuition !== undefined && entry.tuition !== null && entry.tuition !== '' ? Math.max(0, Number(entry.tuition) || 0) : def.tuition,
+      admission: entry.admission !== undefined && entry.admission !== null && entry.admission !== '' ? Math.max(0, Number(entry.admission) || 0) : def.admission,
+      session: entry.session !== undefined && entry.session !== null && entry.session !== '' ? Math.max(0, Number(entry.session) || 0) : def.session,
+      exam: entry.exam !== undefined && entry.exam !== null && entry.exam !== '' ? Math.max(0, Number(entry.exam) || 0) : def.exam
+    };
+    if (cls === '8' || cls === '9') {
+      result[cls].registration = entry.registration !== undefined && entry.registration !== null && entry.registration !== ''
+        ? Math.max(0, Number(entry.registration) || 0)
+        : (def.registration ?? 350);
+    }
+    if (cls === '10') {
+      result[cls].ssc_fee = entry.ssc_fee !== undefined && entry.ssc_fee !== null && entry.ssc_fee !== ''
+        ? Math.max(0, Number(entry.ssc_fee) || 0)
+        : (def.ssc_fee ?? 1950);
+    }
+  });
+  return result;
+}
+
+function saveClassRatesSafely(ratesObj, pushCloud = true) {
+  const normalized = normalizeClassRates(ratesObj);
+  const now = Date.now();
+  const str = JSON.stringify(normalized);
+  let savedLocally = false;
+  try {
+    localStorage.setItem('magra_finance_rates', str);
+    localStorage.setItem('magra_finance_rates_updated_at', String(now));
+    savedLocally = true;
+  } catch {
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith('magra_photo_') || k.startsWith('temp_') || k.startsWith('magra_db_results_'))) {
+          localStorage.removeItem(k);
+        }
+      }
+      localStorage.setItem('magra_finance_rates', str);
+      localStorage.setItem('magra_finance_rates_updated_at', String(now));
+      savedLocally = true;
+    } catch { }
+  }
+  if (pushCloud) {
+    try { pushKeyToCloud('magra_finance_rates', { ...normalized, _updatedAt: now }); } catch { }
+  }
+  try { window.dispatchEvent(new CustomEvent('magra_finance_rates_updated')); } catch { }
+  return { normalized, savedLocally };
+}
+
 // Initial Sample Fee Transactions (Cleared for original collections)
 const SEED_FEE_TRANSACTIONS = [];
 
@@ -996,11 +1053,59 @@ export function FinancePanel({ sub }) {
   const [classRates, setClassRates] = useState(() => {
     try {
       const saved = localStorage.getItem('magra_finance_rates');
-      return saved ? JSON.parse(saved) : DEFAULT_CLASS_RATES;
+      return saved ? normalizeClassRates(JSON.parse(saved)) : normalizeClassRates(DEFAULT_CLASS_RATES);
     } catch {
-      return DEFAULT_CLASS_RATES;
+      return normalizeClassRates(DEFAULT_CLASS_RATES);
     }
   });
+  const [ratesSaveMsg, setRatesSaveMsg] = useState('');
+
+  const updateClassRateField = (cls, field, rawVal) => {
+    const cleanVal = rawVal === '' ? '' : Math.max(0, Number(rawVal) || 0);
+    setClassRates(prev => {
+      const updatedEntry = {
+        ...normalizeClassRates(prev)[cls],
+        [field]: cleanVal
+      };
+      const next = {
+        ...normalizeClassRates(prev),
+        [cls]: updatedEntry
+      };
+      if (cleanVal !== '') {
+        saveClassRatesSafely(next, true);
+      }
+      return next;
+    });
+  };
+
+  const commitClassRateOnBlur = (cls, field, rawVal) => {
+    if (rawVal !== '' && rawVal !== undefined && rawVal !== null) return;
+    setClassRates(prev => {
+      const normalized = normalizeClassRates(prev);
+      normalized[cls] = { ...normalized[cls], [field]: 0 };
+      saveClassRatesSafely(normalized, true);
+      return normalized;
+    });
+  };
+
+  const handleSaveClassRates = () => {
+    const { normalized, savedLocally } = saveClassRatesSafely(classRates, true);
+    setClassRates(normalized);
+    if (savedLocally) {
+      setRatesSaveMsg('✓ শ্রেণিভিত্তিক ফি কাঠামো সফলভাবে ব্রাউজার ও ক্লাউডে সংরক্ষিত হয়েছে!');
+    } else {
+      setRatesSaveMsg('⚠️ ব্রাউজার স্টোরেজ পূর্ণ থাকায় কিছু ক্যাশ মুক্ত করে ক্লাউডে সংরক্ষণ করা হয়েছে।');
+    }
+    setTimeout(() => setRatesSaveMsg(''), 4500);
+  };
+
+  const handleResetClassRates = () => {
+    if (!window.confirm('আপনি কি সকল শ্রেণির ফি কাঠামো ডিফল্ট রেটে রিসেট করতে চান?')) return;
+    const { normalized } = saveClassRatesSafely(DEFAULT_CLASS_RATES, true);
+    setClassRates(normalized);
+    setRatesSaveMsg('✓ সকল শ্রেণির ফি কাঠামো ডিফল্ট রেটে পুনঃস্থাপিত ও সংরক্ষিত হয়েছে।');
+    setTimeout(() => setRatesSaveMsg(''), 4500);
+  };
 
   // Students list from DB or mock with automatic healing of department/group
   const students = useMemo(() => {
@@ -1117,10 +1222,28 @@ export function FinancePanel({ sub }) {
             }
           }
         } catch { }
+      } else if (k === 'magra_finance_rates') {
+        try {
+          const saved = localStorage.getItem('magra_finance_rates');
+          if (saved) {
+            setClassRates(normalizeClassRates(JSON.parse(saved)));
+          }
+        } catch { }
       }
     };
+    const handleStorageRates = (e) => {
+      if (e && e.key && e.key !== 'magra_finance_rates') return;
+      try {
+        const saved = localStorage.getItem('magra_finance_rates');
+        if (saved) setClassRates(normalizeClassRates(JSON.parse(saved)));
+      } catch { }
+    };
     window.addEventListener('magra_data_sync', handleCloudSync);
-    return () => window.removeEventListener('magra_data_sync', handleCloudSync);
+    window.addEventListener('storage', handleStorageRates);
+    return () => {
+      window.removeEventListener('magra_data_sync', handleCloudSync);
+      window.removeEventListener('storage', handleStorageRates);
+    };
   }, []);
 
   // Auto-sync deposit batches into Institutional Income Ledger (📥 প্রাতিষ্ঠানিক আয় খাতা)
@@ -1196,10 +1319,6 @@ export function FinancePanel({ sub }) {
   useEffect(() => {
     try { localStorage.setItem('magra_finance_expenses', JSON.stringify(expenses)); } catch { }
   }, [expenses]);
-
-  useEffect(() => {
-    try { localStorage.setItem('magra_finance_rates', JSON.stringify(classRates)); } catch { }
-  }, [classRates]);
 
   // ==========================================
   // FEE COLLECTION STATE & LOGIC
@@ -1426,10 +1545,11 @@ export function FinancePanel({ sub }) {
   // Monthly Tuition Rate (Class based or custom)
   const [monthlyRate, setMonthlyRate] = useState(200);
 
-  // Update monthly rate based on selected student's class
+  // Update monthly rate based on selected student's normalized class
   useEffect(() => {
-    const cls = selectedStudent?.class_name || selectedClass || '6';
-    const rate = classRates[cls]?.tuition || 200;
+    const cls = normalizeClass(selectedStudent?.class_name || selectedClass || '6') || '6';
+    const r = classRates[cls] || DEFAULT_CLASS_RATES[cls] || DEFAULT_CLASS_RATES['6'];
+    const rate = r?.tuition ?? 200;
     setMonthlyRate(rate);
   }, [selectedStudent, selectedClass, classRates]);
 
@@ -1448,15 +1568,26 @@ export function FinancePanel({ sub }) {
     other: { active: false, amount: '', label: 'অন্যান্য ফি', note: '', placeholder: 'টাকা লিখুন' }
   });
 
-  // Toggle fee head active
+  // Toggle fee head active (auto-fill configured class rate if amount is empty)
   const toggleFeeHead = (key) => {
+    const cls = normalizeClass(selectedStudent?.class_name || selectedClass || '6') || '6';
+    const clsRate = classRates[cls] || DEFAULT_CLASS_RATES[cls] || {};
+    const rateMap = {
+      admission: clsRate.admission,
+      session_dev: clsRate.session,
+      exam_fee: clsRate.exam,
+      registration: clsRate.registration,
+      ssc_board_center: clsRate.ssc_fee
+    };
     setFeeHeads(prev => {
       const nextActive = !prev[key].active;
+      const shouldFillRate = nextActive && (prev[key].amount === '' || prev[key].amount === undefined || prev[key].amount === null) && rateMap[key] !== undefined;
       return {
         ...prev,
         [key]: {
           ...prev[key],
-          active: nextActive
+          active: nextActive,
+          ...(shouldFillRate ? { amount: rateMap[key] } : {})
         }
       };
     });
@@ -1477,15 +1608,18 @@ export function FinancePanel({ sub }) {
     });
   };
 
-  // Preset suggested default rates
+  // Preset configured class rates into Fee Heads
   const applySuggestedRates = () => {
+    const cls = normalizeClass(selectedStudent?.class_name || selectedClass || '6') || '6';
+    const r = classRates[cls] || DEFAULT_CLASS_RATES[cls] || DEFAULT_CLASS_RATES['6'];
     setFeeHeads(prev => ({
-      admission: { ...prev.admission, amount: 500 },
+      ...prev,
+      admission: { ...prev.admission, amount: r.admission ?? 500 },
       late_fine: { ...prev.late_fine, amount: 50 },
-      session_dev: { ...prev.session_dev, amount: 800 },
-      exam_fee: { ...prev.exam_fee, amount: 400 },
-      registration: { ...prev.registration, amount: 350 },
-      ssc_board_center: { ...prev.ssc_board_center, amount: 1950 },
+      session_dev: { ...prev.session_dev, amount: r.session ?? 800 },
+      exam_fee: { ...prev.exam_fee, amount: r.exam ?? 400 },
+      registration: { ...prev.registration, amount: r.registration ?? 350 },
+      ssc_board_center: { ...prev.ssc_board_center, amount: r.ssc_fee ?? 1950 },
       milad: { ...prev.milad, amount: 100 },
       scout: { ...prev.scout, amount: 100 },
       testimonial: { ...prev.testimonial, amount: 200 },
@@ -9350,18 +9484,66 @@ export function FinancePanel({ sub }) {
       {/* ========================================================= */}
       {activeTab === 'rates' && (
         <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #cbd5e1', padding: '20px', boxShadow: '0 2px 6px rgba(0,0,0,0.04)' }}>
-          <div style={{ marginBottom: '16px' }}>
-            <h3 style={{ margin: '0 0 4px', fontSize: '17px', fontWeight: 800, color: '#047857' }}>
-              ⚙️ শ্রেণিভিত্তিক ফি কাঠামো নির্ধারণ (Fee Structure Setup)
-            </h3>
-            <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
-              এখানে নির্ধারিত ফি সমূহ "শিক্ষার্থী ফি আদায়" স্ক্রিনে শ্রেণি নির্বাচনের সাথে সাথে স্বয়ংক্রিয়ভাবে ডিফল্ট রেট হিসেবে লোড হবে।
-            </p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+            <div>
+              <h3 style={{ margin: '0 0 4px', fontSize: '17px', fontWeight: 800, color: '#047857' }}>
+                ⚙️ শ্রেণিভিত্তিক ফি কাঠামো নির্ধারণ (Fee Structure Setup)
+              </h3>
+              <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
+                এখানে নির্ধারিত ফি সমূহ "শিক্ষার্থী ফি আদায়" স্ক্রিনে শ্রেণি নির্বাচনের সাথে সাথে স্বয়ংক্রিয়ভাবে ডিফল্ট রেট হিসেবে লোড হবে এবং স্থায়ীভাবে সংরক্ষিত থাকবে।
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handleSaveClassRates}
+                style={{
+                  background: '#047857', color: '#ffffff', border: 'none',
+                  padding: '8px 16px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800,
+                  cursor: 'pointer', boxShadow: '0 2px 6px rgba(4,120,87,0.2)'
+                }}
+              >
+                💾 ফি কাঠামো সংরক্ষণ করুন
+              </button>
+              <button
+                type="button"
+                onClick={handleResetClassRates}
+                style={{
+                  background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1',
+                  padding: '8px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700,
+                  cursor: 'pointer'
+                }}
+              >
+                🔄 ডিফল্ট রেটে রিসেট
+              </button>
+            </div>
           </div>
+
+          {ratesSaveMsg && (
+            <div style={{
+              marginBottom: '16px', padding: '10px 14px', borderRadius: '8px',
+              background: '#dcfce7', border: '1.5px solid #22c55e', color: '#166534',
+              fontSize: '13px', fontWeight: 800
+            }}>
+              {ratesSaveMsg}
+            </div>
+          )}
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
             {['6', '7', '8', '9', '10'].map(cls => {
-              const r = classRates[cls] || { tuition: 200, admission: 500, session: 800, exam: 400 };
+              const r = classRates[cls] || DEFAULT_CLASS_RATES[cls];
+              const rateRows = [
+                { field: 'tuition', label: 'মাসিক বেতন (টিউশন ফি):' },
+                { field: 'admission', label: 'ভর্তি ফি:' },
+                { field: 'session', label: 'বার্ষিক সেশন / উন্নয়ন ফি:' },
+                { field: 'exam', label: 'পরীক্ষার ফি:' }
+              ];
+              if (cls === '8' || cls === '9') {
+                rateRows.push({ field: 'registration', label: 'রেজিষ্ট্রেশন ফি:' });
+              }
+              if (cls === '10') {
+                rateRows.push({ field: 'ssc_fee', label: 'এসএসসি বোর্ড ও কেন্দ্র ফি:' });
+              }
               return (
                 <div key={cls} style={{ border: '1.5px solid #cbd5e1', borderRadius: '10px', padding: '16px', background: '#f8fafc' }}>
                   <h4 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 800, color: '#047857', borderBottom: '1px solid #e2e8f0', paddingBottom: '6px' }}>
@@ -9369,77 +9551,46 @@ export function FinancePanel({ sub }) {
                   </h4>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 600 }}>মাসিক বেতন (টিউশন ফি):</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span>৳</span>
-                        <input
-                          type="number"
-                          value={r.tuition || ''}
-                          onChange={e => {
-                            const val = Number(e.target.value) || 0;
-                            setClassRates(prev => ({ ...prev, [cls]: { ...prev[cls], tuition: val } }));
-                          }}
-                          style={{ width: '75px', padding: '4px', borderRadius: '4px', border: '1px solid #cbd5e1', textAlign: 'right', fontWeight: 700 }}
-                        />
+                    {rateRows.map(({ field, label }) => (
+                      <div key={field} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '12px', fontWeight: 600 }}>{label}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                          <span>৳</span>
+                          <input
+                            type="number"
+                            min="0"
+                            data-rate-class={cls}
+                            data-rate-field={field}
+                            value={r[field] === undefined || r[field] === null ? '' : r[field]}
+                            onChange={e => updateClassRateField(cls, field, e.target.value)}
+                            onBlur={e => commitClassRateOnBlur(cls, field, e.target.value)}
+                            style={{ width: '75px', padding: '4px', borderRadius: '4px', border: '1px solid #cbd5e1', textAlign: 'right', fontWeight: 700 }}
+                          />
+                        </div>
                       </div>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 600 }}>ভর্তি ফি:</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span>৳</span>
-                        <input
-                          type="number"
-                          value={r.admission || ''}
-                          onChange={e => {
-                            const val = Number(e.target.value) || 0;
-                            setClassRates(prev => ({ ...prev, [cls]: { ...prev[cls], admission: val } }));
-                          }}
-                          style={{ width: '75px', padding: '4px', borderRadius: '4px', border: '1px solid #cbd5e1', textAlign: 'right', fontWeight: 700 }}
-                        />
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 600 }}>বার্ষিক সেশন / উন্নয়ন ফি:</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span>৳</span>
-                        <input
-                          type="number"
-                          value={r.session || ''}
-                          onChange={e => {
-                            const val = Number(e.target.value) || 0;
-                            setClassRates(prev => ({ ...prev, [cls]: { ...prev[cls], session: val } }));
-                          }}
-                          style={{ width: '75px', padding: '4px', borderRadius: '4px', border: '1px solid #cbd5e1', textAlign: 'right', fontWeight: 700 }}
-                        />
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 600 }}>পরীক্ষার ফি:</span>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <span>৳</span>
-                        <input
-                          type="number"
-                          value={r.exam || ''}
-                          onChange={e => {
-                            const val = Number(e.target.value) || 0;
-                            setClassRates(prev => ({ ...prev, [cls]: { ...prev[cls], exam: val } }));
-                          }}
-                          style={{ width: '75px', padding: '4px', borderRadius: '4px', border: '1px solid #cbd5e1', textAlign: 'right', fontWeight: 700 }}
-                        />
-                      </div>
-                    </div>
+                    ))}
                   </div>
                 </div>
               );
             })}
           </div>
 
-          <div style={{ marginTop: '20px', padding: '12px', background: '#ecfdf5', borderRadius: '8px', color: '#166534', fontSize: '12px', fontWeight: 700 }}>
-            ✓ সকল পরিবর্তন তাৎক্ষণিকভাবে স্বয়ংক্রিয়ভাবে ব্রাউজারে সংরক্ষিত হচ্ছে।
+          <div style={{
+            marginTop: '20px', padding: '12px 16px', background: '#ecfdf5', borderRadius: '8px',
+            border: '1px solid #a7f3d0', color: '#166534', fontSize: '12px', fontWeight: 700,
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px'
+          }}>
+            <span>✓ সকল পরিবর্তন তাৎক্ষণিকভাবে ব্রাউজার ও ক্লাউডে স্থায়ীভাবে সংরক্ষিত হচ্ছে।</span>
+            <button
+              type="button"
+              onClick={handleSaveClassRates}
+              style={{
+                background: '#047857', color: '#ffffff', border: 'none',
+                padding: '6px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: 800, cursor: 'pointer'
+              }}
+            >
+              💾 নিশ্চিত করুন ও সংরক্ষণ করুন
+            </button>
           </div>
 
           <div style={{

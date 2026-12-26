@@ -14,6 +14,7 @@ export const SYNC_KEYS = [
   'magra_finance_deposits',
   'magra_finance_incomes',
   'magra_finance_expenses',
+  'magra_finance_rates',
   'magra_db_students',
   'magra_db_academic_years',
   'magra_db_student_year_archives',
@@ -193,6 +194,7 @@ const INSTANT_SYNC_KEYS = new Set([
   'magra_finance_fees',
   'magra_finance_deposits',
   'magra_finance_incomes',
+  'magra_finance_rates',
   'magra_db_students',
   'magra_db_marks'
 ]);
@@ -380,6 +382,40 @@ export async function pullAllFromCloud() {
         }
 
         const cur = localStorage.getItem(r.key);
+
+        // Timestamp-aware sync for class-wise fee structure (magra_finance_rates)
+        if (r.key === 'magra_finance_rates') {
+          if (shouldSkipPullOverwrite(r.key, pullStartedAt)) return;
+          let cloudRates = r.value;
+          if (typeof cloudRates === 'string') {
+            try { cloudRates = JSON.parse(cloudRates); } catch { cloudRates = null; }
+          }
+          if (!cloudRates || typeof cloudRates !== 'object' || Array.isArray(cloudRates)) return;
+
+          const localUpdatedAt = Number(localStorage.getItem('magra_finance_rates_updated_at')) || 0;
+          const cloudRowUpdatedMs = Math.max(
+            r.updated_at ? (Date.parse(r.updated_at) || 0) : 0,
+            Number(cloudRates._updatedAt) || 0
+          );
+
+          if (cur && localUpdatedAt > cloudRowUpdatedMs) {
+            try { pushKeyToCloud('magra_finance_rates', JSON.parse(cur)); } catch { }
+            return;
+          }
+
+          const valStr = JSON.stringify(cloudRates);
+          if (cur !== valStr) {
+            try {
+              localStorage.setItem(r.key, valStr);
+              if (cloudRowUpdatedMs > 0) {
+                localStorage.setItem('magra_finance_rates_updated_at', String(cloudRowUpdatedMs));
+              }
+            } catch { }
+            updatedAny = true;
+            window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: r.key } }));
+          }
+          return;
+        }
 
         // Smart union merge for fee records to NEVER delete locally entered receipts
         if (r.key === 'magra_finance_fees' && Array.isArray(r.value)) {
