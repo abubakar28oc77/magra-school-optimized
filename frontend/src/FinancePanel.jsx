@@ -4,6 +4,8 @@ import schoolLogo from '../public/school-logo.png';
 import { pushKeyToCloud, recordStoreDeletions, clearStoreDeletions, isStoreRecordDeleted } from './supabaseClient';
 import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
 import { getActiveAcademicYear, resolveStudentsForYear, normalizeYearStr } from './academicYearUtils';
+import { ClassColumnarFeeLedger } from './ClassColumnarFeeLedger';
+import { computeStudentDueSummary, computeTotalUnsettledDue } from './feeLedgerUtils';
 
 // Bengali Digits & Helpers
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -739,10 +741,11 @@ const SEED_INCOMES = [];
 // Initial Sample Institutional Expenses
 const SEED_EXPENSES = [];
 
-export function FinancePanel({ sub }) {
+export function FinancePanel({ sub, setSub }) {
   // Map sub navigation
   const getInitialTab = (s) => {
     if (s === 'collect' || s === 'fees') return 'collect';
+    if (s === 'ledger' || s === 'columnar') return 'ledger';
     if (s === 'receipts' || s === 'history') return 'receipts';
     if (s === 'deposit_history' || s === 'deposit' || s === 'deposits') return 'deposit_history';
     if (s === 'income') return 'income';
@@ -755,6 +758,12 @@ export function FinancePanel({ sub }) {
   };
 
   const [activeTab, setActiveTab] = useState(getInitialTab(sub));
+  const selectFinanceTab = (nextTab) => {
+    setActiveTab(nextTab);
+    if (typeof setSub === 'function') {
+      setSub(nextTab);
+    }
+  };
   const [selectedSessionYear, setSelectedSessionYear] = useState(() => getActiveAcademicYear());
   const [teacherSuccessMsg, setTeacherSuccessMsg] = useState('');
 
@@ -1645,6 +1654,21 @@ export function FinancePanel({ sub }) {
   const clearMonths = () => setSelectedMonths([]);
 
   // =========================================================================
+  // STUDENT UNSETTLED PREVIOUS DUE CARRY-FORWARD & CORE BILLING FORMULA
+  // =========================================================================
+  const studentPrevDueInfo = useMemo(() => {
+    return computeStudentDueSummary(selectedStudent, feeRecords, activeFinanceStampYear(), getFinanceRecordYear);
+  }, [selectedStudent, feeRecords, selectedSessionYear]);
+
+  const [includePrevDue, setIncludePrevDue] = useState(true);
+
+  useEffect(() => {
+    setIncludePrevDue(true);
+  }, [selectedStudentId]);
+
+  const carriedPrevDue = (includePrevDue && studentPrevDueInfo.unsettledDue > 0) ? studentPrevDueInfo.unsettledDue : 0;
+
+  // =========================================================================
   // CORE FORMULA:
   // If Stipend or Scholarship is selected, TUITION FEE IS ZERO (0 টাকা)!
   // =========================================================================
@@ -1664,8 +1688,9 @@ export function FinancePanel({ sub }) {
     return sum;
   }, [feeHeads]);
 
-  // Overall Gross Total Due
-  const grossTotal = tuitionEffectiveAmount + otherHeadsGrossTotal;
+  // Overall Current Gross & Total Gross Including Carried Previous Due
+  const currentFeesGross = tuitionEffectiveAmount + otherHeadsGrossTotal;
+  const grossTotal = currentFeesGross + carriedPrevDue;
 
   // Discount / Waiver (By Head Teacher)
   const [discountAmount, setDiscountAmount] = useState(0);
@@ -1730,8 +1755,20 @@ export function FinancePanel({ sub }) {
         });
       }
     });
+    if (carriedPrevDue > 0) {
+      const refNos = (studentPrevDueInfo.dueReceipts || [])
+        .map(d => String(d.receipt_no || '').split('/').pop())
+        .filter(Boolean)
+        .join(', ');
+      items.push({
+        label: refNos ? `পূর্বের বকেয়া সমন্বয় (রসিদ #${refNos})` : 'পূর্বের বকেয়া সমন্বয়',
+        amount: carriedPrevDue,
+        is_free: false,
+        note: 'পূর্বের অপরিশোধিত বকেয়া যুক্ত'
+      });
+    }
     return items;
-  }, [selectedMonths, tuitionEffectiveAmount, tuitionGrossAmount, isTuitionFree, feeHeads]);
+  }, [selectedMonths, tuitionEffectiveAmount, tuitionGrossAmount, isTuitionFree, feeHeads, carriedPrevDue, studentPrevDueInfo]);
 
   // Submit Payment Handler
   const handleTakePayment = (e) => {
@@ -1794,6 +1831,8 @@ export function FinancePanel({ sub }) {
       discount_reason: discountReason || '',
       discount_breakdown: alloc.discountBreakdown,
       waiver_summary: alloc.summaryText,
+      previous_due_added: carriedPrevDue,
+      current_gross_total: currentFeesGross,
       net_payable: netPayable,
       paid_amount: Number(paidAmount) || 0,
       due_amount: dueAmount,
@@ -3657,8 +3696,23 @@ export function FinancePanel({ sub }) {
   const netBalance = totalGrossIncome - totalExpense;
 
   const totalStudentDue = useMemo(() => {
-    return feeRecords.filter(matchesFinanceSessionYear).reduce((acc, r) => acc + (Number(r.due_amount) || 0), 0);
+    return computeTotalUnsettledDue(feeRecords.filter(matchesFinanceSessionYear), getFinanceRecordYear);
   }, [feeRecords, selectedSessionYear]);
+
+  const handleCollectForStudent = (stu) => {
+    if (!stu) return;
+    const normCls = normalizeClass(stu.class_name) || '8';
+    setSelectedClass(normCls);
+    if (normCls === '9' || normCls === '10') {
+      const dept = getStudentDepartment(stu);
+      setSelectedGroup(dept === 'মানবিক' ? 'humanities' : dept === 'ব্যবসায় শিক্ষা' ? 'business' : 'science');
+    }
+    setSelectedStudentId(stu.id || stu.student_id || '');
+    setSearchRoll(String(stu.roll_no || ''));
+    setSearchFeedback(null);
+    setIncludePrevDue(true);
+    selectFinanceTab('collect');
+  };
 
   // Delete Receipt Handler with full synchronization
   const handleDeleteReceipt = (receipt) => {
@@ -5110,6 +5164,7 @@ export function FinancePanel({ sub }) {
         {(() => {
           const allTabs = [
             ['collect', '💵 শিক্ষার্থী ফি আদায় (Billing)'],
+            ['ledger', '📒 ১২ মাসের আদায় খাতা'],
             ['receipts', '🧾 ফি আদায়ের ইতিহাস ও রশিদ'],
             ['deposit_history', '🏦 ফি জমার হিসাব ও ইতিহাস'],
             ['income', '📥 প্রাতিষ্ঠানিক আয় খাতা'],
@@ -5120,7 +5175,7 @@ export function FinancePanel({ sub }) {
             ['teachers', '👨‍🏫 শ্রেণি শিক্ষক নির্ধারণ (Super Admin)']
           ];
           const availableTabs = isCoAdmin
-            ? allTabs.filter(([tKey]) => tKey === 'collect' || tKey === 'receipts' || tKey === 'deposit_history')
+            ? allTabs.filter(([tKey]) => tKey === 'collect' || tKey === 'ledger' || tKey === 'receipts' || tKey === 'deposit_history')
             : allTabs;
 
           if (availableTabs.length <= 4) {
@@ -5133,7 +5188,7 @@ export function FinancePanel({ sub }) {
                       key={key}
                       type="button"
                       className={`finance-tab-btn ${isActive ? 'active' : ''}`}
-                      onClick={() => setActiveTab(key)}
+                      onClick={() => selectFinanceTab(key)}
                       style={{
                         flex: '1 1 0',
                         border: isActive ? '1.5px solid #047857' : '1.5px solid #cbd5e1',
@@ -5177,7 +5232,7 @@ export function FinancePanel({ sub }) {
                       key={key}
                       type="button"
                       className={`finance-tab-btn ${isActive ? 'active' : ''}`}
-                      onClick={() => setActiveTab(key)}
+                      onClick={() => selectFinanceTab(key)}
                       style={{
                         flex: '1 1 0',
                         border: isActive ? '1.5px solid #047857' : '1.5px solid #cbd5e1',
@@ -5211,7 +5266,7 @@ export function FinancePanel({ sub }) {
                       key={key}
                       type="button"
                       className={`finance-tab-btn ${isActive ? 'active' : ''}`}
-                      onClick={() => setActiveTab(key)}
+                      onClick={() => selectFinanceTab(key)}
                       style={{
                         flex: '1 1 0',
                         border: isActive ? '1.5px solid #047857' : '1.5px solid #cbd5e1',
@@ -5909,6 +5964,41 @@ export function FinancePanel({ sub }) {
                 <span>💰</span> ৩. মোট পাওনা, মওকুফ ও পেমেন্ট গ্রহণ
               </h3>
 
+              {studentPrevDueInfo.unsettledDue > 0 && (
+                <div style={{
+                  marginBottom: '14px',
+                  padding: '12px 14px',
+                  borderRadius: '10px',
+                  background: includePrevDue ? '#fef2f2' : '#f8fafc',
+                  border: includePrevDue ? '1.5px solid #ef4444' : '1px solid #cbd5e1',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '10px'
+                }}>
+                  <div>
+                    <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#b91c1c' }}>
+                      ⚠️ পূর্বের অপরিশোধিত বকেয়া পাওয়া গেছে: {formatMoney(studentPrevDueInfo.unsettledDue)}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#7f1d1d', marginTop: '2px' }}>
+                      {(studentPrevDueInfo.dueReceipts || []).length > 0
+                        ? `পূর্বের রসিদ নং: ${studentPrevDueInfo.dueReceipts.map(d => d.receipt_no).join(', ')} • নতুন ফির সাথে স্বয়ংক্রিয়ভাবে যুক্ত হবে`
+                        : 'পূর্বের রসিদের অবশিষ্ট বকেয়া নতুন হিসাবের সাথে স্বয়ংক্রিয়ভাবে যুক্ত হবে।'}
+                    </div>
+                  </div>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '7px', cursor: 'pointer', fontSize: '12px', fontWeight: 800, color: '#991b1b', background: '#ffffff', padding: '6px 10px', borderRadius: '6px', border: '1px solid #fca5a5' }}>
+                    <input
+                      type="checkbox"
+                      checked={includePrevDue}
+                      onChange={e => setIncludePrevDue(e.target.checked)}
+                      style={{ width: '16px', height: '16px', accentColor: '#dc2626' }}
+                    />
+                    <span>পূর্বের বকেয়া ({formatMoney(studentPrevDueInfo.unsettledDue)}) যুক্ত করুন</span>
+                  </label>
+                </div>
+              )}
+
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '16px' }}>
 
                 {/* মোট পাওনা */}
@@ -5920,7 +6010,7 @@ export function FinancePanel({ sub }) {
                     {formatMoney(grossTotal)}
                   </div>
                   <small style={{ fontSize: '10.5px', color: '#64748b' }}>
-                    বেতন ({formatMoney(tuitionEffectiveAmount)}) + অন্যান্য ({formatMoney(otherHeadsGrossTotal)})
+                    বেতন ({formatMoney(tuitionEffectiveAmount)}) + অন্যান্য ({formatMoney(otherHeadsGrossTotal)}){carriedPrevDue > 0 ? ` + পূর্বের বকেয়া (${formatMoney(carriedPrevDue)})` : ''}
                   </small>
                 </div>
 
@@ -6150,6 +6240,24 @@ export function FinancePanel({ sub }) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* TAB 1B: 12-MONTH CLASS COLUMNAR FEE LEDGER                */}
+      {/* ========================================================= */}
+      {activeTab === 'ledger' && (
+        <ClassColumnarFeeLedger
+          students={students}
+          feeRecords={feeRecords}
+          selectedSessionYear={selectedSessionYear}
+          matchesFinanceSessionYear={matchesFinanceSessionYear}
+          isCoAdmin={isCoAdmin}
+          assignedClass={assignedClass}
+          classTeachers={classTeachers}
+          schoolInfo={MOCK_SCHOOL}
+          onCollectForStudent={handleCollectForStudent}
+          getStudentDepartment={getStudentDepartment}
+        />
       )}
 
       {/* ========================================================= */}
@@ -9608,7 +9716,7 @@ export function FinancePanel({ sub }) {
             </div>
             <button
               type="button"
-              onClick={() => setActiveTab('teachers')}
+              onClick={() => selectFinanceTab('teachers')}
               style={{
                 background: '#047857', color: '#ffffff', border: 'none',
                 padding: '7px 16px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer'
