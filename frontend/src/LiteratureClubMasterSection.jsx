@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   MOCK_TEACHERS,
+  MOCK_STUDENTS,
   PHOTO_HEAD_TEACHER,
   PHOTO_PRESIDENT,
   getTeacherPhoto,
@@ -8,17 +9,32 @@ import {
 } from './mockData';
 import { ClubCompetitionEngine } from './ClubCompetitionEngine';
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
-
-const toBn = n => String(n ?? '').replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+import {
+  ClubStudentEntryPicker,
+  toBn,
+  getClubSectionOptionsForClass,
+  formatTeacherDesignationForClub,
+  stripJudgeOrdinal,
+  loadStudentsForClub,
+  buildClubPrintSignatures,
+  buildClubPrintDocumentHtml,
+  openClubPrintWindow
+} from './ClubStudentEntryPicker';
 
 import {
   LIT_PANEL_KEY,
   LIT_EXEC_KEY,
   LIT_MEMBERSHIPS_KEY,
   LIT_SUBMISSIONS_KEY,
+  LIT_OBJECTIVES_KEY,
+  LIT_QUARTERLY_KEY,
+  LIT_MONTHLY_KEY,
   DEFAULT_PANEL,
   DEFAULT_EXEC,
-  DEFAULT_KISHALAYA_ITEMS
+  DEFAULT_KISHALAYA_ITEMS,
+  DEFAULT_LIT_OBJECTIVES,
+  DEFAULT_LIT_QUARTERLY,
+  DEFAULT_LIT_MONTHLY
 } from './clubs/literature/literatureData';
 
 export function LiteratureClubMasterSection({
@@ -84,13 +100,115 @@ export function LiteratureClubMasterSection({
   const resolvedPresidentPhoto = leadershipInfo.president?.photo || PHOTO_PRESIDENT;
   const resolvedHeadPhoto = leadershipInfo.head?.photo || PHOTO_HEAD_TEACHER;
 
+  const normalizeLitPanelData = (rawPanel) => {
+    const base = rawPanel || DEFAULT_PANEL;
+    return {
+      ...base,
+      coordinators: (base.coordinators || DEFAULT_PANEL.coordinators).map((c) => ({
+        ...c,
+        designation: formatTeacherDesignationForClub(c, activeTeachers)
+      })),
+      chiefJudge: base.chiefJudge
+        ? {
+            ...base.chiefJudge,
+            designation: formatTeacherDesignationForClub(base.chiefJudge, activeTeachers),
+            role: stripJudgeOrdinal(base.chiefJudge.role, 'প্রধান বিচারক')
+          }
+        : DEFAULT_PANEL.chiefJudge,
+      judge1: base.judge1
+        ? {
+            ...base.judge1,
+            designation: formatTeacherDesignationForClub(base.judge1, activeTeachers),
+            role: stripJudgeOrdinal(base.judge1.role)
+          }
+        : DEFAULT_PANEL.judge1,
+      judge2: base.judge2
+        ? {
+            ...base.judge2,
+            designation: formatTeacherDesignationForClub(base.judge2, activeTeachers),
+            role: stripJudgeOrdinal(base.judge2.role)
+          }
+        : DEFAULT_PANEL.judge2
+    };
+  };
+
+  // Students List from Student Entry Store
+  const [allStudents, setAllStudents] = useState([]);
+  useEffect(() => {
+    setAllStudents(loadStudentsForClub(MOCK_STUDENTS));
+  }, []);
+
+  // Objectives State (Editable / Deletable / Addable)
+  const [objectives, setObjectives] = useState(() => {
+    try {
+      const raw = localStorage.getItem(LIT_OBJECTIVES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return DEFAULT_LIT_OBJECTIVES;
+  });
+
+  const persistObjectives = (updated) => {
+    try {
+      localStorage.setItem(LIT_OBJECTIVES_KEY, JSON.stringify(updated));
+    } catch {}
+  };
+
+  const [editingObjective, setEditingObjective] = useState(null);
+  const [objectiveEditForm, setObjectiveEditForm] = useState({ id: '', icon: '🎯', title: '', text: '' });
+
+  // Quarterly Plans & Monthly Calendar State
+  const [quarterlyPlans, setQuarterlyPlans] = useState(() => {
+    try {
+      const raw = localStorage.getItem(LIT_QUARTERLY_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return DEFAULT_LIT_QUARTERLY;
+  });
+
+  const persistQuarterlyPlans = (updated) => {
+    try {
+      localStorage.setItem(LIT_QUARTERLY_KEY, JSON.stringify(updated));
+    } catch {}
+  };
+
+  const [editingQuarter, setEditingQuarter] = useState(null);
+  const [quarterEditForm, setQuarterEditForm] = useState({ id: '', quarter: '', title: '', color: '#059669', itemsText: '' });
+
+  const [monthlyCalendar, setMonthlyCalendar] = useState(() => {
+    try {
+      const raw = localStorage.getItem(LIT_MONTHLY_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch {}
+    return DEFAULT_LIT_MONTHLY;
+  });
+
+  const persistMonthlyCalendar = (updated) => {
+    try {
+      localStorage.setItem(LIT_MONTHLY_KEY, JSON.stringify(updated));
+    } catch {}
+  };
+
+  const [editingMonth, setEditingMonth] = useState(null);
+  const [monthEditForm, setMonthEditForm] = useState({ id: '', month: '', title: '', date: '', tag: 'সাহিত্য আসর', coordinator: '' });
+
+  // Inline Core Post Assignment State
+  const [inlinePostKey, setInlinePostKey] = useState('president');
+  const [inlinePostName, setInlinePostName] = useState('');
+  const [inlinePostClass, setInlinePostClass] = useState('১০ম');
+  const [inlinePostSection, setInlinePostSection] = useState('বিজ্ঞান');
+  const [inlinePostRoll, setInlinePostRoll] = useState('');
+  const [inlinePostPhone, setInlinePostPhone] = useState('');
+
   // Panel State (Coordinators & Judges)
   const [panelData, setPanelData] = useState(() => {
     try {
       const raw = localStorage.getItem(LIT_PANEL_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) return normalizeLitPanelData(JSON.parse(raw));
     } catch {}
-    return DEFAULT_PANEL;
+    return normalizeLitPanelData(DEFAULT_PANEL);
   });
 
   // Executive Committee State
@@ -212,7 +330,7 @@ export function LiteratureClubMasterSection({
       id: 'coord-' + Date.now(),
       teacherId: t.id || t.employee_id,
       name: t.name_bn || t.name_en,
-      designation: t.designation || 'সহকারী শিক্ষক',
+      designation: formatTeacherDesignationForClub(t, activeTeachers),
       role: newCoordRole.trim() || 'ক্লাব সমন্বয়ক',
       phone: t.phone || '—'
     };
@@ -243,8 +361,8 @@ export function LiteratureClubMasterSection({
       [slot]: {
         teacherId: t.id || t.employee_id,
         name: t.name_bn || t.name_en,
-        designation: t.designation || 'সহকারী শিক্ষক',
-        role: slot === 'chiefJudge' ? 'প্রধান বিচারক (ভাষা ও সাহিত্য)' : slot === 'judge1' ? 'বিচারক (১ম)' : 'বিচারক (২য়)'
+        designation: formatTeacherDesignationForClub(t, activeTeachers),
+        role: slot === 'chiefJudge' ? 'প্রধান বিচারক' : 'বিচারক'
       }
     };
     setPanelData(updated);
@@ -355,7 +473,8 @@ export function LiteratureClubMasterSection({
         class: execEditForm.class.trim(),
         section: execEditForm.section.trim(),
         roll: execEditForm.roll.trim(),
-        phone: execEditForm.phone.trim()
+        phone: execEditForm.phone.trim(),
+        isDeleted: false
       }
     };
     setExecData(updated);
@@ -363,6 +482,194 @@ export function LiteratureClubMasterSection({
     setEditingExecPost(null);
     setToastMsg('পদাধিকারীর তথ্য সফলভাবে আপডেট করা হয়েছে!');
     setTimeout(() => setToastMsg(''), 3000);
+  };
+
+  // Delete Core Executive Post
+  const handleDeleteExecPost = (postKey, roleLabel) => {
+    if (!window.confirm(`আপনি কি নিশ্চিত যে "${roleLabel}" পদের তথ্য মুছে ফেলতে চান?`)) return;
+    const updated = {
+      ...execData,
+      [postKey]: {
+        ...(execData[postKey] || {}),
+        isDeleted: true
+      }
+    };
+    setExecData(updated);
+    persistExec(updated);
+    setToastMsg(`"${roleLabel}" পদটি তালিকা থেকে মুছে ফেলা হয়েছে।`);
+    setTimeout(() => setToastMsg(''), 3000);
+  };
+
+  const handleInlinePostClassChange = (cls) => {
+    setInlinePostClass(cls);
+    if (cls === '৯ম' || cls === '১০ম') {
+      if (!['বিজ্ঞান', 'মানবিক', 'ব্যবসায় শিক্ষা'].includes(inlinePostSection)) setInlinePostSection('বিজ্ঞান');
+    } else if (!['শাখা ক', 'শাখা খ', 'সাধারণ'].includes(inlinePostSection)) {
+      setInlinePostSection('শাখা ক');
+    }
+  };
+
+  const handleAssignCorePostInline = (e) => {
+    e.preventDefault();
+    if (!inlinePostName.trim()) return;
+    const updated = {
+      ...execData,
+      [inlinePostKey]: {
+        ...(execData[inlinePostKey] || {}),
+        name: inlinePostName.trim(),
+        class: inlinePostClass,
+        section: inlinePostSection,
+        roll: inlinePostRoll.trim() || '—',
+        phone: inlinePostPhone.trim() || execData[inlinePostKey]?.phone || '',
+        isDeleted: false
+      }
+    };
+    setExecData(updated);
+    persistExec(updated);
+    setInlinePostName('');
+    setInlinePostRoll('');
+    setInlinePostPhone('');
+    setToastMsg(`"${inlinePostName.trim()}"-কে মূল কার্যনির্বাহী পদে যুক্ত/হালনাগাদ করা হয়েছে!`);
+    setTimeout(() => setToastMsg(''), 3000);
+  };
+
+  // Objectives CRUD
+  const handleStartEditObjective = (obj) => {
+    setEditingObjective(obj);
+    setObjectiveEditForm({ id: obj.id, icon: obj.icon || '🎯', title: obj.title || '', text: obj.text || '' });
+  };
+
+  const handleAddNewObjective = () => {
+    const newObj = { id: 'lobj-' + Date.now(), icon: '🎯', title: '', text: '', isNew: true };
+    setEditingObjective(newObj);
+    setObjectiveEditForm({ id: newObj.id, icon: '🎯', title: '', text: '' });
+  };
+
+  const handleSaveObjectiveEdit = (e) => {
+    e.preventDefault();
+    if (!objectiveEditForm.title.trim() || !objectiveEditForm.text.trim()) return;
+    const exists = objectives.some(o => o.id === objectiveEditForm.id);
+    const nextItem = {
+      id: objectiveEditForm.id,
+      icon: objectiveEditForm.icon.trim() || '🎯',
+      title: objectiveEditForm.title.trim(),
+      text: objectiveEditForm.text.trim()
+    };
+    const updated = exists
+      ? objectives.map(o => (o.id === objectiveEditForm.id ? nextItem : o))
+      : [...objectives, nextItem];
+    setObjectives(updated);
+    persistObjectives(updated);
+    setEditingObjective(null);
+    setToastMsg(exists ? 'লক্ষ্য ও উদ্দেশ্য হালনাগাদ করা হয়েছে!' : 'নতুন লক্ষ্য ও উদ্দেশ্য যুক্ত করা হয়েছে!');
+    setTimeout(() => setToastMsg(''), 3000);
+  };
+
+  const handleDeleteObjective = (objId) => {
+    if (!window.confirm('আপনি কি এই লক্ষ্য ও উদ্দেশ্যটি মুছে ফেলতে চান?')) return;
+    const updated = objectives.filter(o => o.id !== objId);
+    setObjectives(updated);
+    persistObjectives(updated);
+    setToastMsg('লক্ষ্য ও উদ্দেশ্য মুছে ফেলা হয়েছে।');
+    setTimeout(() => setToastMsg(''), 3000);
+  };
+
+  // Quarterly & Monthly CRUD
+  const handleStartEditQuarter = (q, idx) => {
+    setEditingQuarter({ ...q, _idx: idx });
+    setQuarterEditForm({
+      id: q.id || `lq-${idx}`,
+      quarter: q.quarter || '',
+      title: q.title || '',
+      color: q.color || '#059669',
+      itemsText: (q.items || []).join('\n')
+    });
+  };
+
+  const handleAddNewQuarter = () => {
+    const newQ = {
+      id: 'lq-' + Date.now(),
+      quarter: 'বিশেষ ত্রৈমাসিক',
+      title: 'সাহিত্য ও বিতর্ক কর্মশালা',
+      color: '#059669',
+      items: ['কার্যক্রম ১']
+    };
+    const updated = [...quarterlyPlans, newQ];
+    setQuarterlyPlans(updated);
+    persistQuarterlyPlans(updated);
+    handleStartEditQuarter(newQ, updated.length - 1);
+  };
+
+  const handleSaveQuarterEdit = (e) => {
+    e.preventDefault();
+    if (!editingQuarter) return;
+    const itemsList = quarterEditForm.itemsText.split('\n').map(s => s.trim()).filter(Boolean);
+    const updated = quarterlyPlans.map((q, idx) => (
+      (q.id && q.id === editingQuarter.id) || idx === editingQuarter._idx
+        ? { ...q, quarter: quarterEditForm.quarter.trim(), title: quarterEditForm.title.trim(), color: quarterEditForm.color, items: itemsList }
+        : q
+    ));
+    setQuarterlyPlans(updated);
+    persistQuarterlyPlans(updated);
+    setEditingQuarter(null);
+    setToastMsg('ত্রৈমাসিক রোডম্যাপ সংরক্ষিত হয়েছে!');
+    setTimeout(() => setToastMsg(''), 3000);
+  };
+
+  const handleDeleteQuarter = (targetId) => {
+    if (!window.confirm('আপনি কি এই ত্রৈমাসিক রোডম্যাপটি মুছে ফেলতে চান?')) return;
+    const updated = quarterlyPlans.filter((q, idx) => q.id !== targetId && idx !== targetId);
+    setQuarterlyPlans(updated);
+    persistQuarterlyPlans(updated);
+  };
+
+  const handleStartEditMonth = (m, idx) => {
+    setEditingMonth({ ...m, _idx: idx });
+    setMonthEditForm({
+      id: m.id || `lm-${idx}`,
+      month: m.month || '',
+      title: m.title || '',
+      date: m.date || '',
+      tag: m.tag || 'সাহিত্য আসর',
+      coordinator: m.coordinator || ''
+    });
+  };
+
+  const handleAddNewMonth = () => {
+    const newM = {
+      id: 'lm-' + Date.now(),
+      month: 'নতুন মাস',
+      title: 'বিশেষ সাহিত্য ও বিতর্ক অনুষ্ঠান',
+      date: '১ম সপ্তাহ',
+      tag: 'সাহিত্য আসর',
+      coordinator: 'মোঃ আব্দুল খালেক'
+    };
+    const updated = [...monthlyCalendar, newM];
+    setMonthlyCalendar(updated);
+    persistMonthlyCalendar(updated);
+    handleStartEditMonth(newM, updated.length - 1);
+  };
+
+  const handleSaveMonthEdit = (e) => {
+    e.preventDefault();
+    if (!editingMonth) return;
+    const updated = monthlyCalendar.map((m, idx) => (
+      (m.id && m.id === editingMonth.id) || idx === editingMonth._idx
+        ? { ...m, month: monthEditForm.month.trim(), title: monthEditForm.title.trim(), date: monthEditForm.date.trim(), tag: monthEditForm.tag.trim() || 'সাহিত্য আসর', coordinator: monthEditForm.coordinator.trim() }
+        : m
+    ));
+    setMonthlyCalendar(updated);
+    persistMonthlyCalendar(updated);
+    setEditingMonth(null);
+    setToastMsg('মাসিক ক্যালেন্ডারের তথ্য সংরক্ষিত হয়েছে!');
+    setTimeout(() => setToastMsg(''), 3000);
+  };
+
+  const handleDeleteMonth = (targetId) => {
+    if (!window.confirm('আপনি কি এই মাসের কর্মসূচিটি মুছে ফেলতে চান?')) return;
+    const updated = monthlyCalendar.filter((m, idx) => m.id !== targetId && idx !== targetId);
+    setMonthlyCalendar(updated);
+    persistMonthlyCalendar(updated);
   };
 
   // Handle Membership Application Submit
@@ -520,6 +827,107 @@ export function LiteratureClubMasterSection({
     });
   };
 
+  const LIT_CLUB_PRINT_BADGE = '<span class="doc-badge">📚 মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</span>';
+  const LIT_CLUB_PRINT_SIGNATURES = buildClubPrintSignatures({
+    coordinatorName: 'মোঃ আব্দুল খালেক',
+    coordinatorRoleTitle: 'প্রধান সমন্বয়ক, মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব'
+  });
+
+  // Official Pad Print: Club Identity & Overview
+  const handlePrintOverviewPad = () => {
+    const w = window.open('', '_blank');
+    if (!w) return;
+    w.document.write(`
+      <!DOCTYPE html>
+      <html lang="bn">
+      <head>
+        <meta charset="utf-8">
+        <title>ক্লাব পরিচিতি — মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</title>
+        <style>
+          ${SCHOOL_PAD_STYLES}
+          @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
+          body { font-family: 'SolaimanLipi', Arial, sans-serif; padding: 6px 12px 15px 12px; margin: 0; color: #0f172a; }
+          .doc-badge { display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 4px 14px; border-radius: 20px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+          td { border: 1px solid #94a3b8; padding: 8px 12px; }
+          td.lbl { width: 175px; font-weight: 800; background: #f0fdf4; color: #065f46; }
+          .sig-grid { margin-top: 45px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align: center; }
+          .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
+        </style>
+      </head>
+      <body>
+        ${SCHOOL_PAD_HEADER_HTML}
+        <div style="text-align:center; margin: 14px 0 10px 0;">
+          ${LIT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">ক্লাব পরিচিতি ও প্রাতিষ্ঠানিক কাঠামো</h2>
+          <div style="font-size:12px; color:#475569;">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • শিক্ষাবর্ষ: ২০২৬</div>
+        </div>
+
+        <table>
+          <tr><td class="lbl">ক্লাবের নাম</td><td><b>মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</b></td></tr>
+          <tr><td class="lbl">ইংরেজি নাম</td><td><b>Magra School Language, Literature &amp; Debating Club</b></td></tr>
+          <tr><td class="lbl">প্রতিষ্ঠানের নাম</td><td>মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</td></tr>
+          <tr><td class="lbl">পরিচালনা</td><td>পৃষ্ঠপোষক ও কেন্দ্রীয় উপদেষ্টা পরিষদের তত্ত্বাবধানে</td></tr>
+          <tr><td class="lbl">ক্লাব সমন্বয়ক</td><td>বাংলা ও ইংরেজি বিষয়ের শিক্ষকবৃন্দ</td></tr>
+          <tr><td class="lbl">সদস্য যোগ্যতা</td><td>ষষ্ঠ থেকে দশম শ্রেণির সকল নিয়মিত শিক্ষার্থী</td></tr>
+          <tr><td class="lbl">কার্যক্রম</td><td>ভাষা শিক্ষা, সাহিত্যচর্চা, লেখালেখি, আবৃত্তি, দেয়ালিকা ‘কিশলয়’ প্রকাশ, সংসদীয় ও বারোয়ারি বিতর্ক</td></tr>
+          <tr><td class="lbl">মূলনীতি</td><td><b>শুদ্ধ ভাষা, সুন্দর প্রকাশ, সৃজনশীল মনন</b></td></tr>
+        </table>
+
+        ${LIT_CLUB_PRINT_SIGNATURES}
+      </body>
+      </html>
+    `);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 400);
+  };
+
+  // Official Pad Print: Objectives
+  const handlePrintObjectivesPad = () => {
+    const w = window.open('', '_blank');
+    if (!w) return;
+    const cardsHtml = objectives.map((obj, idx) => `
+      <div class="goal-card"><b>${toBn(idx + 1)}. ${obj.title}:</b> ${obj.text}</div>
+    `).join('');
+
+    w.document.write(`
+      <!DOCTYPE html>
+      <html lang="bn">
+      <head>
+        <meta charset="utf-8">
+        <title>মূল লক্ষ্য ও উদ্দেশ্য — মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</title>
+        <style>
+          ${SCHOOL_PAD_STYLES}
+          @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
+          body { font-family: 'SolaimanLipi', Arial, sans-serif; padding: 6px 12px 15px 12px; margin: 0; color: #0f172a; }
+          .doc-badge { display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 4px 14px; border-radius: 20px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+          .goal-card { margin-bottom: 9px; padding: 9px 13px; background: #f0fdf4; border-left: 4px solid #059669; border-radius: 4px; font-size: 12.5px; }
+          .sig-grid { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align: center; }
+          .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
+        </style>
+      </head>
+      <body>
+        ${SCHOOL_PAD_HEADER_HTML}
+        <div style="text-align:center; margin: 14px 0 10px 0;">
+          ${LIT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">মূল লক্ষ্য ও উদ্দেশ্য (${toBn(objectives.length)}টি দিকনির্দেশনা)</h2>
+          <div style="font-size:12px; color:#475569;">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • শিক্ষাবর্ষ: ২০২৬</div>
+        </div>
+
+        <div style="margin-top:12px;">
+          ${cardsHtml}
+        </div>
+
+        ${LIT_CLUB_PRINT_SIGNATURES}
+      </body>
+      </html>
+    `);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 400);
+  };
+
   // Official Pad Print: Coordinators & Judges
   const handlePrintPanelPad = () => {
     const w = window.open('', '_blank');
@@ -528,7 +936,7 @@ export function LiteratureClubMasterSection({
     const coords = (panelData.coordinators || []).map((c, i) => `
       <tr>
         <td style="text-align:center;font-weight:700;">${toBn(i + 1)}.</td>
-        <td><b>${c.name}</b><br><small style="color:#64748b;">${c.designation}</small></td>
+        <td><b>${c.name}</b><br><small style="color:#64748b;">${formatTeacherDesignationForClub(c, activeTeachers)}</small></td>
         <td style="color:#047857;font-weight:700;">${c.role}</td>
         <td style="text-align:center;">${c.phone}</td>
       </tr>
@@ -539,7 +947,7 @@ export function LiteratureClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>সমন্বয়ক ও বিচারক প্যানেল — ভাষা ও সাহিত্য ক্লাব</title>
+        <title>সমন্বয়ক ও বিচারক প্যানেল — মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -548,14 +956,14 @@ export function LiteratureClubMasterSection({
           table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
           th, td { border: 1px solid #94a3b8; padding: 7px 10px; text-align: left; vertical-align: middle; }
           th { background: #f0fdf4; color: #166534; font-weight: 800; }
-          .sig-grid { margin-top: 50px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; }
+          .sig-grid { margin-top: 50px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align: center; }
           .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
         </style>
       </head>
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">📚 ভাষা ও সাহিত্য ক্লাব</span>
+          ${LIT_CLUB_PRINT_BADGE}
           <h2 style="margin:4px 0; color:#065f46; font-size:18px;">সমন্বয়ক পরিষদ ও স্থায়ী বিচারক প্যানেল</h2>
           <div style="font-size:12px; color:#475569;">অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
@@ -575,11 +983,11 @@ export function LiteratureClubMasterSection({
           </tbody>
         </table>
 
-        <h3 style="font-size:14px; color:#1e1b4b; margin:20px 0 6px 0;">⚖️ সাহিত্য প্রতিযোগিতা বিচারক প্যানেল (৩ সদস্য)</h3>
+        <h3 style="font-size:14px; color:#1e1b4b; margin:20px 0 6px 0;">⚖️ সাহিত্য ও বিতর্ক প্রতিযোগিতা বিচারক প্যানেল (৩ সদস্য)</h3>
         <table>
           <thead>
             <tr>
-              <th style="width:100px;">প্যানেল পদবী</th>
+              <th style="width:115px;">প্যানেল পদবী</th>
               <th>শিক্ষকের নাম</th>
               <th>মূল পদবী</th>
               <th>দায়িত্বের ক্ষেত্র</th>
@@ -589,36 +997,25 @@ export function LiteratureClubMasterSection({
             <tr>
               <td style="font-weight:800; color:#1e1b4b;">প্রধান বিচারক</td>
               <td><b>${panelData.chiefJudge?.name}</b></td>
-              <td>${panelData.chiefJudge?.designation}</td>
+              <td>${formatTeacherDesignationForClub(panelData.chiefJudge, activeTeachers)}</td>
               <td>চূড়ান্ত ফলাফল ও বিচারিক দিকনির্দেশনা</td>
             </tr>
             <tr>
-              <td style="font-weight:800; color:#047857;">বিচারক (১ম)</td>
+              <td style="font-weight:800; color:#047857;">${stripJudgeOrdinal(panelData.judge1?.role)}</td>
               <td><b>${panelData.judge1?.name}</b></td>
-              <td>${panelData.judge1?.designation}</td>
+              <td>${formatTeacherDesignationForClub(panelData.judge1, activeTeachers)}</td>
               <td>কবিতা, আবৃত্তি ও ব্যাকরণ মূল্যায়ন</td>
             </tr>
             <tr>
-              <td style="font-weight:800; color:#b45309;">বিচারক (২য়)</td>
+              <td style="font-weight:800; color:#b45309;">${stripJudgeOrdinal(panelData.judge2?.role)}</td>
               <td><b>${panelData.judge2?.name}</b></td>
-              <td>${panelData.judge2?.designation}</td>
-              <td>রচনাশৈলী, শব্দভাণ্ডার ও উপস্থাপন</td>
+              <td>${formatTeacherDesignationForClub(panelData.judge2, activeTeachers)}</td>
+              <td>রচনাশৈলী, বিতর্ক যুক্তি ও উপস্থাপন</td>
             </tr>
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>নেয়ামুল হক খান</b><br>
-            <span>সভাপতি, বিদ্যালয় পরিচালনা পর্ষদ</span>
-          </div>
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span>প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${LIT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -640,7 +1037,7 @@ export function LiteratureClubMasterSection({
       { role: 'সাংগঠনিক সম্পাদক', ...execData.organizingSecretary },
       { role: 'প্রচার ও প্রকাশনা সম্পাদক', ...execData.publicitySecretary },
       { role: 'অর্থ সম্পাদক', ...execData.financeSecretary }
-    ];
+    ].filter(p => p && !p.isDeleted);
 
     const postRows = posts.map((p, i) => `
       <tr>
@@ -670,7 +1067,7 @@ export function LiteratureClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>শিক্ষার্থী কার্যনির্বাহী পরিষদ — ভাষা ও সাহিত্য ক্লাব</title>
+        <title>শিক্ষার্থী কার্যনির্বাহী পরিষদ — মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -679,19 +1076,19 @@ export function LiteratureClubMasterSection({
           table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
           th, td { border: 1px solid #94a3b8; padding: 6px 9px; text-align: left; vertical-align: middle; }
           th { background: #f0fdf4; color: #166534; font-weight: 800; }
-          .sig-grid { margin-top: 45px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; }
+          .sig-grid { margin-top: 45px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align: center; }
           .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
         </style>
       </head>
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">👥 শিক্ষার্থী নেতৃত্ব</span>
-          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">ভাষা ও সাহিত্য ক্লাব — কার্যনির্বাহী পরিষদ (২০২৬)</h2>
+          ${LIT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">কার্যনির্বাহী পরিষদ (২০২৬)</h2>
           <div style="font-size:12px; color:#475569;">অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
 
-        <h3 style="font-size:13.5px; color:#166534; margin:14px 0 4px 0;">🌟 মূল কার্যনির্বাহী পদাধিকারীবৃন্দ (৭ পদ)</h3>
+        <h3 style="font-size:13.5px; color:#166534; margin:14px 0 4px 0;">🌟 মূল কার্যনির্বাহী পদাধিকারীবৃন্দ</h3>
         <table>
           <thead>
             <tr>
@@ -728,18 +1125,7 @@ export function LiteratureClubMasterSection({
           </table>
         ` : ''}
 
-        <div class="sig-grid">
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মোঃ আব্দুল খালেক</b><br>
-            <span>প্রধান সমন্বয়ক, ভাষা ও সাহিত্য ক্লাব</span>
-          </div>
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span>প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${LIT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -758,7 +1144,7 @@ export function LiteratureClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>সদস্যপদ আবেদন কপি — ভাষা ও সাহিত্য ক্লাব</title>
+        <title>সদস্যপদ আবেদন কপি — মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -768,15 +1154,15 @@ export function LiteratureClubMasterSection({
           table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
           td { border: 1px solid #cbd5e1; padding: 8px 12px; }
           .label-col { background: #f0fdf4; font-weight: 700; width: 32%; color: #166534; }
-          .sig-grid { margin-top: 55px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; }
+          .sig-grid { margin-top: 55px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align: center; }
           .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
         </style>
       </head>
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
-          <span class="doc-badge">📋 শিক্ষার্থী সদস্যপদ নিবন্ধন স্বীকৃতিপত্র</span>
-          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">মগড়া পালস্ ভাষা ও সাহিত্য ক্লাব — সদস্যপদ আবেদন ও স্বীকৃতি কপি</h2>
+          ${LIT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">সদস্যপদ আবেদন ও স্বীকৃতি কপি</h2>
           <div style="font-size:12px; color:#475569;">নিবন্ধন ট্র্যাকিং আইডি: <b>${receipt.tracking_id || '—'}</b> • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
 
@@ -800,8 +1186,8 @@ export function LiteratureClubMasterSection({
                 <td>${receipt.mobile || '—'}</td>
               </tr>
               <tr>
-                <td class="label-col">সাহিত্য ও সাংস্কৃতিক আগ্রহের ক্ষেত্র</td>
-                <td>${receipt.interests || 'কবিতা, গল্প, আবৃত্তি, দেয়ালিকা প্রকাশ'}</td>
+                <td class="label-col">সাহিত্য ও বিতর্ক আগ্রহের ক্ষেত্র</td>
+                <td>${receipt.interests || 'কবিতা, গল্প, আবৃত্তি, বিতর্ক, দেয়ালিকা প্রকাশ'}</td>
               </tr>
               <tr>
                 <td class="label-col">আবেদনের তারিখ ও স্থিতি</td>
@@ -812,21 +1198,10 @@ export function LiteratureClubMasterSection({
         </div>
 
         <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:6px; padding:10px 14px; font-size:12px; color:#166534; line-height:1.6;">
-          📌 <b>সদস্যদের জ্ঞাতব্য:</b> উক্ত শিক্ষার্থী মগড়া পালস্ ভাষা ও সাহিত্য ক্লাবের একজন নিয়মিত শিক্ষার্থী সদস্য হিসেবে তালিকাভুক্ত হলেন। তিনি প্রতি বৃহস্পতিবারের সাপ্তাহিক পাঠচক্র, সাহিত্য প্রতিযোগিতা ও ত্রৈমাসিক দেয়াল পত্রিকা ‘কিশলয়’-এ নিয়মিত অংশগ্রহণ ও লেখা জমা দেওয়ার সুযোগ পাবেন।
+          📌 <b>সদস্যদের জ্ঞাতব্য:</b> উক্ত শিক্ষার্থী <b>মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</b>-এর একজন নিয়মিত শিক্ষার্থী সদস্য হিসেবে তালিকাভুক্ত হলেন। তিনি প্রতি বৃহস্পতিবারের সাপ্তাহিক পাঠচক্র, সাহিত্য ও বিতর্ক প্রতিযোগিতা ও ত্রৈমাসিক দেয়াল পত্রিকা ‘কিশলয়’-এ নিয়মিত অংশগ্রহণের সুযোগ পাবেন।
         </div>
 
-        <div class="sig-grid">
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মোঃ আব্দুল খালেক</b><br>
-            <small>প্রধান সমন্বয়ক, ভাষা ও সাহিত্য ক্লাব</small>
-          </div>
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <small>প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</small>
-          </div>
-        </div>
+        ${LIT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -846,7 +1221,7 @@ export function LiteratureClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>লেখা জমা রসিদ — ভাষা ও সাহিত্য ক্লাব</title>
+        <title>লেখা জমা রসিদ — মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -856,15 +1231,15 @@ export function LiteratureClubMasterSection({
           table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
           td { border: 1px solid #cbd5e1; padding: 8px 12px; }
           .label-col { background: #f0fdf4; font-weight: 700; width: 32%; color: #166534; }
-          .sig-grid { margin-top: 55px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; }
+          .sig-grid { margin-top: 55px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align: center; }
           .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
         </style>
       </head>
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
-          <span class="doc-badge">📜 দেয়াল পত্রিকা ও সাহিত্য সংকলন</span>
-          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">মগড়া পালস্ ভাষা ও সাহিত্য ক্লাব — লেখা জমা প্রাপ্তিস্বীকার রসিদ</h2>
+          ${LIT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">লেখা জমা প্রাপ্তিস্বীকার রসিদ (দেয়াল পত্রিকা ‘কিশলয়’)</h2>
           <div style="font-size:12px; color:#475569;">ট্র্যাকিং নম্বর: <b>${receipt.tracking_id || '—'}</b> • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
 
@@ -909,18 +1284,7 @@ export function LiteratureClubMasterSection({
           📌 <b>বিশেষ দ্রষ্টব্য:</b> জমাকৃত লেখাটি ক্লাব সমন্বয়ক ও শিক্ষার্থী সম্পাদনা পর্ষদ কর্তৃক যাচাই-বাছাই শেষে ত্রৈমাসিক দেয়াল পত্রিকা ‘কিশলয়’-এ প্রকাশ অথবা বাৎসরিক সাহিত্য প্রতিযোগিতায় বিবেচনার জন্য গৃহীত হবে।
         </div>
 
-        <div class="sig-grid">
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মোঃ আব্দুল খালেক</b><br>
-            <small>প্রধান সমন্বয়ক, ভাষা ও সাহিত্য ক্লাব</small>
-          </div>
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <small>প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</small>
-          </div>
-        </div>
+        ${LIT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -929,98 +1293,114 @@ export function LiteratureClubMasterSection({
     setTimeout(() => w.print(), 450);
   };
 
-  // Official Pad Print: Yearly Programs & Calendar
-  const handlePrintProgramsPad = () => {
-    const w = window.open('', '_blank');
-    if (!w) return;
-    const programsList = [
-      { month: 'জানুয়ারি', title: 'নবীনবরণ ও সাহিত্য আসর', date: '১৫ জানুয়ারি', tag: 'সাহিত্য আসর' },
-      { month: 'ফেব্রুয়ারি', title: 'একুশে ফেব্রুয়ারি সংকলন ও রচনা প্রতিযোগিতা', date: '২১ ফেব্রুয়ারি', tag: 'কিশলয় প্রকাশ' },
-      { month: 'মার্চ', title: 'স্বাধীনতা দিবস কবিতা আবৃত্তি ও বক্তৃতা', date: '২৬ মার্চ', tag: 'জাতীয় উৎসব' },
-      { month: 'এপ্রিল', title: 'বৈশাখী সাহিত্য আড্ডা ও লোকগীতি কর্মশালা', date: '১৪ এপ্রিল', tag: 'লোকসংস্কৃতি' },
-      { month: 'মে', title: 'রবীন্দ্র-নজরুল জন্মজয়ন্তী ও স্মৃতিচারণ', date: '২৫ বৈশাখ / ১১ জ্যৈষ্ঠ', tag: 'জয়ন্তী পালন' },
-      { month: 'জুন', title: 'ত্রৈমাসিক সাহিত্য বুলেটিন প্রকাশ', date: '২০ জুন', tag: 'বুলেটিন' },
-      { month: 'জুলাই', title: 'প্রমিত বানানরীতি ও ব্যাকরণ অলিম্পিয়াড', date: '১০ জুলাই', tag: 'অলিম্পিয়াড' },
-      { month: 'আগস্ট', title: 'জাতীয় শোক দিবসের কবিতা ও শোকগাথা পাঠ', date: '১৫ আগস্ট', tag: 'স্মৃতিচারণ' },
-      { month: 'সেপ্টেম্বর', title: 'Spoken English & Vocabulary Week', date: '১৮-২৪ সেপ্টেম্বর', tag: 'ইংরেজি ভাষা' },
-      { month: 'অক্টোবর', title: 'দেয়াল পত্রিকা ‘কিশলয়’ শারদীয় সংখ্যা', date: '১৫ অক্টোবর', tag: 'দেয়ালিকা' },
-      { month: 'নভেম্বর', title: 'বার্ষিক সাহিত্য সপ্তাহ ও নাট্য প্রদর্শনী', date: '১০-১৫ নভেম্বর', tag: 'সাহিত্য সপ্তাহ' },
-      { month: 'ডিসেম্বর', title: 'বিজয় দিবস ক্রোড়পত্র ও সেরা পাঠক সম্মাননা', date: '১৬ ডিসেম্বর', tag: 'পুরস্কার বিতরণ' }
-    ];
+  // Official Pad Print: Yearly Programs & Calendar (SPLIT QUARTERLY & 12-MONTH PAGES)
+  const buildQuarterlyRoadmapSectionHtml = () => {
+    const quarters = (quarterlyPlans || []).map(q => `
+      <div style="border:1px solid #86efac; border-radius:6px; padding:8px 12px; margin-bottom:8px; background:#f0fdf4; border-left:5px solid ${q.color || '#059669'}; break-inside:avoid;">
+        <b style="color:${q.color || '#065f46'}; font-size:12.5px;">${q.quarter} : ${q.title}</b>
+        <ul style="margin:4px 0 0 18px; padding:0; font-size:11.5px; color:#334155; line-height:1.45;">
+          ${(q.items || []).map(it => `<li>${it}</li>`).join('')}
+        </ul>
+      </div>
+    `).join('');
 
-    const rows = programsList.map((p, i) => `
+    return `
+      <div class="print-page-section">
+        ${SCHOOL_PAD_HEADER_HTML}
+        <div style="text-align:center; margin: 8px 0 6px 0;">
+          ${LIT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#065f46; font-size:17px;">🎯 ত্রৈমাসিক কর্মপরিকল্পনা (Quarterly Roadmap — ২০২৬)</h2>
+          <div style="font-size:11.5px; color:#475569;">শিক্ষাবর্ষ: ২০২৬ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
+        </div>
+        ${quarters}
+        ${LIT_CLUB_PRINT_SIGNATURES}
+      </div>
+    `;
+  };
+
+  const buildMonthlyCalendarSectionHtml = () => {
+    const rows = (monthlyCalendar || []).map((p, i) => `
       <tr>
         <td style="text-align:center;font-weight:700;">${toBn(i + 1)}.</td>
         <td style="font-weight:700;color:#065f46;">${p.month}</td>
         <td style="font-weight:700;color:#0f172a;">${p.title}</td>
         <td style="text-align:center;">${p.date}</td>
-        <td style="text-align:center;color:#1e40af;font-weight:600;">${p.tag}</td>
+        <td>${p.coordinator || 'মোঃ আব্দুল খালেক'}</td>
       </tr>
     `).join('');
 
-    w.document.write(`
-      <!DOCTYPE html>
-      <html lang="bn">
-      <head>
-        <meta charset="utf-8">
-        <title>বাৎসরিক সাহিত্য কর্মসূচি ও ক্যালেন্ডার — ভাষা ও সাহিত্য ক্লাব</title>
-        <style>
-          ${SCHOOL_PAD_STYLES}
-          @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
-          body { font-family: 'SolaimanLipi', Arial, sans-serif; padding: 6px 12px 15px 12px; margin: 0; color: #0f172a; }
-          .doc-badge { display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 4px 14px; border-radius: 20px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
-          table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
-          th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; vertical-align: middle; }
-          th { background: #f0fdf4; color: #166534; font-weight: 800; }
-          .sig-grid { margin-top: 45px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; }
-          .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
-        </style>
-      </head>
-      <body>
+    return `
+      <div class="print-page-section">
         ${SCHOOL_PAD_HEADER_HTML}
-        <div style="text-align:center; margin: 12px 0 10px 0;">
-          <span class="doc-badge">🗓️ বাৎসরিক সাহিত্য কর্মসূচি</span>
-          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">মগড়া পালস্ ভাষা ও সাহিত্য ক্লাব — বাৎসরিক ইভেন্ট ক্যালেন্ডার (২০২৬)</h2>
-          <div style="font-size:12px; color:#475569;">অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬</div>
+        <div style="text-align:center; margin: 10px 0 6px 0;">
+          ${LIT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#065f46; font-size:17px;">🗓️ ১২ মাসের ধারাবাহিক ইভেন্ট ক্যালেন্ডার (২০২৬)</h2>
+          <div style="font-size:11.5px; color:#475569;">শিক্ষাবর্ষ: ২০২৬ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
 
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:8px 12px; margin-bottom:10px; font-size:12px;">
-          📖 <b>সাপ্তাহিক লাইব্রেরি পাঠচক্র:</b> প্রতি সপ্তাহের <b>বৃহস্পতিবার বিকাল ৩:৩০ মি.</b> বিদ্যালয় লাইব্রেরি কক্ষে নিয়মিত সাহিত্য আড্ডা ও পাঠচক্র অনুষ্ঠিত হয়।
+        <div style="background:#f0fdf4; border:1px solid #86efac; border-radius:6px; padding:6px 10px; margin-bottom:8px; font-size:11.5px; color:#166534;">
+          📖 <b>সাপ্তাহিক লাইব্রেরি পাঠচক্র:</b> প্রতি সপ্তাহের <b>বৃহস্পতিবার বিকাল ৩:৩০ মি.</b> বিদ্যালয় লাইব্রেরি কক্ষে নিয়মিত সাহিত্য ও বিতর্ক আড্ডা অনুষ্ঠিত হয়।
         </div>
 
         <table>
           <thead>
             <tr>
               <th style="width:30px; text-align:center;">ক্র.</th>
-              <th style="width:75px;">মাস</th>
-              <th>কর্মসূচি / ইভেন্টের শিরোনাম</th>
-              <th style="width:110px; text-align:center;">নির্ধারিত তারিখ</th>
-              <th style="width:100px; text-align:center;">ধরন</th>
+              <th style="width:72px;">মাস</th>
+              <th>কর্মসূচি ও ইভেন্টের বিবরণ</th>
+              <th style="width:105px; text-align:center;">সম্ভাব্য তারিখ</th>
+              <th style="width:130px;">দায়িত্বপ্রাপ্ত শিক্ষক</th>
             </tr>
           </thead>
           <tbody>
             ${rows}
           </tbody>
         </table>
+        ${LIT_CLUB_PRINT_SIGNATURES}
+      </div>
+    `;
+  };
 
-        <div class="sig-grid">
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মোঃ আব্দুল খালেক</b><br>
-            <small>প্রধান সমন্বয়ক, ভাষা ও সাহিত্য ক্লাব</small>
-          </div>
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <small>প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</small>
-          </div>
-        </div>
-      </body>
-      </html>
-    `);
-    w.document.close();
-    w.focus();
-    setTimeout(() => w.print(), 450);
+  const handlePrintQuarterlyPad = () => {
+    openClubPrintWindow(
+      buildClubPrintDocumentHtml({
+        docTitle: 'ত্রৈমাসিক কর্মপরিকল্পনা — মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
+        bodyHtml: buildQuarterlyRoadmapSectionHtml(),
+        badgeBg: '#ecfdf5',
+        badgeColor: '#065f46',
+        badgeBorder: '#a7f3d0',
+        thBg: '#f0fdf4',
+        thColor: '#065f46'
+      })
+    );
+  };
+
+  const handlePrintMonthlyCalendarPad = () => {
+    openClubPrintWindow(
+      buildClubPrintDocumentHtml({
+        docTitle: '১২ মাসের ধারাবাহিক ইভেন্ট ক্যালেন্ডার — মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
+        bodyHtml: buildMonthlyCalendarSectionHtml(),
+        badgeBg: '#ecfdf5',
+        badgeColor: '#065f46',
+        badgeBorder: '#a7f3d0',
+        thBg: '#f0fdf4',
+        thColor: '#065f46'
+      })
+    );
+  };
+
+  const handlePrintProgramsPad = () => {
+    openClubPrintWindow(
+      buildClubPrintDocumentHtml({
+        docTitle: 'বাৎসরিক কর্মপরিকল্পনা ও ক্যালেন্ডার — মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব',
+        bodyHtml: `${buildQuarterlyRoadmapSectionHtml()}<div class="print-page-break"></div>${buildMonthlyCalendarSectionHtml()}`,
+        badgeBg: '#ecfdf5',
+        badgeColor: '#065f46',
+        badgeBorder: '#a7f3d0',
+        thBg: '#f0fdf4',
+        thColor: '#065f46'
+      })
+    );
   };
 
   // Official Pad Print: Code of Conduct & Student Pledge
@@ -1049,7 +1429,7 @@ export function LiteratureClubMasterSection({
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>শৃংখলা ও আচরণ বিধি — ভাষা ও সাহিত্য ক্লাব</title>
+        <title>শৃংখলা ও আচরণ বিধি — মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1064,13 +1444,13 @@ export function LiteratureClubMasterSection({
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
-          <span class="doc-badge">⚖️ আচরণ বিধি ও শৃঙ্খলা নীতিমালা</span>
-          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">মগড়া পালস্ ভাষা ও সাহিত্য ক্লাব — শৃংখলা ও আচরণ বিধি (Code of Conduct)</h2>
+          ${LIT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">শৃংখলা ও আচরণ বিধি (Code of Conduct)</h2>
           <div style="font-size:12px; color:#475569;">অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
 
         <p style="font-size:12.5px; line-height:1.6; margin-bottom:8px;">
-          মগড়া পালস্ ভাষা ও সাহিত্য ক্লাবের প্রত্যেক সাধারণ শিক্ষার্থী সদস্য ও কার্যনির্বাহী পরিষদ সদস্যের জন্য নিম্নোক্ত ৭টি শৃঙ্খলা ও আচরণ বিধি অবশ্য পালনীয়:
+          <b>মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</b>-এর প্রত্যেক সাধারণ শিক্ষার্থী সদস্য ও কার্যনির্বাহী পরিষদ সদস্যের জন্য নিম্নোক্ত ৭টি শৃঙ্খলা ও আচরণ বিধি অবশ্য পালনীয়:
         </p>
 
         <table>
@@ -1082,25 +1462,27 @@ export function LiteratureClubMasterSection({
         <div style="margin-top:14px; border:1.5px dashed #059669; border-radius:8px; padding:12px; background:#f0fdf4;">
           <b style="color:#065f46; font-size:13px;">📜 সদস্যের অঙ্গীকারনামা (Student Pledge):</b>
           <p style="margin:4px 0 0 0; font-size:12px; color:#166534; line-height:1.6;">
-            “আমি মগড়া পালস্ ভাষা ও সাহিত্য ক্লাবের সদস্য হিসেবে ক্লাবের আদর্শ, লক্ষ্য ও শৃংখলা বিধি পূর্ণাঙ্গভাবে মেনে চলব। মাতৃভাষা বাংলার প্রমিত রূপ ও বৈশ্বিক ভাষা ইংরেজির যথাযথ চর্চায় নিবেদিত থাকব এবং বিদ্যালয়ের সুনাম অক্ষুণ্ণ রাখব।”
+            “আমি মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাবের সদস্য হিসেবে ক্লাবের আদর্শ, লক্ষ্য ও শৃংখলা বিধি পূর্ণাঙ্গভাবে মেনে চলব। মাতৃভাষা বাংলার প্রমিত রূপ ও বৈশ্বিক ভাষা ইংরেজির যথাযথ চর্চায় নিবেদিত থাকব এবং বিদ্যালয়ের সুনাম অক্ষুণ্ণ রাখব।”
           </p>
         </div>
 
         <div class="sig-grid">
           <div style="text-align:center;">
             <div class="sig-line"></div>
-            <b>সদস্য / শিক্ষার্থীর স্বাক্ষর</b><br>
-            <small>ভাষা ও সাহিত্য ক্লাব</small>
+            <b>মোঃ আব্দুল খালেক</b><br>
+            <small>প্রধান সমন্বয়ক, মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</small><br>
+            <small style="color:#64748b;">মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়</small>
           </div>
           <div style="text-align:center;">
             <div class="sig-line"></div>
-            <b>মোঃ আব্দুল খালেক</b><br>
-            <small>প্রধান সমন্বয়ক</small>
+            <b>সদস্য / শিক্ষার্থীর স্বাক্ষর</b><br>
+            <small>মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</small>
           </div>
           <div style="text-align:center;">
             <div class="sig-line"></div>
             <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <small>প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</small>
+            <small>প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</small><br>
+            <small style="color:#64748b;">মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়</small>
           </div>
         </div>
       </body>
@@ -1128,15 +1510,15 @@ export function LiteratureClubMasterSection({
           body { font-family: 'SolaimanLipi', Arial, sans-serif; padding: 6px 12px 15px 12px; margin: 0; color: #0f172a; }
           .doc-badge { display: inline-block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; padding: 4px 14px; border-radius: 20px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
           .item-box { border: 1.5px solid #059669; border-radius: 8px; padding: 18px; margin: 14px 0; background: #fff; }
-          .sig-grid { margin-top: 50px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; }
+          .sig-grid { margin-top: 50px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align: center; }
           .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
         </style>
       </head>
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
-          <span class="doc-badge">📰 ত্রৈমাসিক দেয়াল পত্রিকা ‘কিশলয়’</span>
-          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">মগড়া পালস্ ভাষা ও সাহিত্য ক্লাব — সাহিত্য শোকেস</h2>
+          ${LIT_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#065f46; font-size:18px;">ত্রৈমাসিক দেয়াল পত্রিকা ‘কিশলয়’ — সাহিত্য শোকেস</h2>
           <div style="font-size:12px; color:#475569;">সংখ্যা: ${item.issue || '—'} • প্রকাশনার তারিখ: ${item.date || '—'}</div>
         </div>
 
@@ -1154,18 +1536,7 @@ export function LiteratureClubMasterSection({
           </div>
         </div>
 
-        <div class="sig-grid">
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মোঃ আব্দুল খালেক</b><br>
-            <small>প্রধান সমন্বয়ক ও সম্পাদক, দেয়াল পত্রিকা ‘কিশলয়’</small>
-          </div>
-          <div style="text-align:center;">
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <small>প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</small>
-          </div>
-        </div>
+        ${LIT_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1370,8 +1741,18 @@ export function LiteratureClubMasterSection({
                 📖 ক্লাব পরিচিতি (Profile & Identity)
               </h3>
             </div>
-            <div style={{ background: '#f0fdf4', padding: '6px 14px', borderRadius: '6px', border: '1px solid #86efac', fontSize: '12px', color: '#166534', fontWeight: 800 }}>
-              মগড়া পালস্ সহশিক্ষা একাডেমি
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handlePrintOverviewPad}
+                style={{ background: '#047857', color: '#ffffff', border: 'none', padding: '7px 14px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <span>🖨️</span>
+                <span>বিদ্যালয়ের প্যাডে প্রিন্ট করুন</span>
+              </button>
+              <div style={{ background: '#f0fdf4', padding: '6px 14px', borderRadius: '6px', border: '1px solid #86efac', fontSize: '12px', color: '#166534', fontWeight: 800 }}>
+                মগড়া পালস্ সহশিক্ষা একাডেমি
+              </div>
             </div>
           </div>
 
@@ -1498,7 +1879,7 @@ export function LiteratureClubMasterSection({
                 />
                 <div>
                   <h4 style={{ margin: 0, fontSize: '14px', color: '#0f172a' }}>{panelData.coordinators[0]?.name || 'মোঃ আব্দুল খালেক'}</h4>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{panelData.coordinators[0]?.designation || 'সহকারী শিক্ষক (বাংলা)'}</p>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{formatTeacherDesignationForClub(panelData.coordinators[0], activeTeachers) || 'সহকারী শিক্ষক (বাংলা)'}</p>
                 </div>
               </div>
             </div>
@@ -1527,33 +1908,41 @@ export function LiteratureClubMasterSection({
           padding: '20px',
           boxShadow: '0 3px 10px rgba(4,120,87,0.05)'
         }}>
-          <div style={{ marginBottom: '16px' }}>
-            <span style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #86efac', padding: '2px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 800 }}>
-              ফিচার ২
-            </span>
-            <h3 style={{ margin: '4px 0 2px 0', fontSize: '18px', fontWeight: 900, color: '#065f46' }}>
-              🎯 ক্লাবের মূল লক্ষ্য ও উদ্দেশ্য (১০টি দিকনির্দেশনা)
-            </h3>
-            <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
-              শিক্ষার্থীদের ভাষা দক্ষতা বৃদ্ধি, সৃজনশীল মনন গঠন এবং সাহিত্যের আলোয় আলোকিত করার মূল অঙ্গীকার
-            </p>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}>
+            <div>
+              <span style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #86efac', padding: '2px 10px', borderRadius: '20px', fontSize: '11px', fontWeight: 800 }}>
+                ফিচার ২
+              </span>
+              <h3 style={{ margin: '4px 0 2px 0', fontSize: '18px', fontWeight: 900, color: '#065f46' }}>
+                🎯 ক্লাবের মূল লক্ষ্য ও উদ্দেশ্য ({toBn(objectives.length)}টি দিকনির্দেশনা)
+              </h3>
+              <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
+                শিক্ষার্থীদের ভাষা দক্ষতা বৃদ্ধি, সৃজনশীল মনন গঠন এবং সাহিত্যের আলোয় আলোকিত করার মূল অঙ্গীকার
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handlePrintObjectivesPad}
+                style={{ background: '#f0fdf4', color: '#065f46', border: '1.5px solid #86efac', padding: '7px 14px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <span>🖨️</span>
+                <span>বিদ্যালয়ের প্যাডে প্রিন্ট করুন</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAddNewObjective}
+                style={{ background: '#16a34a', color: '#ffffff', border: 'none', padding: '7px 15px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                ➕ নতুন লক্ষ্য ও উদ্দেশ্য যুক্ত করুন
+              </button>
+            </div>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>
-            {[
-              { num: '০১', title: 'বাংলা ও ইংরেজি ভাষার দক্ষতা বৃদ্ধি', desc: 'শিক্ষার্থীদের বাংলা ও ইংরেজি উভয় ভাষায় সাবলীল যোগাযোগ ও সার্বিক দক্ষতা বৃদ্ধি করা।' },
-              { num: '০২', title: 'শুদ্ধ উচ্চারণ, বানান ও ব্যাকরণ চর্চা', desc: 'শুদ্ধ উচ্চারণ, প্রমিত বানানরীতি ও ব্যাকরণগত নিয়মাবলি নির্ভুলভাবে প্রয়োগের অভ্যাস গড়ে তোলা।' },
-              { num: '০৩', title: 'ভাষা, সাহিত্য ও সংস্কৃতির প্রতি ভালোবাসা', desc: 'মাতৃভাষা বাংলা, সমৃদ্ধ সাহিত্য ও আবহমান বাঙালি সংস্কৃতির প্রতি গভীর অনুরাগ সৃষ্টি করা।' },
-              { num: '০৪', title: 'ইংরেজি কথ্য ও লিখন দক্ষতা বৃদ্ধি', desc: 'ইংরেজি ভাষায় আত্মবিশ্বাসের সাথে কথা বলা, পড়া ও সৃজনশীল লেখার দক্ষতা বৃদ্ধি করা।' },
-              { num: '০৫', title: 'সৃজনশীল সাহিত্য রচনায় উৎসাহ দান', desc: 'শিক্ষার্থীদের স্বরচিত কবিতা, গল্প, প্রবন্ধ, ছড়া ও নাটক রচনায় সার্বক্ষণিক অনুপ্রেরণা ও প্রশিক্ষণ প্রদান।' },
-              { num: '০৬', title: 'বই পড়ার অভ্যাস ও সমৃদ্ধ পাঠাভ্যাস', desc: 'স্কুল লাইব্রেরিমুখী করে বই পড়ার চিরন্তন অভ্যাস ও নিয়মিত পাঠচক্রের সংস্কৃতি গড়ে তোলা।' },
-              { num: '০৭', title: 'আবৃত্তি, বক্তৃতা ও উপস্থাপনা বিকাশ', desc: 'মঞ্চে কবিতা আবৃত্তি, তাৎক্ষণিক উপস্থিত বক্তৃতা ও প্রাঞ্জল উপস্থাপনার শিল্প আয়ত্ত করানো।' },
-              { num: '০৮', title: 'মাতৃভাষার মর্যাদা ও বৈচিত্র্যের প্রতি শ্রদ্ধা', desc: 'মাতৃভাষার ঐতিহাসিক মর্যাদা রক্ষা এবং বিশ্বের ভাষাগত বৈচিত্র্য ও ক্ষুদ্র নৃগোষ্ঠীর ভাষার প্রতি সম্মান বোধ সৃষ্টি।' },
-              { num: '০৯', title: 'দেশীয় সাহিত্য, লোকসংস্কৃতি ও ঐতিহ্যের পাঠ', desc: 'গ্রামবাংলার লোকগাথা, লোকসাহিত্য, বাউল গান, জারি-সারি ও জাতীয় সাহিত্যের ঐতিহ্যের গভীর পরিচয় দান।' },
-              { num: '১০', title: 'সৃজনশীল চিন্তা ও মুক্ত প্রকাশভঙ্গির উন্নয়ন', desc: 'শিক্ষার্থীদের স্বাধীন ও মুক্ত চিন্তার বিকাশ, কল্পনাশক্তি শাণিত করা এবং শৈল্পিক প্রকাশভঙ্গির উন্মেষ ঘটানো।' }
-            ].map((obj) => (
+            {objectives.map((obj, idx) => (
               <div
-                key={obj.num}
+                key={obj.id || idx}
                 style={{
                   background: '#f8fafc',
                   border: '1px solid #cbd5e1',
@@ -1561,32 +1950,58 @@ export function LiteratureClubMasterSection({
                   padding: '14px',
                   display: 'flex',
                   alignItems: 'flex-start',
-                  gap: '12px',
+                  justifyContent: 'space-between',
+                  gap: '10px',
                   boxShadow: '0 1px 4px rgba(0,0,0,0.02)'
                 }}
               >
-                <div style={{
-                  background: '#047857',
-                  color: '#ffffff',
-                  fontWeight: 900,
-                  fontSize: '13px',
-                  width: '34px',
-                  height: '34px',
-                  borderRadius: '50%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0
-                }}>
-                  {obj.num}
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: 1 }}>
+                  <div style={{
+                    background: '#dcfce7',
+                    color: '#065f46',
+                    fontWeight: 900,
+                    fontSize: '16px',
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '8px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}>
+                    {obj.icon || '🎯'}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '2px' }}>
+                      <span style={{ background: '#047857', color: '#ffffff', borderRadius: '12px', padding: '1px 8px', fontSize: '11px', fontWeight: 800 }}>
+                        লক্ষ্য {toBn(idx + 1)}
+                      </span>
+                      <b style={{ fontSize: '13.5px', color: '#0f172a' }}>
+                        {obj.title}
+                      </b>
+                    </div>
+                    <p style={{ margin: 0, fontSize: '12px', color: '#475569', lineHeight: '1.5' }}>
+                      {obj.text}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <b style={{ display: 'block', fontSize: '13.5px', color: '#0f172a', marginBottom: '2px' }}>
-                    {obj.title}
-                  </b>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#475569', lineHeight: '1.5' }}>
-                    {obj.desc}
-                  </p>
+                <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => handleStartEditObjective(obj)}
+                    style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #86efac', padding: '4px 8px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                    title="সম্পাদনা করুন"
+                  >
+                    ✏️
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteObjective(obj.id)}
+                    style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fca5a5', padding: '4px 8px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                    title="মুছে ফেলুন"
+                  >
+                    🗑️
+                  </button>
                 </div>
               </div>
             ))}
@@ -1683,7 +2098,7 @@ export function LiteratureClubMasterSection({
                   >
                     {activeTeachers.map(t => (
                       <option key={t.id || t.employee_id} value={t.id || t.employee_id}>
-                        {t.name_bn || t.name_en} — {t.designation || 'শিক্ষক'} {t.subject ? `(${t.subject})` : ''}
+                        {t.name_bn || t.name_en} — {formatTeacherDesignationForClub(t, activeTeachers)}
                       </option>
                     ))}
                   </select>
@@ -1744,7 +2159,7 @@ export function LiteratureClubMasterSection({
                         {coord.name}
                       </div>
                       <div style={{ fontSize: '11.5px', color: '#64748b' }}>
-                        {coord.designation} {coord.phone && coord.phone !== '—' ? `• 📱 ${coord.phone}` : ''}
+                        {formatTeacherDesignationForClub(coord, activeTeachers)} {coord.phone && coord.phone !== '—' ? `• 📱 ${coord.phone}` : ''}
                       </div>
                     </div>
                   </div>
@@ -1762,18 +2177,18 @@ export function LiteratureClubMasterSection({
             </div>
           </div>
 
-          {/* SECTION B: JUDGES PANEL (প্রধান বিচারক ১ জন, বিচারক ২ জন) */}
+          {/* SECTION B: JUDGES PANEL (প্রধান বিচারক ও বিচারকমণ্ডলী) */}
           <div style={{ background: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '10px', padding: '16px' }}>
             <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span>⚖️</span>
-              <span>স্থায়ী বিচারক প্যানেল (প্রধান বিচারক ১ জন ও বিচারক ২ জন)</span>
+              <span>স্থায়ী বিচারক প্যানেল (প্রধান বিচারক ও বিচারকমণ্ডলী)</span>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
               {/* Chief Judge */}
               <div style={{ background: '#ffffff', border: '2px solid #312e81', borderRadius: '10px', padding: '14px' }}>
                 <span style={{ background: '#e0e7ff', color: '#3730a3', fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px' }}>
-                  ⭐ প্রধান বিচারক (১ জন)
+                  ⭐ প্রধান বিচারক
                 </span>
                 <div style={{ margin: '8px 0 10px 0' }}>
                   <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>শিক্ষক ড্রপ-ডাউন থেকে নির্বাচন:</label>
@@ -1784,7 +2199,7 @@ export function LiteratureClubMasterSection({
                   >
                     {activeTeachers.map(t => (
                       <option key={t.id || t.employee_id} value={t.id || t.employee_id}>
-                        {t.name_bn || t.name_en} — {t.designation || 'শিক্ষক'} {t.subject ? `(${t.subject})` : ''}
+                        {t.name_bn || t.name_en} — {formatTeacherDesignationForClub(t, activeTeachers)}
                       </option>
                     ))}
                   </select>
@@ -1798,7 +2213,7 @@ export function LiteratureClubMasterSection({
                   />
                   <div>
                     <b>বর্তমান প্রধান বিচারক:</b> {panelData.chiefJudge?.name || '—'}
-                    <div style={{ color: '#64748b', fontSize: '11px' }}>{panelData.chiefJudge?.designation}</div>
+                    <div style={{ color: '#64748b', fontSize: '11px' }}>{formatTeacherDesignationForClub(panelData.chiefJudge, activeTeachers)}</div>
                   </div>
                 </div>
               </div>
@@ -1806,7 +2221,7 @@ export function LiteratureClubMasterSection({
               {/* Judge 1 */}
               <div style={{ background: '#ffffff', border: '2px solid #059669', borderRadius: '10px', padding: '14px' }}>
                 <span style={{ background: '#dcfce7', color: '#166534', fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px' }}>
-                  ⚖️ বিচারক (১ম)
+                  ⚖️ {stripJudgeOrdinal(panelData.judge1?.role)}
                 </span>
                 <div style={{ margin: '8px 0 10px 0' }}>
                   <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>শিক্ষক ড্রপ-ডাউন থেকে নির্বাচন:</label>
@@ -1817,7 +2232,7 @@ export function LiteratureClubMasterSection({
                   >
                     {activeTeachers.map(t => (
                       <option key={t.id || t.employee_id} value={t.id || t.employee_id}>
-                        {t.name_bn || t.name_en} — {t.designation || 'শিক্ষক'} {t.subject ? `(${t.subject})` : ''}
+                        {t.name_bn || t.name_en} — {formatTeacherDesignationForClub(t, activeTeachers)}
                       </option>
                     ))}
                   </select>
@@ -1825,13 +2240,13 @@ export function LiteratureClubMasterSection({
                 <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <img
                     src={getResolvedTeacherPhoto(panelData.judge1?.teacherId, panelData.judge1?.name)}
-                    alt={panelData.judge1?.name || 'বিচারক (১)'}
+                    alt={panelData.judge1?.name || 'বিচারক'}
                     style={{ width: '46px', height: '46px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #059669', flexShrink: 0 }}
                     onError={(e) => { e.target.src = getTeacherPhoto(null); }}
                   />
                   <div>
-                    <b>বর্তমান বিচারক (১):</b> {panelData.judge1?.name || '—'}
-                    <div style={{ color: '#64748b', fontSize: '11px' }}>{panelData.judge1?.designation}</div>
+                    <b>বর্তমান বিচারক:</b> {panelData.judge1?.name || '—'}
+                    <div style={{ color: '#64748b', fontSize: '11px' }}>{formatTeacherDesignationForClub(panelData.judge1, activeTeachers)}</div>
                   </div>
                 </div>
               </div>
@@ -1839,7 +2254,7 @@ export function LiteratureClubMasterSection({
               {/* Judge 2 */}
               <div style={{ background: '#ffffff', border: '2px solid #d97706', borderRadius: '10px', padding: '14px' }}>
                 <span style={{ background: '#fef3c7', color: '#92400e', fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px' }}>
-                  ⚖️ বিচারক (২য়)
+                  ⚖️ {stripJudgeOrdinal(panelData.judge2?.role)}
                 </span>
                 <div style={{ margin: '8px 0 10px 0' }}>
                   <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#475569', marginBottom: '3px' }}>শিক্ষক ড্রপ-ডাউন থেকে নির্বাচন:</label>
@@ -1850,7 +2265,7 @@ export function LiteratureClubMasterSection({
                   >
                     {activeTeachers.map(t => (
                       <option key={t.id || t.employee_id} value={t.id || t.employee_id}>
-                        {t.name_bn || t.name_en} — {t.designation || 'শিক্ষক'} {t.subject ? `(${t.subject})` : ''}
+                        {t.name_bn || t.name_en} — {formatTeacherDesignationForClub(t, activeTeachers)}
                       </option>
                     ))}
                   </select>
@@ -1858,13 +2273,13 @@ export function LiteratureClubMasterSection({
                 <div style={{ background: '#f8fafc', padding: '10px 12px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <img
                     src={getResolvedTeacherPhoto(panelData.judge2?.teacherId, panelData.judge2?.name)}
-                    alt={panelData.judge2?.name || 'বিচারক (২)'}
+                    alt={panelData.judge2?.name || 'বিচারক'}
                     style={{ width: '46px', height: '46px', borderRadius: '50%', objectFit: 'cover', border: '2px solid #d97706', flexShrink: 0 }}
                     onError={(e) => { e.target.src = getTeacherPhoto(null); }}
                   />
                   <div>
-                    <b>বর্তমান বিচারক (২):</b> {panelData.judge2?.name || '—'}
-                    <div style={{ color: '#64748b', fontSize: '11px' }}>{panelData.judge2?.designation}</div>
+                    <b>বর্তমান বিচারক:</b> {panelData.judge2?.name || '—'}
+                    <div style={{ color: '#64748b', fontSize: '11px' }}>{formatTeacherDesignationForClub(panelData.judge2, activeTeachers)}</div>
                   </div>
                 </div>
               </div>
@@ -1926,12 +2341,8 @@ export function LiteratureClubMasterSection({
           </div>
 
           {/* 7 OFFICIAL POSTS GRID */}
-          <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#1e293b', marginBottom: '10px' }}>
-            🏛️ মূল কার্যনির্বাহী পদাধিকারী (৭টি পদ):
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px', marginBottom: '20px' }}>
-            {[
+          {(() => {
+            const corePostDefs = [
               { key: 'president', label: 'সভাপতি', icon: '👑', data: execData.president, badgeColor: '#312e81', badgeBg: '#e0e7ff' },
               { key: 'vicePresident', label: 'সহ-সভাপতি', icon: '⭐', data: execData.vicePresident, badgeColor: '#1d4ed8', badgeBg: '#dbeafe' },
               { key: 'generalSecretary', label: 'সাধারণ সম্পাদক', icon: '📜', data: execData.generalSecretary, badgeColor: '#047857', badgeBg: '#dcfce7' },
@@ -1939,54 +2350,208 @@ export function LiteratureClubMasterSection({
               { key: 'organizingSecretary', label: 'সাংগঠনিক সম্পাদক', icon: '🎯', data: execData.organizingSecretary, badgeColor: '#b45309', badgeBg: '#fef3c7' },
               { key: 'publicitySecretary', label: 'প্রচার ও প্রকাশনা সম্পাদক', icon: '📢', data: execData.publicitySecretary, badgeColor: '#c2410c', badgeBg: '#ffedd5' },
               { key: 'financeSecretary', label: 'অর্থ সম্পাদক', icon: '💰', data: execData.financeSecretary, badgeColor: '#4f46e5', badgeBg: '#e0e7ff' }
-            ].map(post => (
-              <div
-                key={post.key}
-                style={{
-                  background: '#f8fafc',
-                  border: '1.5px solid #cbd5e1',
-                  borderRadius: '10px',
-                  padding: '12px 14px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
-                }}
-              >
-                <div>
-                  <span style={{ background: post.badgeBg, color: post.badgeColor, fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px' }}>
-                    {post.icon} {post.label}
-                  </span>
-                  <div style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a', margin: '4px 0 2px 0' }}>
-                    {post.data?.name || '—'}
+            ];
+            const activeCorePosts = corePostDefs.filter(p => p.data && !p.data.isDeleted);
+            const removedCorePosts = corePostDefs.filter(p => !p.data || p.data.isDeleted);
+            return (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#1e293b' }}>
+                    🏛️ মূল কার্যনির্বাহী পদাধিকারী ({toBn(activeCorePosts.length)}টি পদ — এডিট, ডিলিট ও শিক্ষার্থী নির্বাচন):
                   </div>
-                  <div style={{ fontSize: '12px', color: '#64748b' }}>
-                    শ্রেণি: {post.data?.class || '—'} {post.data?.section ? `• ${post.data.section}` : ''} • রোল: {toBn(post.data?.roll || '—')}
-                  </div>
-                  {post.data?.phone && (
-                    <div style={{ fontSize: '11px', color: '#047857', marginTop: '2px' }}>
-                      📱 {post.data.phone}
+                  {removedCorePosts.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      {removedCorePosts.map(rp => (
+                        <button
+                          key={rp.key}
+                          type="button"
+                          onClick={() => handleStartEditPost(rp.key, { name: '', class: '১০ম', section: 'বিজ্ঞান', roll: '', phone: '' })}
+                          style={{ background: '#dcfce7', color: '#166534', border: '1px solid #86efac', borderRadius: '6px', padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          ➕ {rp.label} যুক্ত করুন
+                        </button>
+                      ))}
                     </div>
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleStartEditPost(post.key, post.data)}
-                  style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '5px 8px', borderRadius: '4px', fontSize: '11.5px', fontWeight: 800, cursor: 'pointer' }}
-                  title="তথ্য পরিবর্তন করুন"
-                >
-                  ✏️
-                </button>
-              </div>
-            ))}
-          </div>
+                {/* Inline Core Executive Officer Assignment Box */}
+                <div style={{
+                  background: '#f0fdf4',
+                  border: '1px solid #bbf7d0',
+                  borderRadius: '10px',
+                  padding: '16px',
+                  marginBottom: '16px'
+                }}>
+                  <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#065f46', fontWeight: 800 }}>
+                    🏛️ মূল কার্যনির্বাহী পদাধিকারী নির্ধারণ / পরিবর্তন (শিক্ষার্থী এন্ট্রি তালিকা থেকে নির্বাচন বা সরাসরি যুক্ত করুন):
+                  </h4>
+                  <ClubStudentEntryPicker
+                    students={allStudents}
+                    accentColor="#065f46"
+                    onSelect={(picked) => {
+                      setInlinePostName(picked.name);
+                      setInlinePostClass(picked.class);
+                      setInlinePostSection(picked.section);
+                      setInlinePostRoll(picked.roll);
+                      setInlinePostPhone(picked.phone);
+                    }}
+                  />
+                  <form onSubmit={handleAssignCorePostInline} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', alignItems: 'flex-end' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>পদবী:</label>
+                      <select
+                        value={inlinePostKey}
+                        onChange={e => setInlinePostKey(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#fff' }}
+                      >
+                        {corePostDefs.map(cp => (
+                          <option key={cp.key} value={cp.key}>{cp.icon} {cp.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শিক্ষার্থীর নাম:</label>
+                      <input
+                        type="text"
+                        required
+                        value={inlinePostName}
+                        onChange={e => setInlinePostName(e.target.value)}
+                        placeholder="শিক্ষার্থীর নাম"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শ্রেণি:</label>
+                      <select
+                        value={inlinePostClass}
+                        onChange={e => handleInlinePostClassChange(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                      >
+                        <option value="৬ষ্ঠ">৬ষ্ঠ শ্রেণি</option>
+                        <option value="৭ম">৭ম শ্রেণি</option>
+                        <option value="৮ম">৮ম শ্রেণি</option>
+                        <option value="৯ম">৯ম শ্রেণি</option>
+                        <option value="১০ম">১০ম শ্রেণি</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শাখা / বিভাগ:</label>
+                      <select
+                        value={inlinePostSection}
+                        onChange={e => setInlinePostSection(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                      >
+                        {getClubSectionOptionsForClass(inlinePostClass).map(opt => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>রোল নং:</label>
+                      <input
+                        type="text"
+                        value={inlinePostRoll}
+                        onChange={e => setInlinePostRoll(e.target.value)}
+                        placeholder="রোল"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>মোবাইল:</label>
+                      <input
+                        type="text"
+                        value={inlinePostPhone}
+                        onChange={e => setInlinePostPhone(e.target.value)}
+                        placeholder="017..."
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <button
+                        type="submit"
+                        style={{ width: '100%', background: '#047857', color: '#ffffff', border: 'none', padding: '9px 14px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        ✓ পদাধিকারী যুক্ত/আপডেট
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px', marginBottom: '20px' }}>
+                  {activeCorePosts.map(post => (
+                    <div
+                      key={post.key}
+                      style={{
+                        background: '#f8fafc',
+                        border: '1.5px solid #cbd5e1',
+                        borderRadius: '10px',
+                        padding: '12px 14px',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '8px',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.03)'
+                      }}
+                    >
+                      <div>
+                        <span style={{ background: post.badgeBg, color: post.badgeColor, fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px' }}>
+                          {post.icon} {post.label}
+                        </span>
+                        <div style={{ fontSize: '15px', fontWeight: 900, color: '#0f172a', margin: '4px 0 2px 0' }}>
+                          {post.data?.name || '—'}
+                        </div>
+                        <div style={{ fontSize: '12px', color: '#64748b' }}>
+                          শ্রেণি: {post.data?.class || '—'} {post.data?.section ? `• ${post.data.section}` : ''} • রোল: {toBn(post.data?.roll || '—')}
+                        </div>
+                        {post.data?.phone && (
+                          <div style={{ fontSize: '11px', color: '#047857', marginTop: '2px' }}>
+                            📱 {post.data.phone}
+                          </div>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditPost(post.key, post.data)}
+                          style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                          title="তথ্য পরিবর্তন করুন"
+                        >
+                          ✏️ এডিট
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteExecPost(post.key, post.label)}
+                          style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fca5a5', padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800, cursor: 'pointer' }}
+                          title="পদ মুছে ফেলুন"
+                        >
+                          🗑️ ডিলিট
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
 
           {/* SECTION B: MULTIPLE EXECUTIVE MEMBERS */}
           <div style={{ background: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '10px', padding: '16px' }}>
             <div style={{ fontSize: '14px', fontWeight: 800, color: '#166534', marginBottom: '10px' }}>
-              👥 কার্যনির্বাহী সদস্যবৃন্দ (একাধিক সদস্য যুক্তকরণ):
+              👥 কার্যনির্বাহী সদস্যবৃন্দ (শিক্ষার্থী এন্ট্রি তালিকা থেকে নির্বাচন বা সরাসরি যুক্ত করুন):
             </div>
+
+            <ClubStudentEntryPicker
+              students={allStudents}
+              accentColor="#065f46"
+              onSelect={(picked) => {
+                setNewMemberName(picked.name);
+                setNewMemberClass(picked.class);
+                setNewMemberSection(picked.section);
+                setNewMemberRoll(picked.roll);
+              }}
+            />
 
             {/* Add Member Form */}
             <form onSubmit={handleAddExecMember} style={{
@@ -2183,6 +2748,17 @@ export function LiteratureClubMasterSection({
               </button>
             </div>
             <form onSubmit={handleSavePostEdit} style={{ padding: '16px' }}>
+              <ClubStudentEntryPicker
+                students={allStudents}
+                accentColor="#065f46"
+                onSelect={(picked) => setExecEditForm({
+                  name: picked.name,
+                  class: picked.class,
+                  section: picked.section,
+                  roll: picked.roll,
+                  phone: picked.phone || execEditForm.phone
+                })}
+              />
               <div style={{ marginBottom: '10px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, marginBottom: '3px' }}>শিক্ষার্থীর নাম:</label>
                 <input
@@ -2196,22 +2772,33 @@ export function LiteratureClubMasterSection({
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '10px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, marginBottom: '3px' }}>শ্রেণি:</label>
-                  <input
-                    type="text"
+                  <select
                     value={execEditForm.class}
-                    onChange={e => setExecEditForm({ ...execEditForm, class: e.target.value })}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                  />
+                    onChange={e => {
+                      const cls = e.target.value;
+                      const isNineOrTen = cls === '৯ম' || cls === '১০ম';
+                      setExecEditForm({ ...execEditForm, class: cls, section: isNineOrTen ? 'বিজ্ঞান' : 'শাখা ক' });
+                    }}
+                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="৬ষ্ঠ">৬ষ্ঠ শ্রেণি</option>
+                    <option value="৭ম">৭ম শ্রেণি</option>
+                    <option value="৮ম">৮ম শ্রেণি</option>
+                    <option value="৯ম">৯ম শ্রেণি</option>
+                    <option value="১০ম">১০ম শ্রেণি</option>
+                  </select>
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, marginBottom: '3px' }}>শাখা/বিভাগ:</label>
-                  <input
-                    type="text"
+                  <select
                     value={execEditForm.section}
-                    placeholder="যেমন: বিজ্ঞান"
                     onChange={e => setExecEditForm({ ...execEditForm, section: e.target.value })}
-                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                  />
+                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                  >
+                    {getClubSectionOptionsForClass(execEditForm.class).map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, marginBottom: '3px' }}>রোল:</label>
@@ -2288,6 +2875,17 @@ export function LiteratureClubMasterSection({
               </button>
             </div>
             <form onSubmit={handleSaveMemberEdit} style={{ padding: '16px' }}>
+              <ClubStudentEntryPicker
+                students={allStudents}
+                accentColor="#065f46"
+                onSelect={(picked) => setMemberEditForm(prev => ({
+                  ...prev,
+                  name: picked.name,
+                  class: picked.class,
+                  section: picked.section,
+                  roll: picked.roll
+                }))}
+              />
               <div style={{ marginBottom: '10px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 800, marginBottom: '3px' }}>শিক্ষার্থীর নাম:</label>
                 <input
@@ -2381,7 +2979,7 @@ export function LiteratureClubMasterSection({
                 ফিচার ৫
               </span>
               <h3 style={{ margin: '4px 0 2px 0', fontSize: '18px', fontWeight: 900, color: '#065f46' }}>
-                📋 ভাষা ও সাহিত্য ক্লাব সদস্যপদের আবেদন ফরম
+                📋 মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব সদস্যপদের আবেদন ফরম
               </h3>
               <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
                 ৬ষ্ঠ থেকে ১০ম শ্রেণির যে কোনো শিক্ষার্থী ক্লাবের নিয়মিত সদস্য হিসেবে অনলাইনে আবেদন করতে পারবে
@@ -2555,14 +3153,32 @@ export function LiteratureClubMasterSection({
                 ১২ মাসের সুবিন্যস্ত সাহিত্য উৎসব, প্রতিযোগিতা, পাঠচক্র ও দেয়াল পত্রিকা প্রকাশের সময়সূচি
               </p>
             </div>
-            <button
-              type="button"
-              onClick={handlePrintProgramsPad}
-              style={{ background: '#047857', color: '#ffffff', border: 'none', padding: '8px 16px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
-            >
-              <span>🖨️</span>
-              <span>অফিসিয়াল প্যাডে ক্যালেন্ডার প্রিন্ট</span>
-            </button>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={handlePrintQuarterlyPad}
+                style={{ background: '#f0fdf4', color: '#065f46', border: '1.5px solid #86efac', padding: '7px 13px', borderRadius: '6px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+              >
+                <span>🖨️</span>
+                <span>ত্রৈমাসিক পরিকল্পনা প্রিন্ট</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintMonthlyCalendarPad}
+                style={{ background: '#ecfdf5', color: '#047857', border: '1.5px solid #6ee7b7', padding: '7px 13px', borderRadius: '6px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+              >
+                <span>🖨️</span>
+                <span>১২ মাসের ক্যালেন্ডার প্রিন্ট</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintProgramsPad}
+                style={{ background: '#047857', color: '#ffffff', border: 'none', padding: '7px 14px', borderRadius: '6px', fontSize: '12px', fontWeight: 800, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+              >
+                <span>🖨️</span>
+                <span>২ পাতায় পূর্ণাঙ্গ প্যাড প্রিন্ট</span>
+              </button>
+            </div>
           </div>
 
           <div style={{
@@ -2584,47 +3200,141 @@ export function LiteratureClubMasterSection({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
-            {[
-              { month: 'জানুয়ারি', title: 'নবীনবরণ ও সাহিত্য আসর', date: '১৫ জানুয়ারি', tag: 'সাহিত্য আসর' },
-              { month: 'ফেব্রুয়ারি', title: 'একুশে ফেব্রুয়ারি সংকলন ও রচনা প্রতিযোগিতা', date: '২১ ফেব্রুয়ারি', tag: 'কিশলয় প্রকাশ' },
-              { month: 'মার্চ', title: 'স্বাধীনতা দিবস কবিতা আবৃত্তি ও বক্তৃতা', date: '২৬ মার্চ', tag: 'জাতীয় উৎসব' },
-              { month: 'এপ্রিল', title: 'বৈশাখী সাহিত্য আড্ডা ও লোকগীতি কর্মশালা', date: '১৪ এপ্রিল', tag: 'লোকসংস্কৃতি' },
-              { month: 'মে', title: 'রবীন্দ্র-নজরুল জন্মজয়ন্তী ও স্মৃতিচারণ', date: '২৫ বৈশাখ / ১১ জ্যৈষ্ঠ', tag: 'জয়ন্তী পালন' },
-              { month: 'জুন', title: 'ত্রৈমাসিক সাহিত্য বুলেটিন প্রকাশ', date: '২০ জুন', tag: 'বুলেটিন' },
-              { month: 'জুলাই', title: 'প্রমিত বানানরীতি ও ব্যাকরণ অলিম্পিয়াড', date: '১০ জুলাই', tag: 'অলিম্পিয়াড' },
-              { month: 'আগস্ট', title: 'জাতীয় শোক দিবসের কবিতা ও শোকগাথা পাঠ', date: '১৫ আগস্ট', tag: 'স্মৃতিচারণ' },
-              { month: 'সেপ্টেম্বর', title: 'Spoken English & Vocabulary Week', date: '১৮-২৪ সেপ্টেম্বর', tag: 'ইংরেজি ভাষা' },
-              { month: 'অক্টোবর', title: 'দেয়াল পত্রিকা ‘কিশলয়’ শারদীয় সংখ্যা', date: '১৫ অক্টোবর', tag: 'দেয়ালিকা' },
-              { month: 'নভেম্বর', title: 'বার্ষিক সাহিত্য সপ্তাহ ও নাট্য প্রদর্শনী', date: '১০-১৫ নভেম্বর', tag: 'সাহিত্য সপ্তাহ' },
-              { month: 'ডিসেম্বর', title: 'বিজয় দিবস ক্রোড়পত্র ও সেরা পাঠক সম্মাননা', date: '১৬ ডিসেম্বর', tag: 'পুরস্কার বিতরণ' }
-            ].map(item => (
-              <div
-                key={item.month}
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: '8px',
-                  padding: '12px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
-                }}
-              >
-                <div>
-                  <span style={{ background: '#dcfce7', color: '#166534', fontSize: '10.5px', fontWeight: 800, padding: '1px 6px', borderRadius: '4px' }}>
-                    {item.month} • {item.tag}
-                  </span>
-                  <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f172a', marginTop: '3px' }}>
-                    {item.title}
+          {/* Quarterly Roadmap */}
+          <div style={{ marginBottom: '22px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+              <h4 style={{ margin: 0, fontSize: '15px', color: '#065f46', fontWeight: 800 }}>
+                🎯 ত্রৈমাসিক কর্মপরিকল্পনা রোডম্যাপ (Quarterly Roadmap):
+              </h4>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handlePrintQuarterlyPad}
+                  style={{ background: '#f0fdf4', color: '#065f46', border: '1px solid #86efac', padding: '5px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  🖨️ ত্রৈমাসিক পরিকল্পনা প্যাডে প্রিন্ট
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddNewQuarter}
+                  style={{ background: '#f0fdf4', color: '#047857', border: '1px solid #86efac', padding: '5px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  ➕ নতুন ত্রৈমাসিক রোডম্যাপ যুক্ত করুন
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
+              {quarterlyPlans.map((q, idx) => (
+                <div key={q.id || idx} style={{
+                  border: '1px solid #bbf7d0',
+                  borderRadius: '10px',
+                  padding: '14px',
+                  background: '#f0fdf4',
+                  borderTop: `4px solid ${q.color || '#059669'}`
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '6px' }}>
+                    <span style={{ background: q.color || '#059669', color: '#ffffff', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
+                      {q.quarter}
+                    </span>
+                    <div style={{ display: 'flex', gap: '4px' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleStartEditQuarter(q, idx)}
+                        style={{ background: '#ffffff', border: '1px solid #bbf7d0', borderRadius: '4px', padding: '2px 6px', fontSize: '11px', cursor: 'pointer', color: '#047857' }}
+                      >
+                        ✏️ এডিট
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteQuarter(q.id || idx)}
+                        style={{ background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '4px', padding: '2px 6px', fontSize: '11px', color: '#e11d48', cursor: 'pointer' }}
+                      >
+                        🗑️
+                      </button>
+                    </div>
                   </div>
-                  <div style={{ fontSize: '11.5px', color: '#64748b' }}>
-                    তারিখ: {item.date}
+                  <b style={{ fontSize: '13.5px', color: '#0f172a', display: 'block', marginBottom: '6px' }}>{q.title}</b>
+                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12px', color: '#334155', lineHeight: '1.5' }}>
+                    {(q.items || []).map((it, i) => <li key={i}>{it}</li>)}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 12 Months Calendar */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+              <h4 style={{ margin: 0, fontSize: '15px', color: '#065f46', fontWeight: 800 }}>
+                🗓️ ১২ মাসের ধারাবাহিক ইভেন্ট ক্যালেন্ডার:
+              </h4>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handlePrintMonthlyCalendarPad}
+                  style={{ background: '#ecfdf5', color: '#065f46', border: '1px solid #6ee7b7', padding: '5px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  🖨️ ১২ মাসের ক্যালেন্ডার প্যাডে প্রিন্ট
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddNewMonth}
+                  style={{ background: '#f0fdf4', color: '#047857', border: '1px solid #86efac', padding: '5px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  ➕ নতুন মাসের কর্মসূচি যুক্ত করুন
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
+              {monthlyCalendar.map((item, idx) => (
+                <div
+                  key={item.id || idx}
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid #cbd5e1',
+                    borderRadius: '8px',
+                    padding: '12px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '6px'
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                      <span style={{ background: '#dcfce7', color: '#166534', fontSize: '10.5px', fontWeight: 800, padding: '1px 6px', borderRadius: '4px' }}>
+                        {item.month} {item.tag ? `• ${item.tag}` : ''}
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ fontSize: '11px', color: '#64748b' }}>{item.date}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditMonth(item, idx)}
+                          style={{ background: '#ffffff', border: '1px solid #bbf7d0', borderRadius: '4px', padding: '1px 5px', fontSize: '10.5px', cursor: 'pointer', color: '#047857' }}
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteMonth(item.id || idx)}
+                          style={{ background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: '4px', padding: '1px 5px', fontSize: '10.5px', color: '#e11d48', cursor: 'pointer' }}
+                        >
+                          🗑️
+                        </button>
+                      </div>
+                    </div>
+                    <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a', marginTop: '3px' }}>
+                      {item.title}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#475569', borderTop: '1px dashed #e2e8f0', paddingTop: '4px' }}>
+                    👨‍🏫 দায়িত্বে: {item.coordinator || 'মোঃ আব্দুল খালেক'}
                   </div>
                 </div>
-                <div style={{ fontSize: '20px' }}>🗓️</div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
@@ -3086,7 +3796,7 @@ export function LiteratureClubMasterSection({
               🏆 ক্লাবের গৌরবময় অর্জন ও ট্রফি গ্যালারি
             </h3>
             <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
-              উপজেলা, জেলা ও জাতীয় পর্যায়ে ভাষা ও সাহিত্য ক্লাবের অবিস্মরণীয় সাফল্যগাথা
+              উপজেলা, জেলা ও জাতীয় পর্যায়ে মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাবের অবিস্মরণীয় সাফল্যগাথা
             </p>
           </div>
 
@@ -3190,7 +3900,7 @@ export function LiteratureClubMasterSection({
                 ফিচার ১১
               </span>
               <h3 style={{ margin: '4px 0 2px 0', fontSize: '19px', fontWeight: 900, color: '#065f46' }}>
-                ⚖️ ভাষা ও সাহিত্য ক্লাব শৃংখলা ও আচরণ বিধি (Code of Conduct)
+                ⚖️ মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব — শৃংখলা ও আচরণ বিধি (Code of Conduct)
               </h3>
               <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
                 ক্লাবের প্রত্যেক সদস্য ও কার্যনির্বাহী পরিষদ সদস্যের জন্য অবশ্য পালনীয় ৭টি শৃঙ্খলা বিধি
@@ -3264,7 +3974,7 @@ export function LiteratureClubMasterSection({
               📜 ক্লাবের সদস্যের নৈতিক অঙ্গীকার (Student Pledge)
             </b>
             <p style={{ margin: 0, fontSize: '13px', color: '#166534', lineHeight: '1.7', fontStyle: 'italic' }}>
-              “আমি শপথ করছি যে, আমি ভাষা ও সাহিত্য ক্লাবের প্রতিটি নিয়ম ও শৃংখলা নিষ্ঠার সাথে মেনে চলব। মাতৃভাষার শুদ্ধতা রক্ষা করব, সকল ভাষার প্রতি শ্রদ্ধাশীল হব এবং আমার সৃজনশীল মনন দিয়ে সমাজ ও দেশের কল্যাণে অবদান রাখব।”
+              “আমি শপথ করছি যে, আমি মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাবের প্রতিটি নিয়ম ও শৃংখলা নিষ্ঠার সাথে মেনে চলব। মাতৃভাষার শুদ্ধতা রক্ষা করব, সকল ভাষার প্রতি শ্রদ্ধাশীল হব এবং আমার সৃজনশীল মনন দিয়ে সমাজ ও দেশের কল্যাণে অবদান রাখব।”
             </p>
           </div>
 
@@ -3356,7 +4066,7 @@ export function LiteratureClubMasterSection({
               </div>
 
               <div style={{ marginTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <small style={{ color: '#64748b' }}>দেয়াল পত্রিকা ‘কিশলয়’ • মগড়া পালস্ ভাষা ও সাহিত্য ক্লাব</small>
+                <small style={{ color: '#64748b' }}>দেয়াল পত্রিকা ‘কিশলয়’ • মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব</small>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button
                     type="button"
@@ -3375,6 +4085,114 @@ export function LiteratureClubMasterSection({
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT/ADD OBJECTIVE MODAL */}
+      {editingObjective && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          background: 'rgba(15, 23, 42, 0.65)', zIndex: 100001,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
+        }}>
+          <div style={{ background: '#ffffff', borderRadius: '12px', maxWidth: '480px', width: '100%', padding: '24px', borderTop: '5px solid #047857' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ margin: 0, fontSize: '17px', color: '#065f46', fontWeight: 900 }}>
+                {editingObjective.isNew ? '➕ নতুন লক্ষ্য ও উদ্দেশ্য যুক্ত করুন' : '✏️ লক্ষ্য ও উদ্দেশ্য সম্পাদনা'}
+              </h3>
+              <button type="button" onClick={() => setEditingObjective(null)} style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748b' }}>✕</button>
+            </div>
+            <form onSubmit={handleSaveObjectiveEdit}>
+              <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr', gap: '10px', marginBottom: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>আইকন:</label>
+                  <input type="text" value={objectiveEditForm.icon} onChange={e => setObjectiveEditForm({ ...objectiveEditForm, icon: e.target.value })} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', textAlign: 'center' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>লক্ষ্যের শিরোনাম: *</label>
+                  <input type="text" required value={objectiveEditForm.title} onChange={e => setObjectiveEditForm({ ...objectiveEditForm, title: e.target.value })} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }} />
+                </div>
+              </div>
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>বিস্তারিত বিবরণ: *</label>
+                <textarea rows="3" required value={objectiveEditForm.text} onChange={e => setObjectiveEditForm({ ...objectiveEditForm, text: e.target.value })} style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button type="button" onClick={() => setEditingObjective(null)} style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>বাতিল</button>
+                <button type="submit" style={{ background: '#047857', color: '#ffffff', border: 'none', padding: '8px 18px', borderRadius: '6px', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}>সংরক্ষণ করুন</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT QUARTERLY ROADMAP MODAL */}
+      {editingQuarter && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          background: 'rgba(15, 23, 42, 0.65)', zIndex: 100001,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
+        }}>
+          <div style={{ background: '#ffffff', borderRadius: '12px', maxWidth: '520px', width: '100%', padding: '24px', borderTop: '5px solid #047857' }}>
+            <h3 style={{ margin: '0 0 14px 0', fontSize: '17px', color: '#065f46', fontWeight: 900 }}>✏️ ত্রৈমাসিক কর্মপরিকল্পনা সম্পাদনা</h3>
+            <form onSubmit={handleSaveQuarterEdit}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>সময়কাল / কোয়ার্টার:</label>
+                  <input type="text" required value={quarterEditForm.quarter} onChange={e => setQuarterEditForm({ ...quarterEditForm, quarter: e.target.value })} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>শিরোনাম:</label>
+                  <input type="text" required value={quarterEditForm.title} onChange={e => setQuarterEditForm({ ...quarterEditForm, title: e.target.value })} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }} />
+                </div>
+              </div>
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>কার্যক্রমসমূহ (প্রতি লাইনে একটি):</label>
+                <textarea rows="4" value={quarterEditForm.itemsText} onChange={e => setQuarterEditForm({ ...quarterEditForm, itemsText: e.target.value })} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button type="button" onClick={() => setEditingQuarter(null)} style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>বাতিল</button>
+                <button type="submit" style={{ background: '#047857', color: '#ffffff', border: 'none', padding: '8px 18px', borderRadius: '6px', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}>সংরক্ষণ করুন</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT MONTHLY CALENDAR MODAL */}
+      {editingMonth && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          background: 'rgba(15, 23, 42, 0.65)', zIndex: 100001,
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px'
+        }}>
+          <div style={{ background: '#ffffff', borderRadius: '12px', maxWidth: '480px', width: '100%', padding: '24px', borderTop: '5px solid #047857' }}>
+            <h3 style={{ margin: '0 0 14px 0', fontSize: '17px', color: '#065f46', fontWeight: 900 }}>✏️ মাসিক ইভেন্ট ক্যালেন্ডার সম্পাদনা</h3>
+            <form onSubmit={handleSaveMonthEdit}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>মাসের নাম:</label>
+                  <input type="text" required value={monthEditForm.month} onChange={e => setMonthEditForm({ ...monthEditForm, month: e.target.value })} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>সম্ভাব্য তারিখ:</label>
+                  <input type="text" value={monthEditForm.date} onChange={e => setMonthEditForm({ ...monthEditForm, date: e.target.value })} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }} />
+                </div>
+              </div>
+              <div style={{ marginBottom: '12px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>কর্মসূচি / ইভেন্ট:</label>
+                <input type="text" required value={monthEditForm.title} onChange={e => setMonthEditForm({ ...monthEditForm, title: e.target.value })} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }} />
+              </div>
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>দায়িত্বপ্রাপ্ত শিক্ষক:</label>
+                <input type="text" value={monthEditForm.coordinator} onChange={e => setMonthEditForm({ ...monthEditForm, coordinator: e.target.value })} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button type="button" onClick={() => setEditingMonth(null)} style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>বাতিল</button>
+                <button type="submit" style={{ background: '#047857', color: '#ffffff', border: 'none', padding: '8px 18px', borderRadius: '6px', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}>সংরক্ষণ করুন</button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -1,4 +1,5 @@
 // LocalStorage Keys (Science Club)
+export const SCIENCE_OBJECTIVES_KEY = 'magra_science_club_objectives_v1';
 export const SCIENCE_PANEL_KEY = 'magra_science_club_panel_v1';
 export const SCIENCE_EXEC_KEY = 'magra_science_club_exec_v1';
 export const SCIENCE_DEPTS_KEY = 'magra_science_club_depts_v1';
@@ -47,17 +48,30 @@ export const DEFAULT_SCIENCE_PANEL = {
       role: 'প্রধান বিচারক'
     },
     judge1: {
+      teacherId: 't-2',
       name: 'তাপসী সরকার',
       designation: 'সহকারী প্রধান শিক্ষক',
-      role: 'বিচারক (একাডেমিক মূল্যায়ন)'
+      role: 'বিচারক'
     },
     judge2: {
+      teacherId: 't-8',
       name: 'মোঃ হাবিবুর রহমান',
-      designation: 'সিনিয়র শিক্ষক (বিজ্ঞান)',
-      role: 'বিচারক (ব্যবহারিক উদ্ভাবন)'
+      designation: 'সিনিয়র শিক্ষক (গণিত ও বিজ্ঞান)',
+      role: 'বিচারক'
     }
   }
 };
+
+export const DEFAULT_SCIENCE_OBJECTIVES = [
+  { id: 'sobj-1', icon: '🔬', title: 'বিজ্ঞানমনস্কতা ও সচেতনতা', text: 'শিক্ষার্থীদের মধ্যে বিজ্ঞানভিত্তিক জ্ঞান, যুক্তি ও কুসংস্কারমুক্ত সচেতনতা সৃষ্টি করা।' },
+  { id: 'sobj-2', icon: '🔎', title: 'কৌতূহল ও অনুসন্ধিৎসা বৃদ্ধি', text: 'বিজ্ঞান বিষয়ে আগ্রহ, জানার কৌতূহল ও গভীর অনুসন্ধিৎসা বৃদ্ধি করা।' },
+  { id: 'sobj-3', icon: '🧪', title: 'হাতে-কলমে শেখার সুযোগ', text: 'মুখস্থনির্ভর শিক্ষার পরিবর্তে বিজ্ঞানাগারে সরাসরি হাতে-কলমে শেখার সুযোগ তৈরি করা।' },
+  { id: 'sobj-4', icon: '💡', title: 'সৃজনশীলতা ও সমস্যা সমাধান', text: 'শিক্ষার্থীদের সৃজনশীলতা, উদ্ভাবনী চিন্তা ও বাস্তব সমস্যা সমাধানের দক্ষতা বৃদ্ধি করা।' },
+  { id: 'sobj-5', icon: '⚙️', title: 'প্রযুক্তির ইতিবাচক ব্যবহার', text: 'বিজ্ঞান ও আধুনিক প্রযুক্তির ইতিবাচক ও কল্যাণমুখী ব্যবহার সম্পর্কে সঠিক ধারণা দেওয়া।' },
+  { id: 'sobj-6', icon: '🌱', title: 'পরিবেশ ও জীববৈচিত্র্য সংরক্ষণ', text: 'পরিবেশ, জলবায়ু পরিবর্তন, জীববৈচিত্র্য ও প্রাকৃতিক সম্পদ সংরক্ষণে সচেতনতা গড়ে তোলা।' },
+  { id: 'sobj-7', icon: '🏆', title: 'বিজ্ঞান মেলা ও অলিম্পিয়াড উপযোগী করা', text: 'বিজ্ঞান মেলা, অলিম্পিয়াড, কুইজ ও বিভিন্ন প্রতিযোগিতায় অংশগ্রহণের উপযোগী করে গড়ে তোলা।' },
+  { id: 'sobj-8', icon: '🚀', title: 'ভবিষ্যৎ বিজ্ঞানী ও গবেষক তৈরি', text: 'শিক্ষার্থীদের মাঝে ভবিষ্যৎ বিজ্ঞানী, গবেষক, প্রকৌশলী ও প্রযুক্তিবিদ হওয়ার আগ্রহ সৃষ্টি করা।' }
+];
 
 // Default Executive Committee
 export const DEFAULT_SCIENCE_EXEC = {

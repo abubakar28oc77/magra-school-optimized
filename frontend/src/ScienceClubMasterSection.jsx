@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   MOCK_TEACHERS,
+  MOCK_STUDENTS,
   PHOTO_HEAD_TEACHER,
   PHOTO_PRESIDENT,
   getTeacherPhoto,
@@ -8,10 +9,20 @@ import {
 } from './mockData';
 import { ClubCompetitionEngine } from './ClubCompetitionEngine';
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
-
-const toBn = n => String(n ?? '').replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+import {
+  ClubStudentEntryPicker,
+  toBn,
+  getClubSectionOptionsForClass,
+  formatTeacherDesignationForClub,
+  stripJudgeOrdinal,
+  loadStudentsForClub,
+  buildClubPrintSignatures,
+  buildClubPrintDocumentHtml,
+  openClubPrintWindow
+} from './ClubStudentEntryPicker';
 
 import {
+  SCIENCE_OBJECTIVES_KEY,
   SCIENCE_PANEL_KEY,
   SCIENCE_EXEC_KEY,
   SCIENCE_DEPTS_KEY,
@@ -24,6 +35,7 @@ import {
   SCIENCE_SUBMISSIONS_KEY,
   SCIENCE_FAIR_KEY,
   SCIENCE_ACHIEVEMENTS_KEY,
+  DEFAULT_SCIENCE_OBJECTIVES,
   DEFAULT_SCIENCE_PANEL,
   DEFAULT_SCIENCE_EXEC,
   DEFAULT_SCIENCE_DEPTS,
@@ -82,13 +94,87 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
   const resolvedPresidentPhoto = leadershipInfo.president?.photo || PHOTO_PRESIDENT;
   const resolvedHeadPhoto = leadershipInfo.head?.photo || PHOTO_HEAD_TEACHER;
 
+  const normalizeSciencePanel = (rawPanel) => {
+    const base = rawPanel || DEFAULT_SCIENCE_PANEL;
+    const rawJudges = base.judges || DEFAULT_SCIENCE_PANEL.judges;
+    const stripSciJudge = (r) => {
+      const s = stripJudgeOrdinal(r);
+      return (s === 'বিচারক (একাডেমিক মূল্যায়ন)' || s === 'বিচারক (ব্যবহারিক উদ্ভাবন)') ? 'বিচারক' : s;
+    };
+    return {
+      ...base,
+      coordinators: (base.coordinators || DEFAULT_SCIENCE_PANEL.coordinators).map((c) => ({
+        ...c,
+        designation: formatTeacherDesignationForClub(c, activeTeachers)
+      })),
+      judges: {
+        chiefJudge: rawJudges.chiefJudge
+          ? {
+              ...rawJudges.chiefJudge,
+              designation: formatTeacherDesignationForClub(rawJudges.chiefJudge, activeTeachers),
+              role: rawJudges.chiefJudge.role || 'প্রধান বিচারক'
+            }
+          : DEFAULT_SCIENCE_PANEL.judges.chiefJudge,
+        judge1: rawJudges.judge1
+          ? {
+              ...rawJudges.judge1,
+              designation: formatTeacherDesignationForClub(rawJudges.judge1, activeTeachers),
+              role: stripSciJudge(rawJudges.judge1.role)
+            }
+          : DEFAULT_SCIENCE_PANEL.judges.judge1,
+        judge2: rawJudges.judge2
+          ? {
+              ...rawJudges.judge2,
+              designation: formatTeacherDesignationForClub(rawJudges.judge2, activeTeachers),
+              role: stripSciJudge(rawJudges.judge2.role)
+            }
+          : DEFAULT_SCIENCE_PANEL.judges.judge2
+      }
+    };
+  };
+
+  // Students List from Student Entry Store
+  const [allStudents, setAllStudents] = useState([]);
+  useEffect(() => {
+    setAllStudents(loadStudentsForClub(MOCK_STUDENTS));
+  }, []);
+
+  // Objectives State (Editable / Deletable / Addable)
+  const [objectives, setObjectives] = useState(() => {
+    try {
+      const raw = localStorage.getItem(SCIENCE_OBJECTIVES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return DEFAULT_SCIENCE_OBJECTIVES;
+  });
+
+  const persistObjectives = (updated) => {
+    try {
+      localStorage.setItem(SCIENCE_OBJECTIVES_KEY, JSON.stringify(updated));
+    } catch {}
+  };
+
+  const [editingObjective, setEditingObjective] = useState(null);
+  const [objectiveEditForm, setObjectiveEditForm] = useState({ id: '', icon: '🔬', title: '', text: '' });
+
+  // Inline Assign Core Executive Post State
+  const [inlinePostKey, setInlinePostKey] = useState('president');
+  const [inlinePostName, setInlinePostName] = useState('');
+  const [inlinePostClass, setInlinePostClass] = useState('১০ম');
+  const [inlinePostSection, setInlinePostSection] = useState('বিজ্ঞান');
+  const [inlinePostRoll, setInlinePostRoll] = useState('');
+  const [inlinePostPhone, setInlinePostPhone] = useState('');
+
   // Panel State (Coordinators & Judges)
   const [panelData, setPanelData] = useState(() => {
     try {
       const raw = localStorage.getItem(SCIENCE_PANEL_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) return normalizeSciencePanel(JSON.parse(raw));
     } catch {}
-    return DEFAULT_SCIENCE_PANEL;
+    return normalizeSciencePanel(DEFAULT_SCIENCE_PANEL);
   });
 
   const persistPanel = (updated) => {
@@ -107,12 +193,14 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           ...panelData.judges?.[slot],
           teacherId: t.id || t.employee_id,
           name: t.name_bn || t.name_en,
-          designation: t.designation || 'শিক্ষক'
+          designation: formatTeacherDesignationForClub(t, activeTeachers),
+          role: slot === 'chiefJudge' ? 'প্রধান বিচারক' : 'বিচারক'
         }
       }
     };
     setPanelData(updated);
     persistPanel(updated);
+    showToast(`✓ বিচারক প্যানেল আপডেট হয়ে "${t.name_bn || t.name_en}" নির্ধারিত হয়েছে!`);
   };
 
   // Executive Committee State
@@ -627,7 +715,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       id: 'coord-' + Date.now(),
       teacherId: teacher.id,
       name: teacher.name_bn || teacher.name,
-      designation: teacher.designation,
+      designation: formatTeacherDesignationForClub(teacher, activeTeachers),
       role: newCoordRole.trim() || 'সহকারী সমন্বয়ক',
       phone: newCoordPhone.trim() || teacher.phone || '01719-274938'
     };
@@ -756,8 +844,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
   };
 
   const handleStartEditExecPost = (postKey) => {
-    const post = execData.posts?.[postKey];
-    if (!post) return;
+    const post = execData.posts?.[postKey] || { title: postKey };
     setEditingExecPost(postKey);
     setExecEditForm({
       name: post.name || '',
@@ -771,7 +858,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
   const handleSaveExecPost = (e) => {
     e.preventDefault();
     if (!editingExecPost) return;
-    const currentPost = execData.posts?.[editingExecPost];
+    const currentPost = execData.posts?.[editingExecPost] || { title: editingExecPost };
     const updatedPosts = {
       ...execData.posts,
       [editingExecPost]: {
@@ -780,7 +867,8 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
         class: execEditForm.class,
         section: execEditForm.section,
         roll: execEditForm.roll.trim(),
-        phone: execEditForm.phone.trim()
+        phone: execEditForm.phone.trim(),
+        isDeleted: false
       }
     };
     const updated = { ...execData, posts: updatedPosts };
@@ -788,6 +876,110 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
     persistExec(updated);
     setEditingExecPost(null);
     showToast(`✓ "${currentPost.title}" পদের তথ্য সংরক্ষিত হয়েছে!`);
+  };
+
+  const handleDeleteExecPost = (postKey, roleLabel) => {
+    if (!window.confirm(`আপনি কি নিশ্চিত যে "${roleLabel}" পদের তথ্য মুছে ফেলতে চান?`)) return;
+    const currentPost = execData.posts?.[postKey] || { title: roleLabel };
+    const updated = {
+      ...execData,
+      posts: {
+        ...execData.posts,
+        [postKey]: { ...currentPost, isDeleted: true }
+      }
+    };
+    setExecData(updated);
+    persistExec(updated);
+    showToast(`"${roleLabel}" পদটি তালিকা থেকে মুছে ফেলা হয়েছে।`);
+  };
+
+  const handleInlinePostClassChange = (cls) => {
+    setInlinePostClass(cls);
+    const isNineOrTen = cls === '৯ম' || cls === '১০ম';
+    if (isNineOrTen) {
+      if (!['বিজ্ঞান', 'মানবিক', 'ব্যবসায় শিক্ষা'].includes(inlinePostSection)) setInlinePostSection('বিজ্ঞান');
+    } else if (!['শাখা ক', 'শাখা খ', 'সাধারণ'].includes(inlinePostSection)) {
+      setInlinePostSection('শাখা ক');
+    }
+  };
+
+  const handleAssignCorePostInline = (e) => {
+    e.preventDefault();
+    if (!inlinePostName.trim()) return;
+    const currentPost = execData.posts?.[inlinePostKey] || { title: inlinePostKey };
+    const updated = {
+      ...execData,
+      posts: {
+        ...execData.posts,
+        [inlinePostKey]: {
+          ...currentPost,
+          name: inlinePostName.trim(),
+          class: inlinePostClass,
+          section: inlinePostSection,
+          roll: inlinePostRoll.trim() || '—',
+          phone: inlinePostPhone.trim() || currentPost?.phone || '',
+          isDeleted: false
+        }
+      }
+    };
+    setExecData(updated);
+    persistExec(updated);
+    setInlinePostName('');
+    setInlinePostRoll('');
+    setInlinePostPhone('');
+    showToast(`✓ "${currentPost.title}" পদে "${inlinePostName.trim()}"-কে যুক্ত/হালনাগাদ করা হয়েছে!`);
+  };
+
+  // =========================================================================
+  // OBJECTIVES CRUD
+  // =========================================================================
+  const handleStartEditObjective = (obj) => {
+    setEditingObjective(obj);
+    setObjectiveEditForm({
+      id: obj.id,
+      icon: obj.icon || '🔬',
+      title: obj.title || '',
+      text: obj.text || ''
+    });
+  };
+
+  const handleAddNewObjective = () => {
+    const newObj = {
+      id: 'sobj-' + Date.now(),
+      icon: '🎯',
+      title: '',
+      text: '',
+      isNew: true
+    };
+    setEditingObjective(newObj);
+    setObjectiveEditForm({ id: newObj.id, icon: '🔬', title: '', text: '' });
+  };
+
+  const handleSaveObjectiveEdit = (e) => {
+    e.preventDefault();
+    if (!objectiveEditForm.title.trim() || !objectiveEditForm.text.trim()) return;
+    const exists = objectives.some(o => o.id === objectiveEditForm.id);
+    const nextItem = {
+      id: objectiveEditForm.id,
+      icon: objectiveEditForm.icon.trim() || '🔬',
+      title: objectiveEditForm.title.trim(),
+      text: objectiveEditForm.text.trim()
+    };
+    const updated = exists
+      ? objectives.map(o => (o.id === objectiveEditForm.id ? nextItem : o))
+      : [...objectives, nextItem];
+    setObjectives(updated);
+    persistObjectives(updated);
+    setEditingObjective(null);
+    showToast(exists ? '✓ লক্ষ্য ও উদ্দেশ্য হালনাগাদ করা হয়েছে!' : '✓ নতুন লক্ষ্য ও উদ্দেশ্য যুক্ত করা হয়েছে!');
+  };
+
+  const handleDeleteObjective = (objId) => {
+    if (!window.confirm('আপনি কি এই লক্ষ্য ও উদ্দেশ্যটি মুছে ফেলতে চান?')) return;
+    const updated = objectives.filter(o => o.id !== objId);
+    setObjectives(updated);
+    persistObjectives(updated);
+    showToast('লক্ষ্য ও উদ্দেশ্য মুছে ফেলা হয়েছে।');
   };
 
   // =========================================================================
@@ -1214,7 +1406,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       device_access: 'ল্যাব ও বিজ্ঞানাগার সুবিধা চাই',
       reason: ''
     });
-    showToast('✓ বিজ্ঞান ক্লাবের সদস্যপদের আবেদন সফলভাবে জমা হয়েছে!');
+    showToast('✓ গণিত ও বিজ্ঞান ক্লাবের সদস্যপদের আবেদন সফলভাবে জমা হয়েছে!');
   };
 
   const handleToggleMemberStatus = (trackingId) => {
@@ -1482,6 +1674,12 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
   // PRINT HANDLERS (UNIFIED OFFICIAL SCHOOL PAD WITH HALVED TOP MARGIN)
   // =========================================================================
 
+  const SCIENCE_CLUB_PRINT_BADGE = '<span class="doc-badge">🔬 মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</span>';
+  const SCIENCE_CLUB_PRINT_SIGNATURES = buildClubPrintSignatures({
+    coordinatorName: 'মোঃ হাবিবুর রহমান',
+    coordinatorRoleTitle: 'প্রধান সমন্বয়ক, মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব'
+  });
+
   // 1. Print Coordinators & Judges Panel
   const handlePrintPanelPad = () => {
     const w = window.open('', '_blank');
@@ -1490,7 +1688,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
     const coords = (panelData.coordinators || []).map((c, i) => `
       <tr>
         <td style="text-align:center;font-weight:700;">${toBn(i + 1)}.</td>
-        <td><b>${c.name}</b><br><small style="color:#64748b;">${c.designation}</small></td>
+        <td><b>${c.name}</b><br><small style="color:#64748b;">${formatTeacherDesignationForClub(c, activeTeachers)}</small></td>
         <td style="color:#047857;font-weight:700;">${c.role}</td>
         <td style="text-align:center;">${c.phone}</td>
       </tr>
@@ -1503,7 +1701,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>সমন্বয়ক ও বিচারক প্যানেল — বিজ্ঞান ক্লাব</title>
+        <title>সমন্বয়ক ও বিচারক প্যানেল — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1519,8 +1717,8 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">👨‍🏫 বিজ্ঞান একাডেমি প্যানেল</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব — কেন্দ্রীয় সমন্বয়ক ও বিচারক প্যানেল</h2>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">কেন্দ্রীয় সমন্বয়ক ও স্থায়ী বিচারক প্যানেল</h2>
           <div style="font-size:12px; color:#475569;">শিক্ষাবর্ষ: ২০২৬ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
 
@@ -1542,7 +1740,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
         </table>
 
         <h3 style="margin:20px 0 6px 0; font-size:14px; color:#047857; border-bottom:1.5px solid #86efac; padding-bottom:4px;">
-          ২. বিজ্ঞান মেলা ও অলিম্পিয়াড বিচারক প্যানেল (Judges Panel)
+          ২. গণিত ও বিজ্ঞান অলিম্পিয়াড ও মেলা বিচারক প্যানেল (Judges Panel)
         </h3>
         <table>
           <thead>
@@ -1555,34 +1753,23 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           <tbody>
             <tr>
               <td style="font-weight:800;color:#047857;">${judges.chiefJudge?.role || 'প্রধান বিচারক'}</td>
-              <td><b>${judges.chiefJudge?.name}</b><br><small style="color:#64748b;">${judges.chiefJudge?.designation}</small></td>
+              <td><b>${judges.chiefJudge?.name}</b><br><small style="color:#64748b;">${formatTeacherDesignationForClub(judges.chiefJudge, activeTeachers)}</small></td>
               <td>সার্বিক বৈজ্ঞানিক মান ও চূড়ান্ত সিদ্ধান্ত</td>
             </tr>
             <tr>
-              <td style="font-weight:800;color:#047857;">${judges.judge1?.role || 'বিচারক ১'}</td>
-              <td><b>${judges.judge1?.name}</b><br><small style="color:#64748b;">${judges.judge1?.designation}</small></td>
+              <td style="font-weight:800;color:#047857;">${stripJudgeOrdinal(judges.judge1?.role)}</td>
+              <td><b>${judges.judge1?.name}</b><br><small style="color:#64748b;">${formatTeacherDesignationForClub(judges.judge1, activeTeachers)}</small></td>
               <td>একাডেমিক উপস্থাপনা ও তাত্ত্বিক স্পষ্টতা</td>
             </tr>
             <tr>
-              <td style="font-weight:800;color:#047857;">${judges.judge2?.role || 'বিচারক ২'}</td>
-              <td><b>${judges.judge2?.name}</b><br><small style="color:#64748b;">${judges.judge2?.designation}</small></td>
+              <td style="font-weight:800;color:#047857;">${stripJudgeOrdinal(judges.judge2?.role)}</td>
+              <td><b>${judges.judge2?.name}</b><br><small style="color:#64748b;">${formatTeacherDesignationForClub(judges.judge2, activeTeachers)}</small></td>
               <td>বাস্তব উপযোগিতা ও উদ্ভাবনী কার্যপ্রণালী</td>
             </tr>
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1605,7 +1792,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       { key: 'organizing_secretary', role: 'সাংগঠনিক সম্পাদক', data: posts.organizing_secretary },
       { key: 'publicity_secretary', role: 'প্রচার ও প্রকাশনা সম্পাদক', data: posts.publicity_secretary },
       { key: 'treasurer', role: 'অর্থ সম্পাদক', data: posts.treasurer }
-    ].map((p, i) => `
+    ].filter(p => p.data && !p.data.isDeleted).map((p, i) => `
       <tr>
         <td style="text-align:center;font-weight:700;">${toBn(i + 1)}.</td>
         <td style="font-weight:800;color:#047857;">${p.role}</td>
@@ -1633,7 +1820,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>কার্যনির্বাহী পরিষদ — বিজ্ঞান ক্লাব</title>
+        <title>কার্যনির্বাহী পরিষদ — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1649,12 +1836,12 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">👥 শিক্ষার্থী পরিষদ</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব — কার্যনির্বাহী পরিষদ (২০২৬)</h2>
-          <div style="font-size:12px; color:#475569;">অনুমোদনের তারিখ: ০৬/১১/২০২৬ খ্রি. • শিক্ষাবর্ষ: ২০২৬</div>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">কার্যনির্বাহী পরিষদ (২০২৬)</h2>
+          <div style="font-size:12px; color:#475569;">অনুমোদনের তারিখ: ${toBn(new Date().toLocaleDateString('bn-BD'))} খ্রি. • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
 
-        <h3 style="margin:14px 0 4px 0; font-size:13px; color:#047857;">১. মূল কার্যনির্বাহী পদাধিকারীবৃন্দ (৭ পদ)</h3>
+        <h3 style="margin:14px 0 4px 0; font-size:13px; color:#047857;">১. মূল কার্যনির্বাহী পদাধিকারীবৃন্দ</h3>
         <table>
           <thead>
             <tr>
@@ -1689,18 +1876,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1733,7 +1909,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>বিজ্ঞান ক্লাবের বিভাগসমূহ — অফিশিয়াল বিবরণী</title>
+        <title>বিভাগসমূহ — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1746,27 +1922,16 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 12px 0;">
-          <span class="doc-badge">🧪 একাডেমিক উইং ও ল্যাব বিভাগ</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব — বিভাগভিত্তিক কাঠামো ও ল্যাব কার্যক্রম</h2>
-          <div style="font-size:12px; color:#475569;">পদার্থবিজ্ঞান, রসায়ন ও জীববিজ্ঞান বিভাগ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">গণিত ও বিজ্ঞান বিভাগভিত্তিক কাঠামো ও ল্যাব কার্যক্রম</h2>
+          <div style="font-size:12px; color:#475569;">পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান ও গণিত অলিম্পিয়াড • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
 
         <div style="margin-top:16px;">
           ${deptsHtml}
         </div>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1794,7 +1959,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>নিয়মিত কার্যক্রম — বিজ্ঞান ক্লাব</title>
+        <title>নিয়মিত কার্যক্রম — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1810,8 +1975,8 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">⚡ নিয়মিত ল্যাব ও সেশন</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব — ১০টি নিয়মিত কার্যক্রম ও রুটিন</h2>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">১০টি নিয়মিত কার্যক্রম ও ল্যাব সেশন রুটিন</h2>
           <div style="font-size:12px; color:#475569;">শিক্ষাবর্ষ: ২০২৬ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
 
@@ -1829,18 +1994,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1849,76 +2003,97 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
     setTimeout(() => { w.print(); }, 400);
   };
 
-  // 5. Print Annual Roadmap & Monthly Calendar
-  const handlePrintProgramsPad = () => {
-    const w = window.open('', '_blank');
-    if (!w) return;
-
+  // 5. Print Annual Roadmap & Monthly Calendar (SPLIT QUARTERLY ROADMAP & 12-MONTH CALENDAR)
+  const buildQuarterlyRoadmapSectionHtml = () => {
     const quarters = (quarterlyPlans || []).map(q => `
-      <div style="border:1px solid #cbd5e1; border-radius:6px; padding:10px 14px; margin-bottom:10px; background:#f0fdf4; border-left:5px solid ${q.color || '#059669'};">
-        <b style="color:${q.color || '#047857'}; font-size:13.5px;">${q.quarter} : ${q.title}</b>
-        <ul style="margin:6px 0 0 0; padding-left:18px; font-size:12px; color:#334155; line-height:1.5;">
+      <div style="border:1px solid #86efac; border-radius:6px; padding:8px 12px; margin-bottom:8px; background:#f0fdf4; border-left:5px solid ${q.color || '#059669'}; break-inside:avoid;">
+        <b style="color:${q.color || '#047857'}; font-size:12.5px;">${q.quarter} : ${q.title}</b>
+        <ul style="margin:4px 0 0 18px; padding:0; font-size:11.5px; color:#334155; line-height:1.45;">
           ${(q.items || []).map(it => `<li>${it}</li>`).join('')}
         </ul>
       </div>
     `).join('');
 
-    const months = (monthlyCalendar || []).map(m => `
-      <div style="border:1px solid #cbd5e1; padding:8px 10px; border-radius:4px; font-size:12px; background:#ffffff;">
-        <b style="color:#047857;">${m.month} : ${m.title}</b><br>
-        <span style="font-size:11px;color:#64748b;">তারিখ: ${m.date} • সমন্বয়ক: ${m.coordinator}</span>
+    return `
+      <div class="print-page-section">
+        ${SCHOOL_PAD_HEADER_HTML}
+        <div style="text-align:center; margin: 8px 0 6px 0;">
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:17px;">🎯 ত্রৈমাসিক কর্মপরিকল্পনা (Quarterly Roadmap — ২০২৬)</h2>
+          <div style="font-size:11.5px; color:#475569;">শিক্ষাবর্ষ: ২০২৬ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
+        </div>
+        ${quarters}
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </div>
+    `;
+  };
+
+  const buildMonthlyCalendarSectionHtml = () => {
+    const monthRows = (monthlyCalendar || []).map((m, i) => `
+      <tr>
+        <td style="text-align:center; font-weight:700;">${toBn(i + 1)}.</td>
+        <td style="font-weight:700; color:#047857;">${m.month}</td>
+        <td><b>${m.title}</b></td>
+        <td style="text-align:center;">${m.date}</td>
+        <td>${m.coordinator}</td>
+      </tr>
     `).join('');
 
-    w.document.write(`
-      <!DOCTYPE html>
-      <html lang="bn">
-      <head>
-        <meta charset="utf-8">
-        <title>বার্ষিক কর্মপরিকল্পনা ও ক্যালেন্ডার — বিজ্ঞান ক্লাব</title>
-        <style>
-          ${SCHOOL_PAD_STYLES}
-          @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
-          body { font-family: 'SolaimanLipi', Arial, sans-serif; padding: 6px 12px 15px 12px; margin: 0; color: #0f172a; }
-          .doc-badge { display: inline-block; background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 4px 14px; border-radius: 20px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
-          .sig-grid { margin-top: 45px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align:center; }
-          .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
-        </style>
-      </head>
-      <body>
+    return `
+      <div class="print-page-section">
         ${SCHOOL_PAD_HEADER_HTML}
-        <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">📅 বার্ষিক কর্মপরিকল্পনা</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব — বার্ষিক রোডম্যাপ ও অ্যাক্টিভিটি ক্যালেন্ডার</h2>
-          <div style="font-size:12px; color:#475569;">শিক্ষাবর্ষ: ২০২৬ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
+        <div style="text-align:center; margin: 10px 0 8px 0;">
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:17px;">🗓️ ১২ মাসের ধারাবাহিক ইভেন্ট ক্যালেন্ডার (২০২৬)</h2>
+          <div style="font-size:11.5px; color:#475569;">শিক্ষাবর্ষ: ২০২৬ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:32px; text-align:center;">ক্র.</th>
+              <th style="width:75px;">মাস</th>
+              <th>কর্মসূচি ও ইভেন্টের বিবরণ</th>
+              <th style="width:95px; text-align:center;">সম্ভাব্য তারিখ</th>
+              <th style="width:140px;">দায়িত্বপ্রাপ্ত শিক্ষক</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${monthRows}
+          </tbody>
+        </table>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
+      </div>
+    `;
+  };
 
-        <h3 style="margin:14px 0 6px 0; font-size:13px; color:#047857;">১. ত্রৈমাসিক কর্মপরিকল্পনা রোডম্যাপ (Quarterly Roadmap)</h3>
-        ${quarters}
+  // 5A. Print ONLY Quarterly Roadmap (Single Page)
+  const handlePrintQuarterlyPad = () => {
+    openClubPrintWindow(
+      buildClubPrintDocumentHtml({
+        docTitle: 'ত্রৈমাসিক কর্মপরিকল্পনা — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব',
+        bodyHtml: buildQuarterlyRoadmapSectionHtml()
+      })
+    );
+  };
 
-        <h3 style="margin:16px 0 6px 0; font-size:13px; color:#047857;">২. ১২ মাসের ধারাবাহিক অ্যাক্টিভিটি ক্যালেন্ডার (Activity Calendar)</h3>
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-          ${months}
-        </div>
+  // 5B. Print ONLY 12-Month Calendar (Single Page)
+  const handlePrintMonthlyCalendarPad = () => {
+    openClubPrintWindow(
+      buildClubPrintDocumentHtml({
+        docTitle: '১২ মাসের ধারাবাহিক ইভেন্ট ক্যালেন্ডার — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব',
+        bodyHtml: buildMonthlyCalendarSectionHtml()
+      })
+    );
+  };
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
-      </body>
-      </html>
-    `);
-    w.document.close();
-    w.focus();
-    setTimeout(() => { w.print(); }, 400);
+  // 5C. Print Full Yearly Plans & Calendar (Separate Page 1 & Page 2)
+  const handlePrintProgramsPad = () => {
+    openClubPrintWindow(
+      buildClubPrintDocumentHtml({
+        docTitle: 'বার্ষিক কর্মপরিকল্পনা ও ক্যালেন্ডার — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব',
+        bodyHtml: `${buildQuarterlyRoadmapSectionHtml()}<div class="print-page-break"></div>${buildMonthlyCalendarSectionHtml()}`
+      })
+    );
   };
 
   // 6. Print Selection Rules
@@ -1938,7 +2113,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>সদস্য নির্বাচনের নিয়মাবলী — বিজ্ঞান ক্লাব</title>
+        <title>সদস্য নির্বাচনের নিয়মাবলী — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -1951,8 +2126,8 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 12px 0;">
-          <span class="doc-badge">📜 নির্দেশিকা ও নীতিমালা</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব — সদস্য নির্বাচনের নিয়মাবলী</h2>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">সদস্য নির্বাচনের নিয়মাবলী</h2>
           <div style="font-size:12px; color:#475569;">শিক্ষাবর্ষ: ২০২৬ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
 
@@ -1960,18 +2135,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           ${rulesHtml}
         </div>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -1997,12 +2161,12 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>শৃঙ্খলা ও নিরাপত্তাবিধি — বিজ্ঞান ক্লাব</title>
+        <title>শৃঙ্খলা ও নিরাপত্তাবিধি — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
           body { font-family: 'SolaimanLipi', Arial, sans-serif; padding: 6px 12px 15px 12px; margin: 0; color: #0f172a; }
-          .doc-badge { display: inline-block; background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; padding: 4px 14px; border-radius: 20px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
+          .doc-badge { display: inline-block; background: #dcfce7; color: #166534; border: 1px solid #86efac; padding: 4px 14px; border-radius: 20px; font-size: 13px; font-weight: 800; margin-bottom: 6px; }
           .sig-grid { margin-top: 40px; display: grid; grid-template-columns: 1fr 1fr; font-size: 13px; text-align:center; }
           .sig-line { border-top: 1.5px dashed #334155; width: 190px; margin: 0 auto 6px auto; }
         </style>
@@ -2010,7 +2174,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
-          <span class="doc-badge">🛡️ বিজ্ঞানাগার ও ল্যাব আচরণবিধি</span>
+          ${SCIENCE_CLUB_PRINT_BADGE}
           <h2 style="margin:4px 0; color:#b91c1c; font-size:18px;">মগড়া উচ্চ বিদ্যালয় বিজ্ঞানাগার ও ল্যাব নিরাপত্তাবিধি</h2>
           <div style="font-size:12px; color:#475569;">সকল শিক্ষার্থী ও ক্লাব সদস্যের জন্য অবশ্য পালনীয় বাধ্যতামূলক নির্দেশনা</div>
         </div>
@@ -2028,18 +2192,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </div>
         </div>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -2071,7 +2224,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>সদস্য ডিরেক্টরি — বিজ্ঞান ক্লাব</title>
+        <title>সদস্য ডিরেক্টরি — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -2087,8 +2240,8 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">📋 প্রাতিষ্ঠানিক সদস্য তালিকা</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব — নিবন্ধিত শিক্ষার্থী সদস্য ডিরেক্টরি</h2>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">নিবন্ধিত শিক্ষার্থী সদস্য ডিরেক্টরি</h2>
           <div style="font-size:12px; color:#475569;">মোট আবেদনকারী: ${toBn(memberships.length)} জন • শিক্ষাবর্ষ: ২০২৬</div>
         </div>
 
@@ -2110,18 +2263,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -2153,8 +2295,8 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 14px 0;">
-          <span class="doc-badge">🎫 সদস্যপদ প্রাপ্তি রসিদ ও ট্র্যাকিং কার্ড</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব — সদস্য আবেদন রসিদ</h2>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">সদস্যপদ প্রাপ্তি রসিদ ও ট্র্যাকিং কার্ড</h2>
           <div style="font-size:12px; color:#475569;">শিক্ষাবর্ষ: ২০২৬ • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
 
@@ -2207,21 +2349,10 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
         </div>
 
         <div style="font-size: 11.5px; color: #475569; background: #ffffff; border: 1px dashed #cbd5e1; padding: 10px; border-radius: 6px; margin-top: 14px;">
-          📌 <b>নির্দেশনা:</b> এই রসিদটি শিক্ষার্থী তার কাছে সংরক্ষণ করবে। বিজ্ঞানের সাপ্তাহিক সেশন, অলিম্পিয়াড ট্রেনিং ও বার্ষিক বিজ্ঞান মেলায় অংশ নেওয়ার সময় এই ট্র্যাকিং আইডি ব্যবহার করতে হবে।
+          📌 <b>নির্দেশনা:</b> এই রসিদটি শিক্ষার্থী তার কাছে সংরক্ষণ করবে। গণিত ও বিজ্ঞানের সাপ্তাহিক সেশন, অলিম্পিয়াড ট্রেনিং ও বার্ষিক বিজ্ঞান মেলায় অংশ নেওয়ার সময় এই ট্র্যাকিং আইডি ব্যবহার করতে হবে।
         </div>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -2251,7 +2382,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>বিজ্ঞান মেলা ব্রোশার ও প্রজেক্ট ডিরেক্টরি — বিজ্ঞান ক্লাব</title>
+        <title>বিজ্ঞান মেলা ব্রোশার ও প্রজেক্ট ডিরেক্টরি — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -2267,7 +2398,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">🚀 বিজ্ঞান মেলা ২০২৬ ব্রোশার</span>
+          ${SCIENCE_CLUB_PRINT_BADGE}
           <h2 style="margin:4px 0; color:#047857; font-size:18px;">৮ম বার্ষিক মগড়া বিজ্ঞান ও প্রযুক্তি উদ্ভাবন মেলা ২০২৬</h2>
           <div style="font-size:12px; color:#475569;">খুদে বিজ্ঞানীদের প্রদর্শিত প্রজেক্ট ও স্টল নির্দেশিকা • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
@@ -2288,18 +2419,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -2329,7 +2449,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>অর্জন ও ট্রফি গ্যালারি — বিজ্ঞান ক্লাব</title>
+        <title>অর্জন ও ট্রফি গ্যালারি — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -2345,8 +2465,8 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">🏆 গৌরবোজ্জ্বল অর্জন ও ট্রফি</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব — জাতীয় ও আঞ্চলিক অর্জনের দলিল</h2>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">জাতীয় ও আঞ্চলিক অর্জনের দলিল</h2>
           <div style="font-size:12px; color:#475569;">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • গৌরবময় উদ্ভাবন ও চ্যাম্পিয়নশিপ</div>
         </div>
 
@@ -2366,18 +2486,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </tbody>
         </table>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -2396,7 +2505,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>ক্লাব পরিচিতি — বিজ্ঞান ক্লাব</title>
+        <title>ক্লাব পরিচিতি — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -2412,38 +2521,27 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 12px 0;">
-          <span class="doc-badge">🔬 ক্লাব প্রোফাইল ও পরিচিতি</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব (Math &amp; Science Club)</h2>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">ক্লাব প্রোফাইল ও পরিচিতি</h2>
           <div style="font-size:12px; color:#475569;">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • কালিহাতি, টাঙ্গাইল</div>
         </div>
 
         <table class="info-table">
           <tr><td class="lbl">ক্লাবের নাম</td><td><b>মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</b></td></tr>
-          <tr><td class="lbl">ইংরেজি নাম</td><td><b>Math &amp; Science Club</b></td></tr>
+          <tr><td class="lbl">ইংরেজি নাম</td><td><b>Magra School Math &amp; Science Club</b></td></tr>
           <tr><td class="lbl">প্রতিষ্ঠানের নাম</td><td>মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</td></tr>
           <tr><td class="lbl">পরিচালনা</td><td>পৃষ্ঠপোষক ও কেন্দ্রীয় উপদেষ্টা পরিষদের তত্ত্বাবধানে</td></tr>
           <tr><td class="lbl">ক্লাব সমন্বয়ক</td><td>গণিত, রসায়ন, পদার্থ ও জীববিজ্ঞান বিষয়ের শিক্ষকবৃন্দ</td></tr>
           <tr><td class="lbl">সদস্য যোগ্যতা</td><td>ষষ্ঠ থেকে দশম শ্রেণির সকল নিয়মিত শিক্ষার্থী</td></tr>
-          <tr><td class="lbl">প্রধান কার্যক্রম</td><td>বিজ্ঞান, প্রযুক্তি, গবেষণা, উদ্ভাবন ও বিজ্ঞান মেলা</td></tr>
+          <tr><td class="lbl">প্রধান কার্যক্রম</td><td>বিজ্ঞান, গণিত অলিম্পিয়াড, গবেষণা, উদ্ভাবন ও বিজ্ঞান মেলা</td></tr>
           <tr><td class="lbl">মূলনীতি</td><td><b>জানব, বুঝব, পরীক্ষা করব, উদ্ভাবন করব</b></td></tr>
         </table>
 
         <div style="margin-top:20px; padding:14px; background:#f0fdf4; border:1.5px solid #86efac; border-radius:8px; font-size:12.5px; line-height:1.6; color:#1e293b;">
-          <b>🔭 ক্লাবের মূল অঙ্গীকার:</b> মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়ের বিজ্ঞান ক্লাব শিক্ষার্থীদের পাঠ্যপুস্তকের তাত্ত্বিক বিজ্ঞানকে বিজ্ঞানাগারে প্রত্যক্ষ পরীক্ষার মাধ্যমে উন্মোচন করে। মুখস্থবিদ্যার বদলে হাতে-কলমে শিক্ষা ও বিজ্ঞান মেলার উদ্ভাবনী প্রজেক্টের মধ্য দিয়ে আগামী দিনের বিজ্ঞানী, গবেষক ও প্রযুক্তিবিদ তৈরি করাই এই ক্লাবের লক্ষ্য।
+          <b>🔭 ক্লাবের মূল অঙ্গীকার:</b> মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়ের <b>মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</b> শিক্ষার্থীদের পাঠ্যপুস্তকের তাত্ত্বিক জ্ঞানকে বিজ্ঞানাগার ও গণিত অনুশীলনে প্রত্যক্ষ পরীক্ষার মাধ্যমে উন্মোচন করে। মুখস্থবিদ্যার বদলে হাতে-কলমে শিক্ষা ও বিজ্ঞান মেলার উদ্ভাবনী প্রজেক্টের মধ্য দিয়ে আগামী দিনের বিজ্ঞানী, গবেষক ও গণিতবিদ তৈরি করাই এই ক্লাবের লক্ষ্য।
         </div>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -2457,12 +2555,16 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
     const w = window.open('', '_blank');
     if (!w) return;
 
+    const goalCards = objectives.map((obj, idx) => `
+      <div class="goal-card"><b>${toBn(idx + 1)}. ${obj.title}:</b> ${obj.text}</div>
+    `).join('');
+
     w.document.write(`
       <!DOCTYPE html>
       <html lang="bn">
       <head>
         <meta charset="utf-8">
-        <title>মূল লক্ষ্য ও উদ্দেশ্য — বিজ্ঞান ক্লাব</title>
+        <title>মূল লক্ষ্য ও উদ্দেশ্য — মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</title>
         <style>
           ${SCHOOL_PAD_STYLES}
           @page { size: A4 portrait; margin: 6mm 12mm 12mm 12mm; }
@@ -2476,34 +2578,16 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 12px 0;">
-          <span class="doc-badge">🎯 প্রাতিষ্ঠানিক লক্ষ্য ও দর্শন</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মগড়া ইয়ুথ সায়েন্স ক্লাব — মূল লক্ষ্য ও উদ্দেশ্য</h2>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">মূল লক্ষ্য ও উদ্দেশ্য (${toBn(objectives.length)}টি লক্ষ্য)</h2>
           <div style="font-size:12px; color:#475569;">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • কালিহাতি, টাঙ্গাইল</div>
         </div>
 
         <div style="margin-top:14px;">
-          <div class="goal-card"><b>১. বিজ্ঞানমনস্কতা সৃষ্টি:</b> শিক্ষার্থীদের মধ্যে বিজ্ঞানভিত্তিক জ্ঞান ও সচেতনতা সৃষ্টি করা।</div>
-          <div class="goal-card"><b>২. কৌতূহল ও অনুসন্ধিৎসা:</b> বিজ্ঞান বিষয়ে আগ্রহ, কৌতূহল ও অনুসন্ধিৎসা বৃদ্ধি করা।</div>
-          <div class="goal-card"><b>৩. হাতে-কলমে শিক্ষা:</b> মুখস্থনির্ভর শিক্ষার পরিবর্তে ল্যাবরেটরিতে হাতে-কলমে শেখার বাস্তব সুযোগ তৈরি করা।</div>
-          <div class="goal-card"><b>৪. সৃজনশীলতা ও উদ্ভাবন:</b> শিক্ষার্থীদের সৃজনশীলতা, উদ্ভাবনী চিন্তা ও সমস্যা সমাধানের দক্ষতা বৃদ্ধি করা।</div>
-          <div class="goal-card"><b>৫. প্রযুক্তির ইতিবাচক ব্যবহার:</b> বিজ্ঞান ও প্রযুক্তির ইতিবাচক, নিরাপদ ও কল্যাণকর ব্যবহার সম্পর্কে ধারণা দেওয়া।</div>
-          <div class="goal-card"><b>৬. পরিবেশ ও জীববৈচিত্র্য রক্ষা:</b> পরিবেশ, জলবায়ু পরিবর্তন, জীববৈচিত্র্য ও প্রাকৃতিক সম্পদ সংরক্ষণে সচেতন করা।</div>
-          <div class="goal-card"><b>৭. বিজ্ঞান মেলা ও অলিম্পিয়াড প্রস্তুতি:</b> বিজ্ঞান মেলা, অলিম্পিয়াড, কুইজ ও বিভিন্ন জাতীয় প্রতিযোগিতায় অংশগ্রহণের উপযোগী করে গড়ে তোলা।</div>
-          <div class="goal-card"><b>৮. ভবিষ্যৎ গবেষক তৈরি:</b> শিক্ষার্থীদের মাঝে ভবিষ্যৎ বিজ্ঞানী, গবেষক, প্রকৌশলী ও প্রযুক্তিবিদ হওয়ার আগ্রহ সৃষ্টি করা।</div>
+          ${goalCards}
         </div>
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -2535,8 +2619,8 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
       <body>
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 14px 0 10px 0;">
-          <span class="doc-badge">📄 ${item.type}</span>
-          <h2 style="margin:4px 0; color:#047857; font-size:18px;">${item.title}</h2>
+          ${SCIENCE_CLUB_PRINT_BADGE}
+          <h2 style="margin:4px 0; color:#047857; font-size:18px;">${item.title} (${item.type})</h2>
           <div style="font-size:12px; color:#475569;">উদ্ভাবক: <b>${item.student_name}</b> (${item.class_name} শ্রেণি • ${item.section || '—'} • রোল ${toBn(item.roll)}) • তারিখ: ${item.date}</div>
         </div>
 
@@ -2550,18 +2634,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </div>
         ` : ''}
 
-        <div class="sig-grid">
-          <div>
-            <div class="sig-line"></div>
-            <b>মোঃ হাবিবুর রহমান</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান সমন্বয়ক, বিজ্ঞান ক্লাব</span>
-          </div>
-          <div>
-            <div class="sig-line"></div>
-            <b>মুহাম্মদ শফিকুল ইসলাম</b><br>
-            <span style="font-size:12px;color:#475569;">প্রধান শিক্ষক ও প্রধান পৃষ্ঠপোষক</span>
-          </div>
-        </div>
+        ${SCIENCE_CLUB_PRINT_SIGNATURES}
       </body>
       </html>
     `);
@@ -2762,7 +2835,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 ফিচার ১
               </span>
               <h2 style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: 900, color: '#047857' }}>
-                🔬 বিজ্ঞান ক্লাব পরিচিতি ও মূল কাঠামো
+                🔬 গণিত ও বিজ্ঞান ক্লাব পরিচিতি ও মূল কাঠামো
               </h2>
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -2824,7 +2897,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 </tr>
                 <tr style={{ borderBottom: '1px solid #dcfce7' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#047857', background: 'rgba(220,252,231,0.5)' }}>ক্লাব সমন্বয়ক</td>
-                  <td style={{ padding: '10px 14px', color: '#334155' }}>রসায়ন, পদার্থ ও জীববিজ্ঞান বিষয়ের শিক্ষকবৃন্দ</td>
+                  <td style={{ padding: '10px 14px', color: '#334155' }}>গণিত, রসায়ন, পদার্থ ও জীববিজ্ঞান বিষয়ের শিক্ষকবৃন্দ</td>
                 </tr>
                 <tr style={{ borderBottom: '1px solid #dcfce7' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 800, color: '#047857', background: 'rgba(220,252,231,0.5)' }}>সদস্য যোগ্যতা</td>
@@ -2846,7 +2919,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
 
           {/* 4 Pillars of Science Club */}
           <h3 style={{ margin: '0 0 12px 0', fontSize: '16px', color: '#047857', fontWeight: 800 }}>
-            🏛️ বিজ্ঞান ক্লাবের ৪টি মৌলিক ভিত্তি ও স্তম্ভ:
+            🏛️ গণিত ও বিজ্ঞান ক্লাবের ৪টি মৌলিক ভিত্তি ও স্তম্ভ:
           </h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' }}>
             <div style={{ border: '1px solid #86efac', borderRadius: '8px', padding: '14px', background: '#f0fdf4' }}>
@@ -2924,7 +2997,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 />
                 <div>
                   <h4 style={{ margin: 0, fontSize: '14px', color: '#0f172a' }}>{panelData.coordinators?.[0]?.name || 'মোঃ হাবিবুর রহমান'}</h4>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{panelData.coordinators?.[0]?.designation || 'সিনিয়র শিক্ষক (বিজ্ঞান)'}</p>
+                  <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>{formatTeacherDesignationForClub(panelData.coordinators?.[0], activeTeachers) || 'সিনিয়র শিক্ষক (গণিত ও বিজ্ঞান)'}</p>
                 </div>
               </div>
             </div>
@@ -2975,6 +3048,13 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
               </button>
               <button
                 type="button"
+                onClick={handleAddNewObjective}
+                style={{ background: '#16a34a', color: '#ffffff', border: 'none', padding: '7px 15px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                ➕ নতুন লক্ষ্য ও উদ্দেশ্য যুক্ত করুন
+              </button>
+              <button
+                type="button"
                 onClick={() => setSciTab('panel')}
                 style={{ background: '#047857', color: '#ffffff', border: 'none', padding: '7px 16px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
               >
@@ -2984,21 +3064,12 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </div>
 
           <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '16px', lineHeight: '1.6' }}>
-            মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় বিজ্ঞান ক্লাবের কার্যক্রম নিম্নোক্ত ৮টি সুনির্দিষ্ট লক্ষ্য ও উদ্দেশ্যের আলোকে বাস্তবায়িত হয়:
+            মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়ের <b>মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব</b>-এর কার্যক্রম নিম্নোক্ত {toBn(objectives.length)}টি সুনির্দিষ্ট লক্ষ্য ও উদ্দেশ্যের আলোকে বাস্তবায়িত হয়:
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' }}>
-            {[
-              { num: '১', title: 'বিজ্ঞানমনস্কতা ও সচেতনতা', text: 'শিক্ষার্থীদের মধ্যে বিজ্ঞানভিত্তিক জ্ঞান, যুক্তি ও কুসংস্কারমুক্ত সচেতনতা সৃষ্টি করা।' },
-              { num: '২', title: 'কৌতূহল ও অনুসন্ধিৎসা বৃদ্ধি', text: 'বিজ্ঞান বিষয়ে আগ্রহ, জানার কৌতূহল ও গভীর অনুসন্ধিৎসা বৃদ্ধি করা।' },
-              { num: '৩', title: 'হাতে-কলমে শেখার সুযোগ', text: 'মুখস্থনির্ভর শিক্ষার পরিবর্তে বিজ্ঞানাগারে সরাসরি হাতে-কলমে শেখার সুযোগ তৈরি করা।' },
-              { num: '৪', title: 'সৃজনশীলতা ও সমস্যা সমাধান', text: 'শিক্ষার্থীদের সৃজনশীলতা, উদ্ভাবনী চিন্তা ও বাস্তব সমস্যা সমাধানের দক্ষতা বৃদ্ধি করা।' },
-              { num: '৫', title: 'প্রযুক্তির ইতিবাচক ব্যবহার', text: 'বিজ্ঞান ও আধুনিক প্রযুক্তির ইতিবাচক ও কল্যাণমুখী ব্যবহার সম্পর্কে সঠিক ধারণা দেওয়া।' },
-              { num: '৬', title: 'পরিবেশ ও জীববৈচিত্র্য সংরক্ষণ', text: 'পরিবেশ, জলবায়ু পরিবর্তন, জীববৈচিত্র্য ও প্রাকৃতিক সম্পদ সংরক্ষণে সচেতনতা গড়ে তোলা।' },
-              { num: '৭', title: 'বিজ্ঞান মেলা ও অলিম্পিয়াড উপযোগী করা', text: 'বিজ্ঞান মেলা, অলিম্পিয়াড, কুইজ ও বিভিন্ন প্রতিযোগিতায় অংশগ্রহণের উপযোগী করে গড়ে তোলা।' },
-              { num: '৮', title: 'ভবিষ্যৎ বিজ্ঞানী ও গবেষক তৈরি', text: 'শিক্ষার্থীদের মাঝে ভবিষ্যৎ বিজ্ঞানী, গবেষক, প্রকৌশলী ও প্রযুক্তিবিদ হওয়ার আগ্রহ সৃষ্টি করা।' }
-            ].map(item => (
-              <div key={item.num} style={{
+            {objectives.map((item, idx) => (
+              <div key={item.id || idx} style={{
                 border: '1px solid #bbf7d0',
                 borderRadius: '8px',
                 padding: '14px',
@@ -3006,28 +3077,54 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 borderLeft: '5px solid #059669',
                 display: 'flex',
                 alignItems: 'flex-start',
+                justifyContent: 'space-between',
                 gap: '12px'
               }}>
-                <span style={{
-                  background: '#047857',
-                  color: '#ffffff',
-                  borderRadius: '50%',
-                  width: '26px',
-                  height: '26px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '12.5px',
-                  fontWeight: 900,
-                  flexShrink: 0
-                }}>
-                  {item.num}
-                </span>
-                <div>
-                  <b style={{ fontSize: '14px', color: '#047857' }}>{item.title}</b>
-                  <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#334155', lineHeight: '1.5' }}>
-                    {item.text}
-                  </p>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: 1 }}>
+                  <div style={{
+                    background: '#dcfce7',
+                    color: '#047857',
+                    borderRadius: '8px',
+                    width: '34px',
+                    height: '34px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '17px',
+                    fontWeight: 900,
+                    flexShrink: 0
+                  }}>
+                    {item.icon || '🔬'}
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ background: '#047857', color: '#ffffff', borderRadius: '12px', padding: '1px 8px', fontSize: '11px', fontWeight: 800 }}>
+                        লক্ষ্য {toBn(idx + 1)}
+                      </span>
+                      <b style={{ fontSize: '14px', color: '#047857' }}>{item.title}</b>
+                    </div>
+                    <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#334155', lineHeight: '1.5' }}>
+                      {item.text}
+                    </p>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    onClick={() => handleStartEditObjective(item)}
+                    style={{ background: '#ffffff', color: '#047857', border: '1px solid #86efac', padding: '4px 8px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                    title="সম্পাদনা করুন"
+                  >
+                    ✏️
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteObjective(item.id)}
+                    style={{ background: '#fef2f2', color: '#b91c1c', border: '1px solid #fca5a5', padding: '4px 8px', borderRadius: '5px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                    title="মুছে ফেলুন"
+                  >
+                    🗑️
+                  </button>
                 </div>
               </div>
             ))}
@@ -3112,7 +3209,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                   />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <b style={{ fontSize: '14.5px', color: '#0f172a', display: 'block' }}>{c.name}</b>
-                    <span style={{ fontSize: '12px', color: '#475569', display: 'block' }}>{c.designation}</span>
+                    <span style={{ fontSize: '12px', color: '#475569', display: 'block' }}>{formatTeacherDesignationForClub(c, activeTeachers)}</span>
                     <span style={{ fontSize: '12px', color: '#047857', fontWeight: 700, display: 'block', marginTop: '2px' }}>
                       {c.role}
                     </span>
@@ -3174,7 +3271,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                   >
                     {activeTeachers.map(t => (
                       <option key={t.id} value={t.id}>
-                        {t.name_bn || t.name} — {t.designation} ({t.subject || 'সাধারণ'})
+                        {t.name_bn || t.name} — {formatTeacherDesignationForClub(t, activeTeachers)}
                       </option>
                     ))}
                   </select>
@@ -3255,7 +3352,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                   />
                   <div>
                     <b style={{ fontSize: '14px', color: '#0f172a' }}>{panelData.judges?.chiefJudge?.name}</b>
-                    <div style={{ fontSize: '12px', color: '#475569' }}>{panelData.judges?.chiefJudge?.designation}</div>
+                    <div style={{ fontSize: '12px', color: '#475569' }}>{formatTeacherDesignationForClub(panelData.judges?.chiefJudge, activeTeachers)}</div>
                     <div style={{ fontSize: '11.5px', color: '#047857', fontWeight: 700 }}>সার্বিক মান ও ফাইনাল বিচার</div>
                   </div>
                 </div>
@@ -3268,7 +3365,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                   >
                     {activeTeachers.map(t => (
                       <option key={t.id || t.employee_id} value={t.id || t.employee_id}>
-                        {t.name_bn || t.name_en} — {t.designation || 'শিক্ষক'}
+                        {t.name_bn || t.name_en} — {formatTeacherDesignationForClub(t, activeTeachers)}
                       </option>
                     ))}
                   </select>
@@ -3283,7 +3380,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 background: '#f0fdf4'
               }}>
                 <span style={{ background: '#059669', color: '#ffffff', fontSize: '10.5px', fontWeight: 800, padding: '2px 8px', borderRadius: '12px' }}>
-                  বিচারক ১ (একাডেমিক মূল্যায়ন)
+                  ⚖️ {stripJudgeOrdinal(panelData.judges?.judge1?.role)}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
                   <img
@@ -3294,7 +3391,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                   />
                   <div>
                     <b style={{ fontSize: '14px', color: '#0f172a' }}>{panelData.judges?.judge1?.name}</b>
-                    <div style={{ fontSize: '12px', color: '#475569' }}>{panelData.judges?.judge1?.designation}</div>
+                    <div style={{ fontSize: '12px', color: '#475569' }}>{formatTeacherDesignationForClub(panelData.judges?.judge1, activeTeachers)}</div>
                     <div style={{ fontSize: '11.5px', color: '#059669', fontWeight: 700 }}>তাত্ত্বিক ও সৃজনশীলতা মূল্যায়ন</div>
                   </div>
                 </div>
@@ -3307,7 +3404,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                   >
                     {activeTeachers.map(t => (
                       <option key={t.id || t.employee_id} value={t.id || t.employee_id}>
-                        {t.name_bn || t.name_en} — {t.designation || 'শিক্ষক'}
+                        {t.name_bn || t.name_en} — {formatTeacherDesignationForClub(t, activeTeachers)}
                       </option>
                     ))}
                   </select>
@@ -3322,7 +3419,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 background: '#f0fdf4'
               }}>
                 <span style={{ background: '#059669', color: '#ffffff', fontSize: '10.5px', fontWeight: 800, padding: '2px 8px', borderRadius: '12px' }}>
-                  বিচারক ২ (ব্যবহারিক উদ্ভাবন)
+                  ⚖️ {stripJudgeOrdinal(panelData.judges?.judge2?.role)}
                 </span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '10px' }}>
                   <img
@@ -3333,7 +3430,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                   />
                   <div>
                     <b style={{ fontSize: '14px', color: '#0f172a' }}>{panelData.judges?.judge2?.name}</b>
-                    <div style={{ fontSize: '12px', color: '#475569' }}>{panelData.judges?.judge2?.designation}</div>
+                    <div style={{ fontSize: '12px', color: '#475569' }}>{formatTeacherDesignationForClub(panelData.judges?.judge2, activeTeachers)}</div>
                     <div style={{ fontSize: '11.5px', color: '#059669', fontWeight: 700 }}>ল্যাব কার্যকারিতা ও উপযোগিতা</div>
                   </div>
                 </div>
@@ -3346,7 +3443,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                   >
                     {activeTeachers.map(t => (
                       <option key={t.id || t.employee_id} value={t.id || t.employee_id}>
-                        {t.name_bn || t.name_en} — {t.designation || 'শিক্ষক'}
+                        {t.name_bn || t.name_en} — {formatTeacherDesignationForClub(t, activeTeachers)}
                       </option>
                     ))}
                   </select>
@@ -3409,11 +3506,8 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </div>
 
           {/* 7 Key Executive Posts */}
-          <h3 style={{ margin: '0 0 12px 0', fontSize: '15px', color: '#047857', fontWeight: 800 }}>
-            🎖️ মূল কার্যনির্বাহী পদাধিকারীবৃন্দ (৭ পদ):
-          </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', marginBottom: '24px' }}>
-            {[
+          {(() => {
+            const corePostDefs = [
               { key: 'president', role: 'সভাপতি', data: execData.posts?.president },
               { key: 'vice_president', role: 'সহ-সভাপতি', data: execData.posts?.vice_president },
               { key: 'general_secretary', role: 'সাধারণ সম্পাদক', data: execData.posts?.general_secretary },
@@ -3421,45 +3515,198 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
               { key: 'organizing_secretary', role: 'সাংগঠনিক সম্পাদক', data: execData.posts?.organizing_secretary },
               { key: 'publicity_secretary', role: 'প্রচার ও প্রকাশনা সম্পাদক', data: execData.posts?.publicity_secretary },
               { key: 'treasurer', role: 'অর্থ সম্পাদক', data: execData.posts?.treasurer }
-            ].map((p) => (
-              <div key={p.key} style={{
-                border: '1px solid #bbf7d0',
-                borderRadius: '8px',
-                padding: '12px 14px',
-                background: '#f0fdf4',
-                position: 'relative'
-              }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <span style={{ background: '#047857', color: '#ffffff', fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px' }}>
-                    {p.role}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleStartEditExecPost(p.key)}
-                    title="পদাধিকারী এডিট করুন"
-                    style={{ background: '#ffffff', border: '1px solid #bbf7d0', borderRadius: '4px', padding: '2px 6px', fontSize: '11px', cursor: 'pointer', color: '#047857' }}
-                  >
-                    ✏️ এডিট
-                  </button>
+            ];
+            const activeCorePosts = corePostDefs.filter(p => p.data && !p.data.isDeleted);
+            const removedCorePosts = corePostDefs.filter(p => !p.data || p.data.isDeleted);
+            return (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', margin: '0 0 12px 0' }}>
+                  <h3 style={{ margin: 0, fontSize: '15px', color: '#047857', fontWeight: 800 }}>
+                    🎖️ মূল কার্যনির্বাহী পদাধিকারীবৃন্দ ({toBn(activeCorePosts.length)} পদ — এডিট, ডিলিট ও শিক্ষার্থী নির্বাচন):
+                  </h3>
+                  {removedCorePosts.length > 0 && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      {removedCorePosts.map(rp => (
+                        <button
+                          key={rp.key}
+                          type="button"
+                          onClick={() => handleStartEditExecPost(rp.key)}
+                          style={{ background: '#dcfce7', color: '#166534', border: '1px solid #86efac', borderRadius: '6px', padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                        >
+                          ➕ {rp.role} যুক্ত করুন
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div style={{ marginTop: '8px' }}>
-                  <b style={{ fontSize: '14.5px', color: '#0f172a' }}>{p.data?.name || '—'}</b>
-                  <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
-                    শ্রেণি: <b>{p.data?.class || '—'}</b> • শাখা/বিভাগ: <b>{p.data?.section || '—'}</b> • রোল: <b>{toBn(p.data?.roll || '—')}</b>
-                  </div>
-                  <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
-                    📞 {p.data?.phone || '—'}
-                  </div>
+
+                {/* Inline Assign Core Executive Officer Box with Student Entry Picker */}
+                <div style={{
+                  background: '#f0fdf4',
+                  border: '1px solid #bbf7d0',
+                  borderRadius: '10px',
+                  padding: '16px',
+                  marginBottom: '16px'
+                }}>
+                  <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#047857', fontWeight: 800 }}>
+                    🎖️ মূল কার্যনির্বাহী পদাধিকারী নির্ধারণ / পরিবর্তন (শিক্ষার্থী এন্ট্রি তালিকা থেকে নির্বাচন বা সরাসরি যুক্ত করুন):
+                  </h4>
+                  <ClubStudentEntryPicker
+                    students={allStudents}
+                    accentColor="#047857"
+                    onSelect={(picked) => {
+                      setInlinePostName(picked.name);
+                      setInlinePostClass(picked.class);
+                      setInlinePostSection(picked.section);
+                      setInlinePostRoll(picked.roll);
+                      setInlinePostPhone(picked.phone);
+                    }}
+                  />
+                  <form onSubmit={handleAssignCorePostInline} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px', alignItems: 'flex-end' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>পদবী:</label>
+                      <select
+                        value={inlinePostKey}
+                        onChange={e => setInlinePostKey(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#fff' }}
+                      >
+                        {corePostDefs.map(cp => (
+                          <option key={cp.key} value={cp.key}>{cp.role}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শিক্ষার্থীর নাম:</label>
+                      <input
+                        type="text"
+                        required
+                        value={inlinePostName}
+                        onChange={e => setInlinePostName(e.target.value)}
+                        placeholder="শিক্ষার্থীর নাম"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শ্রেণি:</label>
+                      <select
+                        value={inlinePostClass}
+                        onChange={e => handleInlinePostClassChange(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                      >
+                        <option value="৬ষ্ঠ">৬ষ্ঠ শ্রেণি</option>
+                        <option value="৭ম">৭ম শ্রেণি</option>
+                        <option value="৮ম">৮ম শ্রেণি</option>
+                        <option value="৯ম">৯ম শ্রেণি</option>
+                        <option value="১০ম">১০ম শ্রেণি</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শাখা / বিভাগ:</label>
+                      <select
+                        value={inlinePostSection}
+                        onChange={e => setInlinePostSection(e.target.value)}
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', background: '#fff' }}
+                      >
+                        {getClubSectionOptionsForClass(inlinePostClass).map(opt => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>রোল নং:</label>
+                      <input
+                        type="text"
+                        value={inlinePostRoll}
+                        onChange={e => setInlinePostRoll(e.target.value)}
+                        placeholder="রোল"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>মোবাইল:</label>
+                      <input
+                        type="text"
+                        value={inlinePostPhone}
+                        onChange={e => setInlinePostPhone(e.target.value)}
+                        placeholder="017..."
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', boxSizing: 'border-box' }}
+                      />
+                    </div>
+                    <div>
+                      <button
+                        type="submit"
+                        style={{ width: '100%', background: '#047857', color: '#ffffff', border: 'none', padding: '9px 14px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer' }}
+                      >
+                        ✓ পদাধিকারী যুক্ত/আপডেট
+                      </button>
+                    </div>
+                  </form>
                 </div>
-              </div>
-            ))}
-          </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px', marginBottom: '24px' }}>
+                  {activeCorePosts.map((p) => (
+                    <div key={p.key} style={{
+                      border: '1px solid #bbf7d0',
+                      borderRadius: '8px',
+                      padding: '12px 14px',
+                      background: '#f0fdf4',
+                      position: 'relative'
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
+                        <span style={{ background: '#047857', color: '#ffffff', fontSize: '11px', fontWeight: 800, padding: '2px 8px', borderRadius: '4px' }}>
+                          {p.role}
+                        </span>
+                        <div style={{ display: 'flex', gap: '4px', flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditExecPost(p.key)}
+                            title="পদাধিকারী এডিট করুন"
+                            style={{ background: '#ffffff', border: '1px solid #bbf7d0', borderRadius: '4px', padding: '2px 7px', fontSize: '11px', fontWeight: 700, cursor: 'pointer', color: '#047857' }}
+                          >
+                            ✏️ এডিট
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteExecPost(p.key, p.role)}
+                            title="পদাধিকারী ডিলিট করুন"
+                            style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '4px', padding: '2px 7px', fontSize: '11px', fontWeight: 700, cursor: 'pointer', color: '#b91c1c' }}
+                          >
+                            🗑️ ডিলিট
+                          </button>
+                        </div>
+                      </div>
+                      <div style={{ marginTop: '8px' }}>
+                        <b style={{ fontSize: '14.5px', color: '#0f172a' }}>{p.data?.name || '—'}</b>
+                        <div style={{ fontSize: '12px', color: '#475569', marginTop: '2px' }}>
+                          শ্রেণি: <b>{p.data?.class || '—'}</b> • শাখা/বিভাগ: <b>{p.data?.section || '—'}</b> • রোল: <b>{toBn(p.data?.roll || '—')}</b>
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: '#64748b', marginTop: '2px' }}>
+                          📞 {p.data?.phone || '—'}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
 
           {/* General Executive Members */}
           <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '16px' }}>
             <h3 style={{ margin: '0 0 12px 0', fontSize: '15px', color: '#047857', fontWeight: 800 }}>
-              👥 কার্যনির্বাহী সদস্যবৃন্দ (একাধিক সদস্য যুক্তকরণ ও তালিকা):
+              👥 কার্যনির্বাহী সদস্যবৃন্দ (শিক্ষার্থী এন্ট্রি তালিকা থেকে নির্বাচন বা সরাসরি যুক্ত করুন):
             </h3>
+
+            <ClubStudentEntryPicker
+              students={allStudents}
+              accentColor="#047857"
+              onSelect={(picked) => {
+                setNewMemberName(picked.name);
+                setNewMemberClass(picked.class);
+                setNewMemberSection(picked.section);
+                setNewMemberRoll(picked.roll);
+              }}
+            />
 
             {/* Add Member Form with Class, Section/Department */}
             <form onSubmit={handleAddExecutiveMember} style={{
@@ -3784,7 +4031,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 ফিচার ৬
               </span>
               <h2 style={{ margin: '4px 0 0 0', fontSize: '20px', fontWeight: 900, color: '#047857' }}>
-                ⚡ বিজ্ঞান ক্লাবের নিয়মিত কার্যক্রম (১০টি নিয়মিত কার্যক্রম)
+                ⚡ গণিত ও বিজ্ঞান ক্লাবের নিয়মিত কার্যক্রম (১০টি নিয়মিত কার্যক্রম)
               </h2>
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -3970,23 +4217,63 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button
                 type="button"
-                onClick={handlePrintProgramsPad}
+                onClick={handlePrintQuarterlyPad}
                 style={{
                   background: '#f0fdf4',
                   color: '#047857',
                   border: '1.5px solid #86efac',
-                  padding: '7px 16px',
+                  padding: '7px 13px',
                   borderRadius: '6px',
-                  fontSize: '12.5px',
+                  fontSize: '12px',
                   fontWeight: 800,
                   cursor: 'pointer',
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '6px'
+                  gap: '5px'
                 }}
               >
                 <span>🖨️</span>
-                <span>বিদ্যালয়ের প্যাডে প্রিন্ট করুন</span>
+                <span>ত্রৈমাসিক পরিকল্পনা প্রিন্ট</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintMonthlyCalendarPad}
+                style={{
+                  background: '#ecfdf5',
+                  color: '#065f46',
+                  border: '1.5px solid #6ee7b7',
+                  padding: '7px 13px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                <span>🖨️</span>
+                <span>১২ মাসের ক্যালেন্ডার প্রিন্ট</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintProgramsPad}
+                style={{
+                  background: '#f8fafc',
+                  color: '#334155',
+                  border: '1.5px solid #cbd5e1',
+                  padding: '7px 13px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px'
+                }}
+              >
+                <span>🖨️</span>
+                <span>২ পাতায় পূর্ণাঙ্গ প্যাড প্রিন্ট</span>
               </button>
               <button
                 type="button"
@@ -4004,22 +4291,40 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
               <h3 style={{ margin: 0, fontSize: '15px', color: '#047857', fontWeight: 800 }}>
                 🎯 ত্রৈমাসিক কর্মপরিকল্পনা রোডম্যাপ (Quarterly Roadmap):
               </h3>
-              <button
-                type="button"
-                onClick={handleAddNewQuarter}
-                style={{
-                  background: '#f0fdf4',
-                  color: '#047857',
-                  border: '1px solid #86efac',
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: 800,
-                  cursor: 'pointer'
-                }}
-              >
-                ➕ নতুন ত্রৈমাসিক রোডম্যাপ যুক্ত করুন
-              </button>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handlePrintQuarterlyPad}
+                  style={{
+                    background: '#f0fdf4',
+                    color: '#047857',
+                    border: '1px solid #86efac',
+                    padding: '5px 12px',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer'
+                  }}
+                >
+                  🖨️ ত্রৈমাসিক পরিকল্পনা প্যাডে প্রিন্ট
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddNewQuarter}
+                  style={{
+                    background: '#f0fdf4',
+                    color: '#047857',
+                    border: '1px solid #86efac',
+                    padding: '5px 12px',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer'
+                  }}
+                >
+                  ➕ নতুন ত্রৈমাসিক রোডম্যাপ যুক্ত করুন
+                </button>
+              </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '12px' }}>
@@ -4085,22 +4390,40 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
               <h3 style={{ margin: 0, fontSize: '15px', color: '#047857', fontWeight: 800 }}>
                 🗓️ ১২ মাসের ধারাবাহিক অ্যাক্টিভিটি ক্যালেন্ডার:
               </h3>
-              <button
-                type="button"
-                onClick={handleAddNewMonth}
-                style={{
-                  background: '#f0fdf4',
-                  color: '#047857',
-                  border: '1px solid #86efac',
-                  padding: '5px 12px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: 800,
-                  cursor: 'pointer'
-                }}
-              >
-                ➕ নতুন মাসের কর্মসূচি যুক্ত করুন
-              </button>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={handlePrintMonthlyCalendarPad}
+                  style={{
+                    background: '#ecfdf5',
+                    color: '#065f46',
+                    border: '1px solid #6ee7b7',
+                    padding: '5px 12px',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer'
+                  }}
+                >
+                  🖨️ ১২ মাসের ক্যালেন্ডার প্যাডে প্রিন্ট
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAddNewMonth}
+                  style={{
+                    background: '#f0fdf4',
+                    color: '#047857',
+                    border: '1px solid #86efac',
+                    padding: '5px 12px',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    cursor: 'pointer'
+                  }}
+                >
+                  ➕ নতুন মাসের কর্মসূচি যুক্ত করুন
+                </button>
+              </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px' }}>
@@ -4227,7 +4550,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           </div>
 
           <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '16px', lineHeight: '1.6' }}>
-            বিজ্ঞান ক্লাবের স্বচ্ছতা, মেধার সমসুযোগ এবং ল্যাব নিরাপত্তা বজায় রাখার স্বার্থে সদস্য নির্বাচনের ক্ষেত্রে নিম্নোক্ত নীতিমালা অনুসরণ করা হয়:
+            গণিত ও বিজ্ঞান ক্লাবের স্বচ্ছতা, মেধার সমসুযোগ এবং ল্যাব নিরাপত্তা বজায় রাখার স্বার্থে সদস্য নির্বাচনের ক্ষেত্রে নিম্নোক্ত নীতিমালা অনুসরণ করা হয়:
           </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
@@ -4361,7 +4684,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
             marginBottom: '22px'
           }}>
             <h3 style={{ margin: '0 0 12px 0', fontSize: '16px', color: '#047857', fontWeight: 800 }}>
-              ✍️ নতুন বিজ্ঞান ক্লাব সদস্য আবেদন ফরম (Membership Form):
+              ✍️ নতুন গণিত ও বিজ্ঞান ক্লাব সদস্য আবেদন ফরম (Membership Form):
             </h3>
 
             <form onSubmit={handleSubmitMembershipForm}>
@@ -4518,7 +4841,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
               <h3 style={{ margin: 0, fontSize: '16px', color: '#047857', fontWeight: 800 }}>
-                📋 বিজ্ঞান ক্লাব সদস্য ডিরেক্টরি (মোট {toBn(memberships.length)} জন):
+                📋 গণিত ও বিজ্ঞান ক্লাব সদস্য ডিরেক্টরি (মোট {toBn(memberships.length)} জন):
               </h3>
 
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -5854,6 +6177,17 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
             </div>
 
             <form onSubmit={handleSaveExecPost}>
+              <ClubStudentEntryPicker
+                students={allStudents}
+                accentColor="#047857"
+                onSelect={(picked) => setExecEditForm({
+                  name: picked.name,
+                  class: picked.class,
+                  section: picked.section,
+                  roll: picked.roll,
+                  phone: picked.phone || execEditForm.phone
+                })}
+              />
               <div style={{ marginBottom: '12px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শিক্ষার্থীর নাম: *</label>
                 <input
@@ -5983,6 +6317,17 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
             </div>
 
             <form onSubmit={handleSaveMemberEdit}>
+              <ClubStudentEntryPicker
+                students={allStudents}
+                accentColor="#047857"
+                onSelect={(picked) => setMemberEditForm(prev => ({
+                  ...prev,
+                  name: picked.name,
+                  class: picked.class,
+                  section: picked.section,
+                  roll: picked.roll
+                }))}
+              />
               <div style={{ marginBottom: '12px' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>শিক্ষার্থীর নাম: *</label>
                 <input
@@ -6005,7 +6350,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                       setMemberEditForm({
                         ...memberEditForm,
                         class: cls,
-                        section: isNineOrTen ? 'বিজ্ঞান' : ' শাখা ক'
+                        section: isNineOrTen ? 'বিজ্ঞান' : 'শাখা ক'
                       });
                     }}
                     style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
@@ -6979,7 +7324,7 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
             <div style={{ textAlign: 'center', marginBottom: '14px' }}>
               <div style={{ fontSize: '40px', marginBottom: '4px' }}>🎉</div>
               <h3 style={{ margin: '0 0 4px 0', fontSize: '18px', color: '#047857', fontWeight: 900 }}>
-                বিজ্ঞান ক্লাব সদস্য আবেদন সফলভাবে গৃহীত হয়েছে!
+                গণিত ও বিজ্ঞান ক্লাব সদস্য আবেদন সফলভাবে গৃহীত হয়েছে!
               </h3>
               <p style={{ margin: 0, fontSize: '12.5px', color: '#64748b' }}>
                 আপনার ট্র্যাকিং আইডি নিচে দেওয়া হলো, এটি সংরক্ষণ করুন:
@@ -7138,6 +7483,98 @@ export function ScienceClubMasterSection({ teachers = [], initialTab = 'overview
                 বন্ধ করুন
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 14: EDIT / ADD OBJECTIVE */}
+      {/* ========================================================================= */}
+      {editingObjective && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(15, 23, 42, 0.65)',
+          zIndex: 100001,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '16px'
+        }}>
+          <div style={{
+            background: '#ffffff',
+            borderRadius: '12px',
+            maxWidth: '480px',
+            width: '100%',
+            padding: '24px',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.2)',
+            borderTop: '5px solid #047857'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
+              <h3 style={{ margin: 0, fontSize: '17px', color: '#047857', fontWeight: 900 }}>
+                {editingObjective.isNew ? '➕ নতুন লক্ষ্য ও উদ্দেশ্য যুক্ত করুন' : '✏️ লক্ষ্য ও উদ্দেশ্য সম্পাদনা'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingObjective(null)}
+                style={{ background: 'transparent', border: 'none', fontSize: '18px', cursor: 'pointer', color: '#64748b' }}
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleSaveObjectiveEdit}>
+              <div style={{ display: 'grid', gridTemplateColumns: '80px 1fr', gap: '10px', marginBottom: '12px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>আইকন:</label>
+                  <input
+                    type="text"
+                    value={objectiveEditForm.icon}
+                    onChange={e => setObjectiveEditForm({ ...objectiveEditForm, icon: e.target.value })}
+                    style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '15px', textAlign: 'center' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>লক্ষ্যের শিরোনাম: *</label>
+                  <input
+                    type="text"
+                    required
+                    value={objectiveEditForm.title}
+                    onChange={e => setObjectiveEditForm({ ...objectiveEditForm, title: e.target.value })}
+                    placeholder="যেমন: গণিত ও বিজ্ঞানে দক্ষতা"
+                    style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                  />
+                </div>
+              </div>
+              <div style={{ marginBottom: '16px' }}>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '4px' }}>বিস্তারিত বিবরণ: *</label>
+                <textarea
+                  rows="3"
+                  required
+                  value={objectiveEditForm.text}
+                  onChange={e => setObjectiveEditForm({ ...objectiveEditForm, text: e.target.value })}
+                  placeholder="লক্ষ্য ও উদ্দেশ্যের বিস্তারিত লিখুন..."
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setEditingObjective(null)}
+                  style={{ background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', padding: '8px 16px', borderRadius: '6px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  style={{ background: '#047857', color: '#ffffff', border: 'none', padding: '8px 18px', borderRadius: '6px', fontSize: '13px', fontWeight: 800, cursor: 'pointer' }}
+                >
+                  সংরক্ষণ করুন
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
