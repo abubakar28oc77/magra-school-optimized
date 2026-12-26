@@ -15,6 +15,7 @@ export const SYNC_KEYS = [
   'magra_finance_incomes',
   'magra_finance_expenses',
   'magra_finance_rates',
+  'magra_finance_custom_fee_heads',
   'magra_db_students',
   'magra_db_academic_years',
   'magra_db_student_year_archives',
@@ -195,6 +196,7 @@ const INSTANT_SYNC_KEYS = new Set([
   'magra_finance_deposits',
   'magra_finance_incomes',
   'magra_finance_rates',
+  'magra_finance_custom_fee_heads',
   'magra_db_students',
   'magra_db_marks'
 ]);

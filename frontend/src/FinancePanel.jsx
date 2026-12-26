@@ -1238,9 +1238,27 @@ export function FinancePanel({ sub, setSub }) {
             setClassRates(normalizeClassRates(JSON.parse(saved)));
           }
         } catch { }
+      } else if (k === 'magra_finance_custom_fee_heads') {
+        try {
+          const saved = localStorage.getItem('magra_finance_custom_fee_heads');
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) setCustomFeeHeads(parsed);
+          }
+        } catch { }
       }
     };
     const handleStorageRates = (e) => {
+      if (e && e.key === 'magra_finance_custom_fee_heads') {
+        try {
+          const saved = localStorage.getItem('magra_finance_custom_fee_heads');
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) setCustomFeeHeads(parsed);
+          }
+        } catch { }
+        return;
+      }
       if (e && e.key && e.key !== 'magra_finance_rates') return;
       try {
         const saved = localStorage.getItem('magra_finance_rates');
@@ -1562,20 +1580,136 @@ export function FinancePanel({ sub, setSub }) {
     setMonthlyRate(rate);
   }, [selectedStudent, selectedClass, classRates]);
 
-  // Fee categories toggles & amounts - COMPLETELY EDITABLE BY USER
-  const [feeHeads, setFeeHeads] = useState({
-    admission: { active: false, amount: '', label: 'ভর্তি ফি', placeholder: 'যেমন: ৫০০' },
-    late_fine: { active: false, amount: '', label: 'বিলম্ব ফি / জরিমানা', placeholder: 'যেমন: ২০ বা ৫০' },
-    session_dev: { active: false, amount: '', label: 'বার্ষিক চাঁদা / সেশন ফি', placeholder: 'যেমন: ৮০০' },
-    exam_fee: { active: false, amount: '', label: 'পরীক্ষার ফি', exam_name: 'অর্ধ-বার্ষিক পরীক্ষা', placeholder: 'যেমন: ৪০০' },
-    registration: { active: false, amount: '', label: 'রেজিষ্ট্রেশন ফি (৮ম/৯ম শ্রেণি)', placeholder: 'যেমন: ৩৫০' },
-    ssc_board_center: { active: false, amount: '', label: 'এসএসসি পরীক্ষার বোর্ড ও কেন্দ্র ফি', placeholder: 'যেমন: ১৯৫০' },
-    milad: { active: false, amount: '', label: 'বার্ষিক মিলাদ মাহফিল ও ধর্মীয় অনুষ্ঠান', placeholder: 'যেমন: ১০০' },
-    scout: { active: false, amount: '', label: 'স্কাউট ও গার্ল গাইড ফি', placeholder: 'যেমন: ১০০' },
-    testimonial: { active: false, amount: '', label: 'প্রশংসাপত্র ফি', placeholder: 'যেমন: ২০০' },
-    tc: { active: false, amount: '', label: 'ছাড়পত্র / টি.সি ফি', placeholder: 'যেমন: ৩০০' },
-    other: { active: false, amount: '', label: 'অন্যান্য ফি', note: '', placeholder: 'টাকা লিখুন' }
+  // Custom persistent fee heads (replaces generic 'অন্যান্য ফি')
+  const [customFeeHeads, setCustomFeeHeads] = useState(() => {
+    try {
+      const saved = localStorage.getItem('magra_finance_custom_fee_heads');
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.filter(h => h && h.id && h.label) : [];
+    } catch {
+      return [];
+    }
   });
+  const [newCustomFeeLabel, setNewCustomFeeLabel] = useState('');
+  const [newCustomFeeAmount, setNewCustomFeeAmount] = useState('');
+  const [customFeeMsg, setCustomFeeMsg] = useState('');
+  const newCustomFeeInputRef = useRef(null);
+
+  const persistCustomFeeHeads = (nextList) => {
+    setCustomFeeHeads(nextList);
+    try {
+      localStorage.setItem('magra_finance_custom_fee_heads', JSON.stringify(nextList));
+      pushKeyToCloud('magra_finance_custom_fee_heads', nextList);
+    } catch { }
+  };
+
+  // Fee categories toggles & amounts - COMPLETELY EDITABLE BY USER
+  const [feeHeads, setFeeHeads] = useState(() => {
+    const base = {
+      admission: { active: false, amount: '', label: 'ভর্তি ফি', placeholder: 'যেমন: ৫০০' },
+      late_fine: { active: false, amount: '', label: 'বিলম্ব ফি / জরিমানা', placeholder: 'যেমন: ২০ বা ৫০' },
+      session_dev: { active: false, amount: '', label: 'বার্ষিক চাঁদা / সেশন ফি', placeholder: 'যেমন: ৮০০' },
+      exam_fee: { active: false, amount: '', label: 'পরীক্ষার ফি', exam_name: 'অর্ধ-বার্ষিক পরীক্ষা', placeholder: 'যেমন: ৪০০' },
+      registration: { active: false, amount: '', label: 'রেজিষ্ট্রেশন ফি (৮ম/৯ম শ্রেণি)', placeholder: 'যেমন: ৩৫০' },
+      ssc_board_center: { active: false, amount: '', label: 'এসএসসি পরীক্ষার বোর্ড ও কেন্দ্র ফি', placeholder: 'যেমন: ১৯৫০' },
+      milad: { active: false, amount: '', label: 'বার্ষিক মিলাদ মাহফিল ও ধর্মীয় অনুষ্ঠান', placeholder: 'যেমন: ১০০' },
+      scout: { active: false, amount: '', label: 'স্কাউট ও গার্ল গাইড ফি', placeholder: 'যেমন: ১০০' },
+      testimonial: { active: false, amount: '', label: 'প্রশংসাপত্র ফি', placeholder: 'যেমন: ২০০' },
+      tc: { active: false, amount: '', label: 'ছাড়পত্র / টি.সি ফি', placeholder: 'যেমন: ৩০০' }
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem('magra_finance_custom_fee_heads') || '[]');
+      if (Array.isArray(saved)) {
+        saved.forEach(ch => {
+          if (ch && ch.id && ch.label) {
+            base[ch.id] = { active: false, amount: '', label: ch.label, placeholder: 'টাকা লিখুন', isCustom: true };
+          }
+        });
+      }
+    } catch { }
+    return base;
+  });
+
+  // Keep custom fee heads synced into feeHeads map
+  useEffect(() => {
+    setFeeHeads(prev => {
+      let changed = false;
+      const next = { ...prev };
+      const customIds = new Set(customFeeHeads.map(ch => ch.id));
+      customFeeHeads.forEach(ch => {
+        if (!next[ch.id]) {
+          next[ch.id] = { active: false, amount: '', label: ch.label, placeholder: 'টাকা লিখুন', isCustom: true };
+          changed = true;
+        } else if (next[ch.id].label !== ch.label) {
+          next[ch.id] = { ...next[ch.id], label: ch.label, isCustom: true };
+          changed = true;
+        }
+      });
+      Object.keys(next).forEach(k => {
+        if (next[k]?.isCustom && !customIds.has(k)) {
+          delete next[k];
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [customFeeHeads]);
+
+  const handleAddCustomFeeHead = () => {
+    const cleanLabel = String(newCustomFeeLabel || '').trim();
+    if (!cleanLabel) {
+      alert('অনুগ্রহ করে নতুন ফি খাতের নাম লিখুন।');
+      return;
+    }
+    const existingLabels = Object.values(feeHeads).map(h => String(h.label || '').trim().toLowerCase());
+    if (existingLabels.includes(cleanLabel.toLowerCase())) {
+      alert(`"${cleanLabel}" খাতটি ইতিমধ্যে তালিকায় রয়েছে।`);
+      return;
+    }
+    const newId = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const initAmt = newCustomFeeAmount !== '' && !isNaN(newCustomFeeAmount) && Number(newCustomFeeAmount) > 0
+      ? Number(newCustomFeeAmount)
+      : '';
+    const nextCustomList = [...customFeeHeads, { id: newId, label: cleanLabel }];
+    setFeeHeads(prev => ({
+      ...prev,
+      [newId]: {
+        active: initAmt !== '',
+        amount: initAmt,
+        label: cleanLabel,
+        placeholder: 'টাকা লিখুন',
+        isCustom: true
+      }
+    }));
+    persistCustomFeeHeads(nextCustomList);
+    setNewCustomFeeLabel('');
+    setNewCustomFeeAmount('');
+    setCustomFeeMsg(`✓ নতুন খাত "${cleanLabel}" সফলভাবে যুক্ত ও সংরক্ষিত হয়েছে!`);
+    setTimeout(() => setCustomFeeMsg(''), 3500);
+  };
+
+  const handleRenameCustomFeeHead = (ch) => {
+    const entered = window.prompt('খাতের নতুন নাম লিখুন:', ch.label);
+    if (!entered || !entered.trim()) return;
+    const clean = entered.trim();
+    const nextList = customFeeHeads.map(item => (item.id === ch.id ? { ...item, label: clean } : item));
+    setFeeHeads(prev => ({
+      ...prev,
+      [ch.id]: { ...(prev[ch.id] || { active: false, amount: '', isCustom: true }), label: clean }
+    }));
+    persistCustomFeeHeads(nextList);
+  };
+
+  const handleDeleteCustomFeeHead = (ch) => {
+    if (!window.confirm(`আপনি কি "${ch.label}" খাতটি তালিকা থেকে মুছে ফেলতে চান?`)) return;
+    const nextList = customFeeHeads.filter(item => item.id !== ch.id);
+    setFeeHeads(prev => {
+      const next = { ...prev };
+      delete next[ch.id];
+      return next;
+    });
+    persistCustomFeeHeads(nextList);
+  };
 
   // Toggle fee head active (auto-fill configured class rate if amount is empty)
   const toggleFeeHead = (key) => {
@@ -1632,8 +1766,7 @@ export function FinancePanel({ sub, setSub }) {
       milad: { ...prev.milad, amount: 100 },
       scout: { ...prev.scout, amount: 100 },
       testimonial: { ...prev.testimonial, amount: 200 },
-      tc: { ...prev.tc, amount: 300 },
-      other: { ...prev.other, amount: '' }
+      tc: { ...prev.tc, amount: 300 }
     }));
   };
 
@@ -1748,10 +1881,10 @@ export function FinancePanel({ sub, setSub }) {
       const amt = Number(h.amount) || 0;
       if (h.active && amt > 0) {
         items.push({
-          label: k === 'other' ? (h.note ? `অন্যান্য: ${h.note}` : 'অন্যান্য ফি') : (k === 'exam_fee' && h.exam_name ? `পরীক্ষার ফি (${h.exam_name})` : h.label),
+          label: k === 'exam_fee' && h.exam_name ? `পরীক্ষার ফি (${h.exam_name})` : h.label,
           amount: amt,
           is_free: false,
-          note: ''
+          note: h.isCustom ? 'নতুন যুক্তকৃত খাত' : ''
         });
       }
     });
@@ -5712,18 +5845,37 @@ export function FinancePanel({ sub, setSub }) {
                 <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#047857', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span>📋</span> ২. অন্যান্য প্রাতিষ্ঠানিক ফি ক্যাটাগরি (প্রযোজ্য ক্ষেত্রে টিক দিন ও ইচ্ছামতো টাকার অংক লিখুন)
                 </h3>
-                <button
-                  type="button"
-                  onClick={applySuggestedRates}
-                  style={{
-                    background: '#f0fdf4', border: '1px solid #86efac', color: '#047857',
-                    padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 700,
-                    cursor: 'pointer'
-                  }}
-                  title="প্রমিত ফি রেট স্বয়ংক্রিয়ভাবে ইনপুটে বসান"
-                >
-                  🔄 প্রমিত ফি বসান (Suggested Rates)
-                </button>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (newCustomFeeInputRef.current) {
+                        newCustomFeeInputRef.current.focus();
+                        newCustomFeeInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      }
+                    }}
+                    style={{
+                      background: '#047857', border: 'none', color: '#ffffff',
+                      padding: '4px 12px', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                    title="প্রয়োজন অনুযায়ী নতুন যেকোনো ফি খাত যুক্ত করুন"
+                  >
+                    ➕ নতুন খাত যুক্ত করুন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={applySuggestedRates}
+                    style={{
+                      background: '#f0fdf4', border: '1px solid #86efac', color: '#047857',
+                      padding: '4px 10px', borderRadius: '6px', fontSize: '11px', fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                    title="প্রমিত ফি রেট স্বয়ংক্রিয়ভাবে ইনপুটে বসান"
+                  >
+                    🔄 প্রমিত ফি বসান (Suggested Rates)
+                  </button>
+                </div>
               </div>
 
               <div style={{ fontSize: '11.5px', color: '#475569', marginBottom: '12px', background: '#f8fafc', padding: '6px 10px', borderRadius: '6px', border: '1px dashed #cbd5e1' }}>
@@ -5927,29 +6079,132 @@ export function FinancePanel({ sub, setSub }) {
                   </div>
                 </div>
 
-                {/* 11. অন্যান্য ফি */}
-                <div style={{ border: feeHeads.other.active ? '2px solid #047857' : '1px solid #cbd5e1', background: feeHeads.other.active ? '#f0fdf4' : '#fff', padding: '9px 12px', borderRadius: '8px', gridColumn: 'span 2', display: 'flex', gap: '10px', alignItems: 'center' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                    <input type="checkbox" checked={feeHeads.other.active} onChange={() => toggleFeeHead('other')} style={{ width: '17px', height: '17px', accentColor: '#047857' }} />
-                    <span>অন্যান্য ফি:</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="খাতের বিবরণ (যেমন: বিজ্ঞানাগার/আইসিটি/লাইব্রেরি চার্জ)"
-                    value={feeHeads.other.note}
-                    onChange={e => setFeeHeads(prev => ({ ...prev, other: { ...prev.other, note: e.target.value, active: e.target.value ? true : prev.other.active } }))}
-                    style={{ flex: 1, padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
-                  />
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#64748b' }}>৳</span>
+                {/* Dynamic Custom Fee Heads added by user */}
+                {customFeeHeads.map(ch => {
+                  const headState = feeHeads[ch.id] || { active: false, amount: '', label: ch.label };
+                  return (
+                    <div
+                      key={ch.id}
+                      style={{
+                        border: headState.active ? '2px solid #047857' : '1px solid #cbd5e1',
+                        background: headState.active ? '#f0fdf4' : '#fff',
+                        padding: '9px 12px',
+                        borderRadius: '8px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px'
+                      }}
+                    >
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13px', fontWeight: 700, flex: 1, minWidth: 0 }}>
+                        <input
+                          type="checkbox"
+                          checked={!!headState.active}
+                          onChange={() => toggleFeeHead(ch.id)}
+                          style={{ width: '17px', height: '17px', accentColor: '#047857', flexShrink: 0 }}
+                        />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={ch.label}>
+                          {ch.label}
+                        </span>
+                      </label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                        <button
+                          type="button"
+                          onClick={() => handleRenameCustomFeeHead(ch)}
+                          title="খাতের নাম সম্পাদনা করুন"
+                          style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '4px', padding: '2px 5px', fontSize: '11px', cursor: 'pointer' }}
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCustomFeeHead(ch)}
+                          title="খাতটি মুছে ফেলুন"
+                          style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', borderRadius: '4px', padding: '2px 5px', fontSize: '11px', cursor: 'pointer' }}
+                        >
+                          🗑️
+                        </button>
+                        <span style={{ fontSize: '13px', fontWeight: 700, color: '#64748b', marginLeft: '2px' }}>৳</span>
+                        <input
+                          type="number"
+                          placeholder="টাকা লিখুন"
+                          value={headState.amount}
+                          onChange={e => setFeeHeadAmount(ch.id, e.target.value)}
+                          style={{ width: '84px', padding: '6px 8px', borderRadius: '6px', border: headState.active ? '1.5px solid #047857' : '1px solid #cbd5e1', textAlign: 'right', fontWeight: 800, fontSize: '13px', background: '#fff' }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* 11. নতুন খাত যুক্ত করার ব্যবস্থা (Add New Custom Fee Head) */}
+                <div style={{
+                  border: '1.5px dashed #059669',
+                  background: '#f0fdf4',
+                  padding: '10px 14px',
+                  borderRadius: '8px',
+                  gridColumn: '1 / -1',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px'
+                }}>
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 800, color: '#065f46', whiteSpace: 'nowrap' }}>
+                      ➕ নতুন খাত যুক্ত করুন:
+                    </span>
                     <input
-                      type="number"
-                      placeholder="টাকা"
-                      value={feeHeads.other.amount}
-                      onChange={e => setFeeHeadAmount('other', e.target.value)}
-                      style={{ width: '95px', padding: '6px 8px', borderRadius: '6px', border: feeHeads.other.active ? '1.5px solid #047857' : '1px solid #cbd5e1', textAlign: 'right', fontWeight: 800, fontSize: '13px', background: '#fff' }}
+                      ref={newCustomFeeInputRef}
+                      type="text"
+                      placeholder="নতুন খাতের নাম লিখুন (যেমন: বিজ্ঞানাগার চার্জ, আইসিটি ফি, লাইব্রেরি ফি, শিক্ষা সফর)"
+                      value={newCustomFeeLabel}
+                      onChange={e => setNewCustomFeeLabel(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAddCustomFeeHead();
+                        }
+                      }}
+                      style={{ flex: '1 1 260px', padding: '7px 10px', borderRadius: '6px', border: '1px solid #86efac', fontSize: '12.5px', background: '#ffffff' }}
                     />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: 700, color: '#065f46' }}>৳</span>
+                      <input
+                        type="number"
+                        placeholder="টাকা (ঐচ্ছিক)"
+                        value={newCustomFeeAmount}
+                        onChange={e => setNewCustomFeeAmount(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddCustomFeeHead();
+                          }
+                        }}
+                        style={{ width: '110px', padding: '7px 8px', borderRadius: '6px', border: '1px solid #86efac', textAlign: 'right', fontWeight: 800, fontSize: '13px', background: '#ffffff' }}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleAddCustomFeeHead}
+                      style={{
+                        background: '#047857',
+                        color: '#ffffff',
+                        border: 'none',
+                        padding: '8px 16px',
+                        borderRadius: '6px',
+                        fontSize: '12.5px',
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      ➕ খাত যুক্ত করুন
+                    </button>
                   </div>
+                  {customFeeMsg && (
+                    <div style={{ fontSize: '12px', fontWeight: 700, color: '#166534' }}>
+                      {customFeeMsg}
+                    </div>
+                  )}
                 </div>
 
               </div>
