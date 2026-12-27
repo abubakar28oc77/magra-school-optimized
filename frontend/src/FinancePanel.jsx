@@ -6509,6 +6509,8 @@ export function FinancePanel({ sub, setSub }) {
           isCoAdmin={isCoAdmin}
           assignedClass={assignedClass}
           classTeachers={classTeachers}
+          classRates={classRates}
+          customFeeHeads={customFeeHeads}
           schoolInfo={MOCK_SCHOOL}
           onCollectForStudent={handleCollectForStudent}
           getStudentDepartment={getStudentDepartment}

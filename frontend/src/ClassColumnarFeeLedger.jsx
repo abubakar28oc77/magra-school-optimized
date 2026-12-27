@@ -5,11 +5,13 @@ import {
   LEDGER_MONTHS,
   toBnNum,
   formatMoneyBn,
+  parseRollNum,
   normClassDigit,
   getClassOrdinalBn,
   formatShortDateBn,
   formatFullDateBn,
   doesReceiptMatchStudent,
+  isPreviousDueLineItem,
   buildStudentColumnarRow
 } from './feeLedgerUtils';
 
@@ -21,15 +23,21 @@ export function ClassColumnarFeeLedger({
   isCoAdmin = false,
   assignedClass = null,
   classTeachers = {},
+  classRates = {},
+  customFeeHeads = [],
   schoolInfo = {},
   onCollectForStudent,
   getStudentDepartment
 }) {
+  const [viewMode, setViewMode] = useState('columnar'); // 'columnar' (সকল শিক্ষার্থী) | 'single' (একক শিক্ষার্থী ভিত্তিক)
   const [ledgerClass, setLedgerClass] = useState(() => assignedClass || '8');
   const [ledgerGroup, setLedgerGroup] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'paid' | 'due' | 'unpaid'
   const [activeTimelineStudentKey, setActiveTimelineStudentKey] = useState(null);
+  const [singleStudentKey, setSingleStudentKey] = useState('');
+  const [rollSearchInput, setRollSearchInput] = useState('');
+  const [rollSearchFeedback, setRollSearchFeedback] = useState(null);
 
   useEffect(() => {
     if (assignedClass) {
@@ -130,6 +138,176 @@ export function ClassColumnarFeeLedger({
     if (!activeTimelineStudentKey) return null;
     return allRowsForClass.find(r => (r.student.student_id || r.student.id || `${r.rollNum}`) === activeTimelineStudentKey) || null;
   }, [allRowsForClass, activeTimelineStudentKey]);
+
+  const getRowStuKey = (row) => {
+    if (!row?.student) return '';
+    return String(row.student.student_id || row.student.id || `${row.rollNum}`);
+  };
+
+  useEffect(() => {
+    if (allRowsForClass.length === 0) {
+      setSingleStudentKey('');
+      return;
+    }
+    const exists = allRowsForClass.some(r => getRowStuKey(r) === singleStudentKey);
+    if (!exists) {
+      setSingleStudentKey(getRowStuKey(allRowsForClass[0]));
+    }
+  }, [allRowsForClass, singleStudentKey]);
+
+  const selectedSingleRow = useMemo(() => {
+    if (!allRowsForClass.length) return null;
+    return allRowsForClass.find(r => getRowStuKey(r) === singleStudentKey) || allRowsForClass[0];
+  }, [allRowsForClass, singleStudentKey]);
+
+  const selectedSingleIndex = useMemo(() => {
+    if (!selectedSingleRow) return -1;
+    const k = getRowStuKey(selectedSingleRow);
+    return allRowsForClass.findIndex(r => getRowStuKey(r) === k);
+  }, [allRowsForClass, selectedSingleRow]);
+
+  const handleSearchRollInLedger = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const q = String(rollSearchInput || '').trim();
+    if (!q) {
+      setRollSearchFeedback({ type: 'error', text: 'দয়া করে শিক্ষার্থীর রোল নম্বর লিখুন (যেমন: ১ বা 1)।' });
+      return;
+    }
+    const targetRoll = parseRollNum(q);
+    let found = targetRoll !== null ? allRowsForClass.find(r => r.rollNum === targetRoll) : null;
+    if (!found) {
+      const qLow = q.toLowerCase();
+      found = allRowsForClass.find(r =>
+        String(r.student.student_id || '').toLowerCase() === qLow ||
+        String(r.student.name_bn || r.student.name || '').toLowerCase().includes(qLow)
+      );
+    }
+    if (found) {
+      setSingleStudentKey(getRowStuKey(found));
+      setViewMode('single');
+      setRollSearchFeedback({
+        type: 'success',
+        text: `✓ পাওয়া গেছে: ${found.student.name_bn || found.student.name} (${getClassOrdinalBn(ledgerClass)} শ্রেণি, রোল: ${toBnNum(found.rollNum)})`
+      });
+    } else {
+      setRollSearchFeedback({
+        type: 'error',
+        text: `⚠️ ${getClassOrdinalBn(ledgerClass)} শ্রেণিতে রোল/তথ্য "${toBnNum(q)}"-এর কোনো শিক্ষার্থী পাওয়া যায়নি।`
+      });
+    }
+  };
+
+  // Head-wise Paid vs Pending breakdown for selected single student
+  const singleStudentHeadBreakdown = useMemo(() => {
+    if (!selectedSingleRow) return { paidHeads: [], pendingHeads: [], paidMonths: [], unpaidMonths: [], expectedTuitionRate: 200 };
+    const cls = normClassDigit(selectedSingleRow.student.class_name || ledgerClass) || '8';
+    const rConfig = classRates?.[cls] || {};
+    const expectedTuitionRate = Number(rConfig.tuition) || (cls === '6' || cls === '7' ? 150 : cls === '8' ? 200 : 250);
+    const isFreeStu = Boolean(
+      selectedSingleRow.student.stipend_status === 'active' ||
+      selectedSingleRow.student.is_stipend ||
+      selectedSingleRow.student.scholarship ||
+      selectedSingleRow.student.is_scholarship
+    );
+
+    const standardHeads = [
+      { id: 'tuition', label: 'মাসিক বেতন (টিউশন ফি)', match: (n, c) => c.includes('বেতন') || n.includes('মাসিক বেতন'), expectedRate: isFreeStu ? 0 : expectedTuitionRate * 12 },
+      { id: 'admission', label: 'ভর্তি ফি', match: (n) => n.includes('ভর্তি'), expectedRate: Number(rConfig.admission) || 0 },
+      { id: 'session_dev', label: 'বার্ষিক চাঁদা / সেশন ফি', match: (n, c) => c.includes('সেশন') || n.includes('সেশন') || n.includes('চাঁদা'), expectedRate: Number(rConfig.session) || 0 },
+      { id: 'exam_fee', label: 'পরীক্ষার ফি', match: (n, c) => (c.includes('পরীক্ষা') || n.includes('পরীক্ষা')) && !n.includes('বোর্ড'), expectedRate: Number(rConfig.exam) || 0 }
+    ];
+    if (cls === '8' || cls === '9') {
+      standardHeads.push({ id: 'registration', label: 'রেজিষ্ট্রেশন ফি', match: (n) => n.includes('রেজিষ্ট্রেশন') || n.includes('রেজিস্ট্রেশন'), expectedRate: Number(rConfig.registration) || 0 });
+    }
+    if (cls === '10') {
+      standardHeads.push({ id: 'ssc_board_center', label: 'এসএসসি বোর্ড ও কেন্দ্র ফি', match: (n) => n.includes('এসএসসি') || n.includes('বোর্ড ও কেন্দ্র'), expectedRate: Number(rConfig.ssc_fee) || 0 });
+    }
+    standardHeads.push(
+      { id: 'late_fine', label: 'বিলম্ব ফি / জরিমানা', match: (n, c) => c.includes('জরিমানা') || n.includes('জরিমানা') || n.includes('বিলম্ব'), expectedRate: 0 },
+      { id: 'milad', label: 'বার্ষিক মিলাদ মাহফিল', match: (n) => n.includes('মিলাদ'), expectedRate: 0 },
+      { id: 'scout', label: 'স্কাউট ও গার্ল গাইড ফি', match: (n) => n.includes('স্কাউট'), expectedRate: 0 },
+      { id: 'testimonial', label: 'প্রশংসাপত্র ফি', match: (n) => n.includes('প্রশংসাপত্র'), expectedRate: 0 },
+      { id: 'tc', label: 'ছাড়পত্র / টি.সি ফি', match: (n) => n.includes('ছাড়পত্র') || n.includes('টি.সি'), expectedRate: 0 }
+    );
+    (customFeeHeads || []).forEach(ch => {
+      if (ch && ch.label) {
+        standardHeads.push({
+          id: ch.id,
+          label: ch.label,
+          match: (n) => n.includes(String(ch.label).trim().toLowerCase()),
+          expectedRate: 0
+        });
+      }
+    });
+
+    const headBucketMap = new Map();
+    standardHeads.forEach(h => {
+      headBucketMap.set(h.id, {
+        id: h.id,
+        label: h.label,
+        totalAmount: 0,
+        expectedRate: h.expectedRate,
+        entries: []
+      });
+    });
+
+    (selectedSingleRow.timeline || []).forEach(tx => {
+      (tx.items || []).forEach(it => {
+        if (isPreviousDueLineItem(it)) return;
+        const itemLabel = String(it.name || it.label || 'অন্যান্য ফি').trim();
+        const itemLow = itemLabel.toLowerCase();
+        const catLow = String(it.category || '').toLowerCase();
+        const amt = Number(it.original_amount ?? it.amount) || 0;
+
+        let matchedDef = standardHeads.find(h => h.match(itemLow, catLow));
+        if (!matchedDef) {
+          const customKey = `extra::${itemLow}`;
+          if (!headBucketMap.has(customKey)) {
+            headBucketMap.set(customKey, {
+              id: customKey,
+              label: itemLabel,
+              totalAmount: 0,
+              expectedRate: 0,
+              entries: []
+            });
+          }
+          matchedDef = { id: customKey };
+        }
+        const bucket = headBucketMap.get(matchedDef.id);
+        bucket.totalAmount += amt;
+        bucket.entries.push({
+          date: tx.date,
+          receiptNo: tx.receipt_no,
+          method: tx.methodBn,
+          amount: amt,
+          itemLabel,
+          isPartial: (Number(tx.due_amount) || 0) > 0
+        });
+      });
+    });
+
+    const paidHeads = [];
+    const pendingHeads = [];
+    headBucketMap.forEach(b => {
+      if (b.entries.length > 0 || b.totalAmount > 0) {
+        paidHeads.push(b);
+      } else if (b.expectedRate > 0 && b.id !== 'tuition') {
+        pendingHeads.push(b);
+      }
+    });
+
+    const paidMonths = [];
+    const unpaidMonths = [];
+    selectedSingleRow.months.forEach((m, idx) => {
+      if (m.hasPaid) {
+        paidMonths.push({ monthName: LEDGER_MONTHS[idx], shortName: LEDGER_MONTH_SHORT[idx], ...m });
+      } else {
+        unpaidMonths.push({ monthName: LEDGER_MONTHS[idx], shortName: LEDGER_MONTH_SHORT[idx], expectedRate: isFreeStu ? 0 : expectedTuitionRate, isFreeStu });
+      }
+    });
+
+    return { paidHeads, pendingHeads, paidMonths, unpaidMonths, expectedTuitionRate, isFreeStu };
+  }, [selectedSingleRow, ledgerClass, classRates, customFeeHeads]);
 
   const resolvedClassTeacher = useMemo(() => {
     const ct = classTeachers?.[ledgerClass];
@@ -404,18 +582,114 @@ export function ClassColumnarFeeLedger({
               প্রতি শিক্ষার্থীর সারা বছরের ১২ মাসের আদায়, তারিখ, মাধ্যম, অন্যান্য খাত এবং পূর্বের বকেয়া ও পরবর্তী আদায় একনজরে দেখুন।
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handlePrintColumnarRegister}
-            style={{
-              background: '#047857', color: '#ffffff', border: 'none',
-              padding: '8px 16px', borderRadius: '8px', fontSize: '12.5px', fontWeight: 800,
-              cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px'
-            }}
-          >
-            🖨️ কলামনার খাতা প্রিন্ট / PDF
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <button
+              type="button"
+              onClick={() => setViewMode('columnar')}
+              style={{
+                background: viewMode === 'columnar' ? '#047857' : '#f1f5f9',
+                color: viewMode === 'columnar' ? '#ffffff' : '#334155',
+                border: viewMode === 'columnar' ? '1.5px solid #047857' : '1px solid #cbd5e1',
+                padding: '7px 14px', borderRadius: '8px', fontSize: '12.5px', fontWeight: 800,
+                cursor: 'pointer'
+              }}
+            >
+              📊 সকল শিক্ষার্থী (কলামনার)
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('single')}
+              style={{
+                background: viewMode === 'single' ? '#0284c7' : '#eff6ff',
+                color: viewMode === 'single' ? '#ffffff' : '#0369a1',
+                border: viewMode === 'single' ? '1.5px solid #0284c7' : '1px solid #93c5fd',
+                padding: '7px 14px', borderRadius: '8px', fontSize: '12.5px', fontWeight: 800,
+                cursor: 'pointer'
+              }}
+            >
+              👤 একক শিক্ষার্থী হিসাব (রোল সার্চ)
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintColumnarRegister}
+              style={{
+                background: '#065f46', color: '#ffffff', border: 'none',
+                padding: '8px 16px', borderRadius: '8px', fontSize: '12.5px', fontWeight: 800,
+                cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px'
+              }}
+            >
+              🖨️ কলামনার খাতা প্রিন্ট / PDF
+            </button>
+          </div>
         </div>
+
+        {/* Dedicated Roll Number Search Bar (Works like Fee Collection & Opens Single-Student Page) */}
+        <form
+          onSubmit={handleSearchRollInLedger}
+          style={{
+            background: '#f0fdf4',
+            border: '1.5px solid #86efac',
+            borderRadius: '10px',
+            padding: '10px 14px',
+            marginBottom: '12px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '8px',
+            alignItems: 'center',
+            justifyContent: 'space-between'
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', flex: 1 }}>
+            <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#065f46', whiteSpace: 'nowrap' }}>
+              🔍 রোল নম্বর দিয়ে একক শিক্ষার্থীর জমা ও বাকি দেখুন:
+            </span>
+            <input
+              type="text"
+              value={rollSearchInput}
+              onChange={e => setRollSearchInput(e.target.value)}
+              placeholder={`রোল লিখুন (${getClassOrdinalBn(ledgerClass)} শ্রেণি, যেমন: ১ বা 1)`}
+              style={{ padding: '6px 12px', borderRadius: '6px', border: '1.5px solid #059669', fontSize: '12.5px', fontWeight: 700, minWidth: '210px', background: '#ffffff' }}
+            />
+            <button
+              type="submit"
+              style={{
+                background: '#047857', color: '#ffffff', border: 'none',
+                padding: '7px 14px', borderRadius: '6px', fontSize: '12.5px', fontWeight: 800, cursor: 'pointer'
+              }}
+            >
+              🔍 রোল খুঁজুন
+            </button>
+            <select
+              value={selectedSingleRow ? getRowStuKey(selectedSingleRow) : ''}
+              onChange={e => {
+                setSingleStudentKey(e.target.value);
+                setViewMode('single');
+                setRollSearchFeedback(null);
+              }}
+              aria-label="একক শিক্ষার্থী তালিকা"
+              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 700, background: '#ffffff', minWidth: '210px' }}
+            >
+              {allRowsForClass.map(r => {
+                const k = getRowStuKey(r);
+                return (
+                  <option key={k} value={k}>
+                    রোল {toBnNum(r.rollNum)} — {r.student.name_bn || r.student.name}
+                    {r.balanceDue > 0 ? ` (বকেয়া: ${formatMoneyBn(r.balanceDue)})` : r.totalPaid > 0 ? ` (জমা: ${formatMoneyBn(r.totalPaid)})` : ''}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+          {rollSearchFeedback && (
+            <div style={{
+              fontSize: '12px',
+              fontWeight: 700,
+              color: rollSearchFeedback.type === 'success' ? '#047857' : '#dc2626'
+            }}>
+              {rollSearchFeedback.text}
+            </div>
+          )}
+        </form>
 
         {/* Class Buttons & Filters */}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -469,54 +743,387 @@ export function ClassColumnarFeeLedger({
               </select>
             )}
 
-            <select
-              value={statusFilter}
-              onChange={e => setStatusFilter(e.target.value)}
-              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 600 }}
-            >
-              <option value="all">সকল শিক্ষার্থী ({toBnNum(allRowsForClass.length)})</option>
-              <option value="paid">আদায় হয়েছে ({toBnNum(allRowsForClass.filter(r => r.totalPaid > 0).length)})</option>
-              <option value="due">বকেয়া আছে ({toBnNum(allRowsForClass.filter(r => r.balanceDue > 0).length)})</option>
-              <option value="unpaid">কোনো আদায় নেই ({toBnNum(allRowsForClass.filter(r => r.receiptCount === 0).length)})</option>
-            </select>
+            {viewMode === 'columnar' && (
+              <>
+                <select
+                  value={statusFilter}
+                  onChange={e => setStatusFilter(e.target.value)}
+                  style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 600 }}
+                >
+                  <option value="all">সকল শিক্ষার্থী ({toBnNum(allRowsForClass.length)})</option>
+                  <option value="paid">আদায় হয়েছে ({toBnNum(allRowsForClass.filter(r => r.totalPaid > 0).length)})</option>
+                  <option value="due">বকেয়া আছে ({toBnNum(allRowsForClass.filter(r => r.balanceDue > 0).length)})</option>
+                  <option value="unpaid">কোনো আদায় নেই ({toBnNum(allRowsForClass.filter(r => r.receiptCount === 0).length)})</option>
+                </select>
 
-            <input
-              type="text"
-              placeholder="🔍 নাম বা রোল লিখুন..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', minWidth: '185px' }}
-            />
+                <input
+                  type="text"
+                  placeholder="🔍 নাম বা রোল লিখুন..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  style={{ padding: '6px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', minWidth: '185px' }}
+                />
+              </>
+            )}
           </div>
         </div>
 
         {/* Summary Strip */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
-          gap: '10px',
-          marginTop: '14px'
-        }}>
-          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px' }}>
-            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>শিক্ষার্থী সংখ্যা</div>
-            <div style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a' }}>{toBnNum(summary.count)} জন</div>
+        {viewMode === 'columnar' && (
+          <div style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+            gap: '10px',
+            marginTop: '14px'
+          }}>
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px' }}>
+              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>শিক্ষার্থী সংখ্যা</div>
+              <div style={{ fontSize: '18px', fontWeight: 900, color: '#0f172a' }}>{toBnNum(summary.count)} জন</div>
+            </div>
+            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px' }}>
+              <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>মোট ধার্য (নিট বিল)</div>
+              <div style={{ fontSize: '18px', fontWeight: 900, color: '#1e293b' }}>{formatMoneyBn(summary.totalNetOwnCharge)}</div>
+            </div>
+            <div style={{ background: '#ecfdf5', border: '1px solid #86efac', borderRadius: '8px', padding: '10px 12px' }}>
+              <div style={{ fontSize: '11px', color: '#065f46', fontWeight: 700 }}>সর্বমোট আদায়কৃত</div>
+              <div style={{ fontSize: '18px', fontWeight: 900, color: '#047857' }}>{formatMoneyBn(summary.totalPaid)}</div>
+            </div>
+            <div style={{ background: summary.totalDue > 0 ? '#fef2f2' : '#f0fdf4', border: `1px solid ${summary.totalDue > 0 ? '#fca5a5' : '#86efac'}`, borderRadius: '8px', padding: '10px 12px' }}>
+              <div style={{ fontSize: '11px', color: summary.totalDue > 0 ? '#991b1b' : '#166534', fontWeight: 700 }}>অবশিষ্ট মোট বকেয়া</div>
+              <div style={{ fontSize: '18px', fontWeight: 900, color: summary.totalDue > 0 ? '#dc2626' : '#16a34a' }}>{formatMoneyBn(summary.totalDue)}</div>
+            </div>
           </div>
-          <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '10px 12px' }}>
-            <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>মোট ধার্য (নিট বিল)</div>
-            <div style={{ fontSize: '18px', fontWeight: 900, color: '#1e293b' }}>{formatMoneyBn(summary.totalNetOwnCharge)}</div>
-          </div>
-          <div style={{ background: '#ecfdf5', border: '1px solid #86efac', borderRadius: '8px', padding: '10px 12px' }}>
-            <div style={{ fontSize: '11px', color: '#065f46', fontWeight: 700 }}>সর্বমোট আদায়কৃত</div>
-            <div style={{ fontSize: '18px', fontWeight: 900, color: '#047857' }}>{formatMoneyBn(summary.totalPaid)}</div>
-          </div>
-          <div style={{ background: summary.totalDue > 0 ? '#fef2f2' : '#f0fdf4', border: `1px solid ${summary.totalDue > 0 ? '#fca5a5' : '#86efac'}`, borderRadius: '8px', padding: '10px 12px' }}>
-            <div style={{ fontSize: '11px', color: summary.totalDue > 0 ? '#991b1b' : '#166534', fontWeight: 700 }}>অবশিষ্ট মোট বকেয়া</div>
-            <div style={{ fontSize: '18px', fontWeight: 900, color: summary.totalDue > 0 ? '#dc2626' : '#16a34a' }}>{formatMoneyBn(summary.totalDue)}</div>
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* Columnar 12-Month Table */}
+      {/* ========================================================= */}
+      {/* VIEW A: SINGLE STUDENT ACCOUNT PAGE (ONE-BY-ONE)          */}
+      {/* ========================================================= */}
+      {viewMode === 'single' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {!selectedSingleRow ? (
+            <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #cbd5e1', padding: '32px', textAlign: 'center', color: '#64748b', fontWeight: 700 }}>
+              নির্বাচিত শ্রেণিতে কোনো শিক্ষার্থী পাওয়া যায়নি।
+            </div>
+          ) : (
+            <>
+              {/* Student Profile & Balance Header */}
+              <div style={{
+                background: '#ffffff',
+                borderRadius: '12px',
+                border: '1.5px solid #059669',
+                padding: '18px 20px',
+                boxShadow: '0 3px 10px rgba(4,120,87,0.08)'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span style={{ background: '#047857', color: '#fff', padding: '2px 9px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 }}>
+                        রোল: {toBnNum(selectedSingleRow.rollNum)}
+                      </span>
+                      <h3 style={{ margin: 0, fontSize: '19px', fontWeight: 900, color: '#0f172a' }}>
+                        {selectedSingleRow.student.name_bn || selectedSingleRow.student.name}
+                      </h3>
+                      {singleStudentHeadBreakdown.isFreeStu && (
+                        <span style={{ background: '#dcfce7', color: '#166534', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 800 }}>
+                          🎁 উপবৃত্তি/বৃত্তি প্রাপ্ত (মাসিক বেতন ফ্রি)
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: '#475569', marginTop: '4px' }}>
+                      শ্রেণি: <b>{getClassOrdinalBn(selectedSingleRow.student.class_name)}</b> •
+                      আইডি: <b>{selectedSingleRow.student.student_id || selectedSingleRow.student.id}</b> •
+                      পিতা/অভিভাবক: <b>{selectedSingleRow.student.guardian_name_bn || selectedSingleRow.student.father_name || selectedSingleRow.student.father_name_bn || '—'}</b>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <button
+                      type="button"
+                      disabled={selectedSingleIndex <= 0}
+                      onClick={() => {
+                        if (selectedSingleIndex > 0) {
+                          setSingleStudentKey(getRowStuKey(allRowsForClass[selectedSingleIndex - 1]));
+                          setRollSearchFeedback(null);
+                        }
+                      }}
+                      style={{
+                        background: '#f8fafc', border: '1px solid #cbd5e1', color: selectedSingleIndex <= 0 ? '#94a3b8' : '#334155',
+                        padding: '6px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 700,
+                        cursor: selectedSingleIndex <= 0 ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      ◀ পূর্ববর্তী রোল
+                    </button>
+                    <button
+                      type="button"
+                      disabled={selectedSingleIndex < 0 || selectedSingleIndex >= allRowsForClass.length - 1}
+                      onClick={() => {
+                        if (selectedSingleIndex >= 0 && selectedSingleIndex < allRowsForClass.length - 1) {
+                          setSingleStudentKey(getRowStuKey(allRowsForClass[selectedSingleIndex + 1]));
+                          setRollSearchFeedback(null);
+                        }
+                      }}
+                      style={{
+                        background: '#f8fafc', border: '1px solid #cbd5e1', color: (selectedSingleIndex < 0 || selectedSingleIndex >= allRowsForClass.length - 1) ? '#94a3b8' : '#334155',
+                        padding: '6px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 700,
+                        cursor: (selectedSingleIndex < 0 || selectedSingleIndex >= allRowsForClass.length - 1) ? 'not-allowed' : 'pointer'
+                      }}
+                    >
+                      ▶ পরবর্তী রোল
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePrintSingleStudentLedger(selectedSingleRow)}
+                      style={{ background: '#0f766e', color: '#fff', border: 'none', padding: '7px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      🖨️ একক হিসাব প্রিন্ট
+                    </button>
+                    {onCollectForStudent && (
+                      <button
+                        type="button"
+                        onClick={() => onCollectForStudent(selectedSingleRow.student)}
+                        style={{
+                          background: selectedSingleRow.balanceDue > 0 ? '#dc2626' : '#047857',
+                          color: '#fff', border: 'none', padding: '7px 14px', borderRadius: '6px',
+                          fontSize: '12px', fontWeight: 800, cursor: 'pointer'
+                        }}
+                      >
+                        {selectedSingleRow.balanceDue > 0 ? `💰 বকেয়া (${formatMoneyBn(selectedSingleRow.balanceDue)}) ও নতুন ফি আদায়` : '➕ এই শিক্ষার্থীর ফি আদায় করুন'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '10px' }}>
+                  <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '10px 12px' }}>
+                    <div style={{ fontSize: '11px', color: '#64748b', fontWeight: 700 }}>মোট ধার্যকৃত বিল</div>
+                    <div style={{ fontSize: '18px', fontWeight: 900 }}>{formatMoneyBn(selectedSingleRow.totalNetOwnCharge)}</div>
+                  </div>
+                  <div style={{ background: '#fef3c7', border: '1px solid #fde68a', borderRadius: '8px', padding: '10px 12px' }}>
+                    <div style={{ fontSize: '11px', color: '#92400e', fontWeight: 700 }}>মোট মওকুফ</div>
+                    <div style={{ fontSize: '18px', fontWeight: 900, color: '#b45309' }}>{formatMoneyBn(selectedSingleRow.totalDiscount)}</div>
+                  </div>
+                  <div style={{ background: '#ecfdf5', border: '1px solid #86efac', borderRadius: '8px', padding: '10px 12px' }}>
+                    <div style={{ fontSize: '11px', color: '#065f46', fontWeight: 700 }}>সর্বমোট আদায়কৃত</div>
+                    <div style={{ fontSize: '18px', fontWeight: 900, color: '#047857' }}>{formatMoneyBn(selectedSingleRow.totalPaid)}</div>
+                  </div>
+                  <div style={{ background: selectedSingleRow.balanceDue > 0 ? '#fef2f2' : '#f0fdf4', border: `1.5px solid ${selectedSingleRow.balanceDue > 0 ? '#ef4444' : '#86efac'}`, borderRadius: '8px', padding: '10px 12px' }}>
+                    <div style={{ fontSize: '11px', color: selectedSingleRow.balanceDue > 0 ? '#991b1b' : '#166534', fontWeight: 700 }}>রসিদের অবশিষ্ট বকেয়া</div>
+                    <div style={{ fontSize: '18px', fontWeight: 900, color: selectedSingleRow.balanceDue > 0 ? '#dc2626' : '#16a34a' }}>{formatMoneyBn(selectedSingleRow.balanceDue)}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 12 Months Paid vs Remaining Status Grid */}
+              <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #cbd5e1', padding: '16px 20px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                  <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: '#047857' }}>
+                    📅 ১২ মাসের বেতন আদায় ও বাকি মাসের অবস্থা
+                  </h4>
+                  <div style={{ fontSize: '12px', fontWeight: 700 }}>
+                    <span style={{ color: '#047857', marginRight: '12px' }}>✅ আদায় হয়েছে: {toBnNum(singleStudentHeadBreakdown.paidMonths.length)} মাস</span>
+                    <span style={{ color: '#dc2626' }}>⏳ বাকি আছে: {toBnNum(singleStudentHeadBreakdown.unpaidMonths.length)} মাস</span>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '8px' }}>
+                  {LEDGER_MONTHS.map((mName, idx) => {
+                    const m = selectedSingleRow.months[idx];
+                    const lastE = m.hasPaid ? m.entries[m.entries.length - 1] : null;
+                    return (
+                      <div
+                        key={mName}
+                        style={{
+                          borderRadius: '8px',
+                          padding: '9px 10px',
+                          border: m.hasPaid ? (m.hasPartialReceipt ? '1.5px solid #f59e0b' : '1.5px solid #16a34a') : '1px dashed #fca5a5',
+                          background: m.hasPaid ? (m.hasPartialReceipt ? '#fffbeb' : '#f0fdf4') : '#fef2f2'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '3px' }}>
+                          <b style={{ fontSize: '12.5px', color: m.hasPaid ? '#065f46' : '#991b1b' }}>{mName}</b>
+                          <span style={{ fontSize: '10.5px', fontWeight: 800, color: m.hasPaid ? '#047857' : '#dc2626' }}>
+                            {m.hasPaid ? (m.hasPartialReceipt ? 'আংশিক' : '✓ আদায়') : 'বাকি'}
+                          </span>
+                        </div>
+                        {m.hasPaid ? (
+                          <div style={{ fontSize: '11px', color: '#334155', lineHeight: 1.35 }}>
+                            <b style={{ color: '#047857', fontSize: '12.5px' }}>
+                              {m.isFree && m.totalAmount === 0 ? 'ফ্রি (৳ ০)' : formatMoneyBn(m.totalAmount)}
+                            </b>
+                            <div style={{ fontSize: '10px', color: '#64748b' }}>
+                              {formatFullDateBn(lastE?.date)} • {lastE?.method}
+                            </div>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: '11px', color: '#b91c1c' }}>
+                            {singleStudentHeadBreakdown.isFreeStu
+                              ? 'বৃত্তি/উপবৃত্তি ফ্রি (৳ ০)'
+                              : `বাকি: ${formatMoneyBn(singleStudentHeadBreakdown.expectedTuitionRate)}`}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Head-wise Collected vs Remaining Heads */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
+                {/* Paid Heads */}
+                <div style={{ background: '#ffffff', borderRadius: '12px', border: '1.5px solid #86efac', padding: '16px 18px' }}>
+                  <h4 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 800, color: '#047857' }}>
+                    ✅ যে যে খাতে বিভিন্ন সময় আদায় হয়েছে ({toBnNum(singleStudentHeadBreakdown.paidHeads.length)}টি খাত)
+                  </h4>
+                  {singleStudentHeadBreakdown.paidHeads.length === 0 ? (
+                    <div style={{ fontSize: '12.5px', color: '#64748b', padding: '16px 0' }}>
+                      এখনো কোনো খাতে টাকা জমা হয়নি।
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {singleStudentHeadBreakdown.paidHeads.map(h => (
+                        <div key={h.id} style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '8px', padding: '10px 12px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                            <b style={{ fontSize: '13px', color: '#065f46' }}>{h.label}</b>
+                            <b style={{ fontSize: '14px', color: '#047857' }}>{formatMoneyBn(h.totalAmount)}</b>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            {h.entries.map((en, idx) => (
+                              <div key={idx} style={{ fontSize: '11px', color: '#475569' }}>
+                                • {formatFullDateBn(en.date)} — রসিদ: <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{en.receiptNo}</span> ({en.method}): <b>{formatMoneyBn(en.amount)}</b>
+                                {en.isPartial && <span style={{ color: '#b45309', fontWeight: 700 }}> (আংশিক রসিদ)</span>}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Remaining / Due Heads */}
+                <div style={{ background: '#ffffff', borderRadius: '12px', border: '1.5px solid #fca5a5', padding: '16px 18px' }}>
+                  <h4 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 800, color: '#b91c1c' }}>
+                    ⏳ যে যে খাত ও মাস এখনো বাকি / বকেয়া আছে
+                  </h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {selectedSingleRow.balanceDue > 0 && (
+                      <div style={{ background: '#fef2f2', border: '1.5px solid #ef4444', borderRadius: '8px', padding: '10px 12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <b style={{ fontSize: '13px', color: '#991b1b' }}>⚠️ পূর্বের রসিদের অপরিশোধিত বকেয়া</b>
+                          <b style={{ fontSize: '15px', color: '#dc2626' }}>{formatMoneyBn(selectedSingleRow.balanceDue)}</b>
+                        </div>
+                        <div style={{ fontSize: '11px', color: '#7f1d1d', marginTop: '3px' }}>
+                          পরবর্তী যেকোনো ফি আদায়ের সময় এই টাকা স্বয়ংক্রিয়ভাবে যুক্ত হয়ে যাবে।
+                        </div>
+                      </div>
+                    )}
+
+                    {singleStudentHeadBreakdown.unpaidMonths.length > 0 && (
+                      <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '10px 12px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                          <b style={{ fontSize: '13px', color: '#92400e' }}>
+                            📅 বাকি থাকা মাসিক বেতন ({toBnNum(singleStudentHeadBreakdown.unpaidMonths.length)} মাস)
+                          </b>
+                          <b style={{ fontSize: '13.5px', color: '#b45309' }}>
+                            {singleStudentHeadBreakdown.isFreeStu
+                              ? 'ফ্রি (৳ ০)'
+                              : formatMoneyBn(singleStudentHeadBreakdown.unpaidMonths.length * singleStudentHeadBreakdown.expectedTuitionRate)}
+                          </b>
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: '#78350f', lineHeight: 1.4 }}>
+                          {singleStudentHeadBreakdown.unpaidMonths.map(um => um.shortName).join(', ')}
+                        </div>
+                      </div>
+                    )}
+
+                    {singleStudentHeadBreakdown.pendingHeads.map(ph => (
+                      <div key={ph.id} style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '9px 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                          <b style={{ fontSize: '13px', color: '#991b1b' }}>{ph.label}</b>
+                          <div style={{ fontSize: '11px', color: '#7f1d1d' }}>এই শিক্ষাবর্ষে এখনো আদায় হয়নি</div>
+                        </div>
+                        <b style={{ fontSize: '13.5px', color: '#dc2626' }}>{formatMoneyBn(ph.expectedRate)}</b>
+                      </div>
+                    ))}
+
+                    {selectedSingleRow.balanceDue === 0 && singleStudentHeadBreakdown.unpaidMonths.length === 0 && singleStudentHeadBreakdown.pendingHeads.length === 0 && (
+                      <div style={{ background: '#f0fdf4', border: '1px solid #86efac', borderRadius: '8px', padding: '14px', textAlign: 'center', color: '#166534', fontWeight: 800, fontSize: '13px' }}>
+                        ✓ এই শিক্ষার্থীর কোনো খাত বা মাসের ফি বাকি নেই!
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Chronological Receipts List for this Student */}
+              <div style={{ background: '#ffffff', borderRadius: '12px', border: '1px solid #cbd5e1', padding: '16px 20px' }}>
+                <h4 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 800, color: '#0f172a' }}>
+                  🧾 বিভিন্ন সময়ে আদায়কৃত সকল রসিদের তালিকা ({toBnNum(selectedSingleRow.timeline.length)}টি রসিদ)
+                </h4>
+                <div style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: '8px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
+                    <thead>
+                      <tr style={{ background: '#f0fdf4', borderBottom: '1.5px solid #86efac' }}>
+                        <th style={{ padding: '8px', textAlign: 'center' }}>ক্র.</th>
+                        <th style={{ padding: '8px', textAlign: 'center' }}>তারিখ</th>
+                        <th style={{ padding: '8px', textAlign: 'center' }}>রসিদ নং</th>
+                        <th style={{ padding: '8px', textAlign: 'left' }}>খাতভিত্তিক বিস্তারিত</th>
+                        <th style={{ padding: '8px', textAlign: 'center' }}>মাধ্যম</th>
+                        <th style={{ padding: '8px', textAlign: 'right' }}>চলতি ফি</th>
+                        <th style={{ padding: '8px', textAlign: 'right' }}>মওকুফ</th>
+                        <th style={{ padding: '8px', textAlign: 'right' }}>জমা</th>
+                        <th style={{ padding: '8px', textAlign: 'right' }}>রসিদ শেষে বকেয়া</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedSingleRow.timeline.length === 0 ? (
+                        <tr>
+                          <td colSpan={9} style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>
+                            এই শিক্ষাবর্ষে এই শিক্ষার্থীর নামে এখনো কোনো আদায় হয়নি।
+                          </td>
+                        </tr>
+                      ) : (
+                        selectedSingleRow.timeline.map((tx, idx) => (
+                          <tr key={tx.id || idx} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                            <td style={{ padding: '8px', textAlign: 'center', fontWeight: 700 }}>{toBnNum(idx + 1)}</td>
+                            <td style={{ padding: '8px', textAlign: 'center', whiteSpace: 'nowrap' }}>{formatFullDateBn(tx.date)}</td>
+                            <td style={{ padding: '8px', textAlign: 'center', fontFamily: 'monospace', fontWeight: 700 }}>{tx.receipt_no || '—'}</td>
+                            <td style={{ padding: '8px' }}>
+                              {(tx.items || []).map((it, i) => (
+                                <span key={i} style={{ display: 'inline-block', background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px', marginRight: '4px', marginBottom: '3px', fontSize: '11px' }}>
+                                  {it.name || it.label}: <b>{formatMoneyBn(it.original_amount ?? it.amount)}</b>
+                                </span>
+                              ))}
+                              {tx.prevDueAdded > 0 && (
+                                <div style={{ fontSize: '11px', color: '#b45309', fontWeight: 700, marginTop: '2px' }}>
+                                  ↳ পূর্বের বকেয়া সমন্বয় যুক্ত হয়েছে: {formatMoneyBn(tx.prevDueAdded)}
+                                </div>
+                              )}
+                            </td>
+                            <td style={{ padding: '8px', textAlign: 'center', fontWeight: 700 }}>{tx.methodBn}</td>
+                            <td style={{ padding: '8px', textAlign: 'right' }}>{formatMoneyBn(tx.ownGross)}</td>
+                            <td style={{ padding: '8px', textAlign: 'right', color: '#b45309' }}>{tx.discount > 0 ? formatMoneyBn(tx.discount) : '০'}</td>
+                            <td style={{ padding: '8px', textAlign: 'right', fontWeight: 900, color: '#047857' }}>{formatMoneyBn(tx.paid_amount)}</td>
+                            <td style={{ padding: '8px', textAlign: 'right', fontWeight: 800, color: tx.runningDueAfter > 0 ? '#dc2626' : '#16a34a' }}>
+                              {formatMoneyBn(tx.runningDueAfter)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* VIEW B: ALL STUDENTS COLUMNAR 12-MONTH TABLE (EXISTING)   */}
+      {/* ========================================================= */}
+      {viewMode === 'columnar' && (
       <div style={{
         background: '#ffffff',
         borderRadius: '12px',
@@ -704,6 +1311,7 @@ export function ClassColumnarFeeLedger({
           )}
         </table>
       </div>
+      )}
 
       {/* Student Full Payment Timeline Modal */}
       {activeTimelineRow && (
