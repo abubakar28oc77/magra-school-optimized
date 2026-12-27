@@ -1,6 +1,8 @@
 // Shared Academic Year Catalog & Per-Year Student Session Snapshot Helpers
 // Supports 2024..2030+ and any dynamically created academic years without altering existing profiles.
 
+import { isStudentDeleted } from './supabaseClient.js';
+
 export const ACADEMIC_YEARS_STORAGE_KEY = 'magra_db_academic_years';
 export const STUDENT_YEAR_ARCHIVES_KEY = 'magra_db_student_year_archives';
 
@@ -93,6 +95,51 @@ export function saveStoredYearArchives(archives) {
     if (typeof window === 'undefined' || !window.localStorage) return;
     localStorage.setItem(STUDENT_YEAR_ARCHIVES_KEY, JSON.stringify(archives || {}));
   } catch {}
+}
+
+/**
+ * Permanently removes deleted students from all academic year snapshot archives.
+ */
+export function removeStudentsFromArchives(itemsOrIds = []) {
+  const list = Array.isArray(itemsOrIds) ? itemsOrIds : [itemsOrIds];
+  const delIds = new Set();
+  const delSids = new Set();
+  list.forEach(item => {
+    if (!item) return;
+    if (typeof item === 'string') {
+      const k = String(item).trim().toLowerCase();
+      if (k) {
+        delIds.add(k);
+        delSids.add(k.toUpperCase());
+      }
+      return;
+    }
+    if (item.id) delIds.add(String(item.id).trim().toLowerCase());
+    if (item.student_id) delSids.add(String(item.student_id).trim().toUpperCase());
+  });
+  if (!delIds.size && !delSids.size) return { changed: false, archives: getStoredYearArchives() };
+
+  const archives = getStoredYearArchives();
+  let changed = false;
+  Object.keys(archives).forEach(yr => {
+    const entry = archives[yr];
+    if (!entry || !Array.isArray(entry.students)) return;
+    const nextStudents = entry.students.filter(s => {
+      if (!s) return false;
+      const sid = s.id ? String(s.id).trim().toLowerCase() : '';
+      const sSid = s.student_id ? String(s.student_id).trim().toUpperCase() : '';
+      if ((sid && delIds.has(sid)) || (sSid && delSids.has(sSid))) {
+        changed = true;
+        return false;
+      }
+      return true;
+    });
+    if (nextStudents.length !== entry.students.length) {
+      archives[yr] = { ...entry, students: nextStudents, count: nextStudents.length };
+    }
+  });
+  if (changed) saveStoredYearArchives(archives);
+  return { changed, archives };
 }
 
 /**
@@ -231,6 +278,8 @@ export function resolveStudentsForYear(allStudents = [], targetYear = '', archiv
   // 1) Archived snapshot entries for `yr`
   yearArchive.forEach(arch => {
     if (!arch) return;
+    const archRecTs = arch.updated_at ? (Date.parse(arch.updated_at) || 0) : 0;
+    if (isStudentDeleted(arch, archRecTs)) return;
     const live = (arch.id && liveById.get(String(arch.id).toLowerCase())) ||
       (arch.student_id && liveBySid.get(String(arch.student_id).toUpperCase().trim())) ||
       null;
@@ -239,19 +288,26 @@ export function resolveStudentsForYear(allStudents = [], targetYear = '', archiv
     const liveYr = live ? normalizeYearStr(live.academic_year || activeYr, activeYr) : '';
     const useLiveFields = live && liveYr === yr;
 
-    const resolved = {
-      ...(live || {}),
-      ...arch,
-      class_name: useLiveFields ? (live.class_name || arch.class_name) : arch.class_name,
-      roll_no: useLiveFields ? (live.roll_no ?? arch.roll_no) : arch.roll_no,
-      department: useLiveFields ? (live.department || live.group_name || arch.department) : (arch.department || live?.department || ''),
-      group_name: useLiveFields ? (live.group_name || live.department || arch.group_name) : (arch.group_name || arch.department || live?.group_name || ''),
-      group: useLiveFields ? (live.group || live.department || arch.group) : (arch.group || arch.department || live?.group || ''),
-      section: useLiveFields ? (live.section || arch.section) : (arch.section || live?.section || ''),
-      status: useLiveFields ? (live.status || arch.status) : (arch.status || 'active'),
-      academic_year: yr,
-      _resolved_from_archive: !useLiveFields
-    };
+    const resolved = useLiveFields
+      ? {
+          ...arch,
+          ...live,
+          academic_year: yr,
+          _resolved_from_archive: false
+        }
+      : {
+          ...(live || {}),
+          ...arch,
+          class_name: arch.class_name,
+          roll_no: arch.roll_no,
+          department: arch.department || live?.department || '',
+          group_name: arch.group_name || arch.department || live?.group_name || '',
+          group: arch.group || arch.department || live?.group || '',
+          section: arch.section || live?.section || '',
+          status: arch.status || 'active',
+          academic_year: yr,
+          _resolved_from_archive: true
+        };
     markIncluded(resolved);
     result.push(resolved);
   });
@@ -259,6 +315,8 @@ export function resolveStudentsForYear(allStudents = [], targetYear = '', archiv
   // 2) Live students matching via session_records, promotion_history, or current academic_year
   list.forEach(s => {
     if (isAlreadyIncluded(s)) return;
+    const liveRecTs = s.updated_at ? (Date.parse(s.updated_at) || 0) : 0;
+    if (isStudentDeleted(s, liveRecTs)) return;
     const ext = s.extended_profile || {};
     const sessionRec = ext.session_records && ext.session_records[yr];
     if (sessionRec) {

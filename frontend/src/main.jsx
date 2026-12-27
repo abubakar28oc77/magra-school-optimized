@@ -3916,9 +3916,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
     if (!confirm(`আপনি কি নির্বাচিত ${selectedIds.length} জন শিক্ষার্থীর তথ্য মুছে ফেলতে চান?`)) return;
     setMsg('নির্বাচিত রেকর্ড মুছে ফেলা হচ্ছে...');
     try {
-      for (const id of selectedIds) {
-        await api(`/students/${id}`, { method: 'DELETE' });
-      }
+      await api('/students/bulk-delete', { method: 'POST', body: JSON.stringify({ ids: selectedIds }) });
       setMsg(`সফলভাবে নির্বাচিত ${selectedIds.length} জন শিক্ষার্থী মুছে ফেলা হয়েছে`);
       setSelectedIds([]);
       load();
@@ -3932,9 +3930,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
     if (!confirm(`⚠️ চূড়ান্ত সতর্কবার্তা: আপনি কি বর্তমান তালিকার মোট ${students.length} জন শিক্ষার্থীর সম্পূর্ণ তথ্য মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।`)) return;
     setMsg('সকল শিক্ষার্থীর তথ্য মুছে ফেলা হচ্ছে...');
     try {
-      for (const s of students) {
-        await api(`/students/${s.id}`, { method: 'DELETE' });
-      }
+      await api('/students/bulk-delete', { method: 'POST', body: JSON.stringify({ ids: students.map(s => s.id) }) });
       setMsg('সকল শিক্ষার্থীর তালিকা সফলভাবে খালি করা হয়েছে');
       setSelectedIds([]);
       load();
@@ -4622,13 +4618,25 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
     } catch (e) { setMsg(e.message) }
   };
 
+  const normalizeGroupOption = (rawVal) => {
+    const t = String(rawVal || '').trim().toLowerCase();
+    if (!t) return '';
+    if (t.includes('বিজ্ঞান') || t.includes('science') || t === 'sci') return 'বিজ্ঞান বিভাগ';
+    if (t.includes('মানবিক') || t.includes('humanities') || t.includes('arts') || t === 'hum') return 'মানবিক বিভাগ';
+    if (t.includes('ব্যবসা') || t.includes('ব্যবসায়') || t.includes('ব্যবসায়') || t.includes('বাণিজ্য') || t.includes('business') || t.includes('commerce') || t === 'bs') return 'ব্যবসায় শিক্ষা শাখা';
+    return rawVal;
+  };
+
   const edit = s => {
     setEditing(s.id);
     const isSpecial = s.is_special_needs ? s.is_special_needs : (s.disability_type || (s.special_needs && s.special_needs !== 'না') ? 'হ্যাঁ' : 'না');
     const disType = s.disability_type || (isSpecial === 'হ্যাঁ' ? (s.special_needs || '') : '');
+    const normGrp = normalizeGroupOption(s.group_name || s.group || s.department || '');
     setForm({
       ...emptyStudent,
       ...s,
+      group_name: normGrp || s.group_name || '',
+      group: normGrp || s.group || '',
       is_special_needs: isSpecial,
       disability_type: disType,
       admission_date: s.admission_date?.slice(0, 10) || '',
@@ -4858,12 +4866,12 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
                 </div>
               </div>
             </div>
-            <div className="field"><label>Student ID *</label><input value={form.student_id} onChange={e => change('student_id', e.target.value)} required disabled={!!editing} /></div>
+            <div className="field"><label>Student ID *</label><input value={form.student_id} onChange={e => change('student_id', e.target.value)} required /></div>
             <div className="field"><label>নাম (বাংলা) *</label><input value={form.name_bn} onChange={e => change('name_bn', e.target.value)} required /></div>
             <div className="field"><label>নাম (ইংরেজি)</label><input value={form.name_en} onChange={e => change('name_en', e.target.value)} /></div>
             <div className="field"><label>শিক্ষাবর্ষ (Academic Year)</label><select value={normalizeYearStr(form.academic_year || (academicYear !== 'all' ? academicYear : activeCurrentYear), activeCurrentYear)} onChange={e => change('academic_year', e.target.value)}>{academicYearsList.map(ay => <option key={ay.year} value={ay.year}>{ay.title_bn || `${toBnDigitsYear(ay.year)} শিক্ষাবর্ষ`}</option>)}</select></div>
             <div className="field"><label>শ্রেণি *</label><select value={form.class_name} onChange={e => change('class_name', e.target.value)}>{classes.map(c => <option key={c} value={c}>শ্রেণি {c}</option>)}</select></div>
-            <div className="field"><label>বিভাগ {['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? '* (৯ম/১০ম শ্রেণির জন্য)' : '(৯ম ও ১০ম শ্রেণির জন্য)'}</label><select value={form.group_name || form.group || ''} onChange={e => { change('group_name', e.target.value); change('group', e.target.value) }} style={{ borderColor: ['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? '#16a34a' : undefined, fontWeight: ['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? 600 : 'normal' }}><option value="">{['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? 'বিভাগ নির্বাচন করুন *' : 'প্রযোজ্য নয় / সাধারণ (৬ষ্ঠ-৮ম)'}</option><option value="বিজ্ঞান বিভাগ">বিজ্ঞান বিভাগ</option><option value="মানবিক বিভাগ">মানবিক বিভাগ</option><option value="ব্যবসায় শিক্ষা শাখা">ব্যবসায় শিক্ষা শাখা</option></select></div>
+            <div className="field"><label>বিভাগ {['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? '* (৯ম/১০ম শ্রেণির জন্য)' : '(৯ম ও ১০ম শ্রেণির জন্য)'}</label><select value={normalizeGroupOption(form.group_name || form.group || form.department || '')} onChange={e => { const val = e.target.value; const dept = val.includes('বিজ্ঞান') ? 'বিজ্ঞান' : val.includes('মানবিক') ? 'মানবিক' : val.includes('ব্যবসায়') ? 'ব্যবসায় শিক্ষা' : val; change('department', dept); change('group_name', val); change('group', val); }} style={{ borderColor: ['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? '#16a34a' : undefined, fontWeight: ['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? 600 : 'normal' }}><option value="">{['9', '10', '৯', '১০'].includes(String(form.class_name).trim()) ? 'বিভাগ নির্বাচন করুন *' : 'প্রযোজ্য নয় / সাধারণ (৬ষ্ঠ-৮ম)'}</option><option value="বিজ্ঞান বিভাগ">বিজ্ঞান বিভাগ</option><option value="মানবিক বিভাগ">মানবিক বিভাগ</option><option value="ব্যবসায় শিক্ষা শাখা">ব্যবসায় শিক্ষা শাখা</option></select></div>
             <div className="field"><label>রোল নম্বর</label><input type="number" value={form.roll_no} onChange={e => change('roll_no', e.target.value)} /></div>
             <div className="field"><label> শাখা</label><input value={form.section} onChange={e => change('section', e.target.value)} /></div>
             <div className="field"><label>জন্ম তারিখ</label><input type="date" value={form.date_of_birth} onChange={e => change('date_of_birth', e.target.value)} /></div>
@@ -5101,7 +5109,7 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
                 <th style={{ textAlign: 'center', width: '80px', whiteSpace: 'nowrap' }}>{lang === 'en' ? 'Actions' : 'অ্যাকশন'}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody key={`${className}_${groupFilter}_${section}_${status}_${religionFilter}_${genderFilter}_${academicYear}_${studentList.length}`}>
               {studentList.map(s => {
                 const isEn = lang === 'en';
                 const studentName = isEn ? (s.name_en || s.name_bn) : (s.name_bn || s.name_en);

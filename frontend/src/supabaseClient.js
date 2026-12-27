@@ -16,6 +16,7 @@ export const SYNC_KEYS = [
   'magra_finance_expenses',
   'magra_finance_rates',
   'magra_finance_custom_fee_heads',
+  'magra_db_students_deleted_ids',
   'magra_db_students',
   'magra_db_academic_years',
   'magra_db_student_year_archives',
@@ -191,13 +192,16 @@ export const isLegacyMockReceipt = (x) => {
 const syncDebounceTimers = {};
 const lastLocalMutationAt = {};
 const inFlightPushKeys = new Set();
+const pendingPushValues = new Map();
 const INSTANT_SYNC_KEYS = new Set([
   'magra_finance_fees',
   'magra_finance_deposits',
   'magra_finance_incomes',
   'magra_finance_rates',
   'magra_finance_custom_fee_heads',
+  'magra_db_students_deleted_ids',
   'magra_db_students',
+  'magra_db_student_year_archives',
   'magra_db_marks'
 ]);
 
@@ -213,7 +217,8 @@ function getDeletedMap(storeKey) {
   try {
     const raw = JSON.parse(localStorage.getItem(getDeletedStorageKey(storeKey)) || '[]');
     if (!Array.isArray(raw)) return new Map();
-    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const maxAgeDays = storeKey === 'magra_db_students' ? 3650 : 30;
+    const cutoff = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
     const map = new Map();
     raw.forEach(item => {
       if (item && item.k && Number(item.ts) > cutoff) {
@@ -228,8 +233,13 @@ function getDeletedMap(storeKey) {
 
 function saveDeletedMap(storeKey, map) {
   try {
-    const arr = Array.from(map.entries()).slice(-500).map(([k, ts]) => ({ k, ts }));
-    localStorage.setItem(getDeletedStorageKey(storeKey), JSON.stringify(arr));
+    const limit = storeKey === 'magra_db_students' ? -2000 : -500;
+    const arr = Array.from(map.entries()).slice(limit).map(([k, ts]) => ({ k, ts }));
+    const delKey = getDeletedStorageKey(storeKey);
+    localStorage.setItem(delKey, JSON.stringify(arr));
+    if (storeKey === 'magra_db_students') {
+      pushKeyToCloud(delKey, arr);
+    }
   } catch { }
 }
 
@@ -296,9 +306,14 @@ export function clearStudentDeletions(items = []) {
   clearStoreDeletions('magra_db_students', items);
 }
 
+export function isStudentDeleted(studentOrId, recordUpdatedMs = 0) {
+  return isStoreRecordDeleted('magra_db_students', studentOrId, recordUpdatedMs);
+}
+
 function shouldSkipPullOverwrite(key, pullStartedAt) {
   return (
     inFlightPushKeys.has(key) ||
+    pendingPushValues.has(key) ||
     (lastLocalMutationAt[key] || 0) >= pullStartedAt ||
     (Date.now() - (lastLocalMutationAt[key] || 0) < 8000)
   );
@@ -324,14 +339,18 @@ export function pushKeyToCloud(key, value) {
       value = value.filter(x => x && !isStoreRecordDeleted(key, x, 0));
     }
     if (key === 'magra_db_students') {
-      value = value.filter(x => x && !isLegacyClass7SeedStudent(x));
+      value = value.filter(x => x && !isLegacyClass7SeedStudent(x) && !isStoreRecordDeleted(key, x, x.updated_at ? (Date.parse(x.updated_at) || 0) : 0));
     }
   }
 
-  const executePush = async () => {
+  const executePush = async (pushVal) => {
+    if (inFlightPushKeys.has(key)) {
+      pendingPushValues.set(key, pushVal);
+      return;
+    }
     inFlightPushKeys.add(key);
     try {
-      let payload = value;
+      let payload = pushVal;
       if (typeof payload === 'string') {
         try { payload = JSON.parse(payload); } catch { }
       }
@@ -349,6 +368,11 @@ export function pushKeyToCloud(key, value) {
       console.warn('Cloud sync push failed for ' + key + ':', e.message);
     } finally {
       inFlightPushKeys.delete(key);
+      if (pendingPushValues.has(key)) {
+        const nextVal = pendingPushValues.get(key);
+        pendingPushValues.delete(key);
+        executePush(nextVal);
+      }
     }
   };
 
@@ -356,9 +380,9 @@ export function pushKeyToCloud(key, value) {
 
   // Instant push (0ms, no macrotask delay) for critical financial and student registry writes
   if (INSTANT_SYNC_KEYS.has(key)) {
-    executePush();
+    executePush(value);
   } else {
-    syncDebounceTimers[key] = setTimeout(executePush, 300);
+    syncDebounceTimers[key] = setTimeout(() => executePush(value), 300);
   }
 }
 
@@ -371,6 +395,38 @@ export async function pullAllFromCloud() {
     const pullStartedAt = Date.now();
     const rows = await supabaseRequest('app_sync_store', { query: 'select=*' });
     if (!Array.isArray(rows) || rows.length === 0) return false;
+
+    // Pre-process deletion tombstones before any student or archive rows so deleted records are strictly blocked
+    const delRow = rows.find(r => r && r.key === 'magra_db_students_deleted_ids' && Array.isArray(r.value));
+    if (delRow && !shouldSkipPullOverwrite('magra_db_students_deleted_ids', pullStartedAt)) {
+      const localMap = getDeletedMap('magra_db_students');
+      let localChanged = false;
+      let localHadExtra = false;
+      const cloudMap = new Map();
+      delRow.value.forEach(item => {
+        if (item && item.k && Number(item.ts) > 0) {
+          const k = String(item.k).toUpperCase().trim();
+          const ts = Number(item.ts);
+          cloudMap.set(k, Math.max(cloudMap.get(k) || 0, ts));
+          if (!localMap.has(k) || ts > (localMap.get(k) || 0)) {
+            localMap.set(k, ts);
+            localChanged = true;
+          }
+        }
+      });
+      localMap.forEach((ts, k) => {
+        if (!cloudMap.has(k) || ts > (cloudMap.get(k) || 0)) {
+          localHadExtra = true;
+        }
+      });
+      const mergedArr = Array.from(localMap.entries()).slice(-2000).map(([k, ts]) => ({ k, ts }));
+      if (localChanged) {
+        try { localStorage.setItem('magra_db_students_deleted_ids', JSON.stringify(mergedArr)); } catch { }
+      }
+      if (localHadExtra) {
+        pushKeyToCloud('magra_db_students_deleted_ids', mergedArr);
+      }
+    }
 
     let updatedAny = false;
     rows.forEach(r => {
@@ -820,6 +876,40 @@ export async function pullAllFromCloud() {
           return;
         }
 
+        if (r.key === 'magra_db_students_deleted_ids') return;
+
+        if (r.key === 'magra_db_student_year_archives' && r.value && typeof r.value === 'object' && !Array.isArray(r.value)) {
+          if (shouldSkipPullOverwrite(r.key, pullStartedAt)) return;
+          const sanitizedArchives = {};
+          let purgedDeleted = false;
+          Object.keys(r.value).forEach(yr => {
+            const entry = r.value[yr];
+            if (!entry || typeof entry !== 'object') return;
+            const origList = Array.isArray(entry.students) ? entry.students : [];
+            const filtered = origList.filter(s => {
+              if (!s || isLegacyClass7SeedStudent(s)) return false;
+              const recTs = s.updated_at ? (Date.parse(s.updated_at) || 0) : 0;
+              if (isStoreRecordDeleted('magra_db_students', s, recTs)) {
+                purgedDeleted = true;
+                return false;
+              }
+              return true;
+            });
+            sanitizedArchives[yr] = { ...entry, students: filtered, count: filtered.length };
+          });
+          const valStr = JSON.stringify(sanitizedArchives);
+          if (cur !== valStr) {
+            try { localStorage.setItem(r.key, valStr); } catch { }
+            updatedAny = true;
+            window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: r.key } }));
+            window.dispatchEvent(new CustomEvent('magra_students_updated'));
+          }
+          if (purgedDeleted) {
+            pushKeyToCloud(r.key, sanitizedArchives);
+          }
+          return;
+        }
+
         if (r.key === 'magra_db_students') {
           if (shouldSkipPullOverwrite(r.key, pullStartedAt)) return;
 
@@ -836,8 +926,9 @@ export async function pullAllFromCloud() {
 
           if (Array.isArray(cloudStudents)) {
             const cloudRowUpdatedMs = r.updated_at ? Date.parse(r.updated_at) || 0 : 0;
-            const cleanedCloud = cloudStudents.filter(s => s && !isLegacyClass7SeedStudent(s) && !isStoreRecordDeleted(r.key, s, cloudRowUpdatedMs));
-            const cleanLocal = localArr.filter(s => s && !isLegacyClass7SeedStudent(s));
+            const getRecUpdatedMs = (rec) => rec?.updated_at ? (Date.parse(rec.updated_at) || 0) : 0;
+            const cleanedCloud = cloudStudents.filter(s => s && !isLegacyClass7SeedStudent(s) && !isStoreRecordDeleted(r.key, s, getRecUpdatedMs(s)));
+            const cleanLocal = localArr.filter(s => s && !isLegacyClass7SeedStudent(s) && !isStoreRecordDeleted(r.key, s, getRecUpdatedMs(s)));
 
             const localById = new Map();
             const localBySid = new Map();
@@ -856,9 +947,10 @@ export async function pullAllFromCloud() {
               const csid = cs.student_id ? String(cs.student_id).toUpperCase().trim() : '';
               const localMatch = (cid && localById.get(cid)) || (csid && localBySid.get(csid));
               const localUpdMs = localMatch?.updated_at ? Date.parse(localMatch.updated_at) || 0 : 0;
+              const cloudRecMs = cs?.updated_at ? Date.parse(cs.updated_at) || 0 : cloudRowUpdatedMs;
 
               let chosen = cs;
-              if (localMatch && localUpdMs > cloudRowUpdatedMs) {
+              if (localMatch && localUpdMs > cloudRecMs) {
                 chosen = localMatch;
                 localHasUnsynced = true;
               }
@@ -871,6 +963,7 @@ export async function pullAllFromCloud() {
               const lid = ls.id ? String(ls.id).toUpperCase().trim() : '';
               const lsid = ls.student_id ? String(ls.student_id).toUpperCase().trim() : '';
               if ((lid && seenCloudIds.has(lid)) || (lsid && seenCloudSids.has(lsid))) return;
+              // Never resurrect a local student that was already deleted from cloud (local copy must be newly added/updated)
               merged.push(ls);
               if (lid) seenCloudIds.add(lid);
               if (lsid) seenCloudSids.add(lsid);
@@ -899,6 +992,7 @@ export async function pullAllFromCloud() {
           }
         }
 
+        if (shouldSkipPullOverwrite(r.key, pullStartedAt)) return;
         const valStr = typeof r.value === 'string' ? r.value : JSON.stringify(r.value);
         if (cur !== valStr) {
           localStorage.setItem(r.key, valStr);

@@ -32,12 +32,14 @@ function syncResultFeaturesInList(list) {
   return changed;
 }
 
-// Auto-seed guarantee for authentic data
+// Auto-seed guarantee for authentic data (initializes only when key is absent; never overwrites user edits/deletions)
 try {
   if (typeof window !== 'undefined' && window.localStorage) {
-    const curStudents = JSON.parse(localStorage.getItem('magra_db_students') || '[]');
-    if (!Array.isArray(curStudents) || curStudents.length < 100) {
-      localStorage.setItem('magra_db_students', JSON.stringify(MOCK_STUDENTS));
+    const rawStudentsInit = localStorage.getItem('magra_db_students');
+    if (rawStudentsInit === null) {
+      const seededStudents = MOCK_STUDENTS.filter(m => m && !isStudentDeleted(m, 0));
+      localStorage.setItem('magra_db_students', JSON.stringify(seededStudents));
+      localStorage.setItem('magra_db_students_seeded_v1', 'true');
     }
     const curMarks = JSON.parse(localStorage.getItem('magra_db_marks') || '[]');
     if (!Array.isArray(curMarks) || curMarks.length < 500) {
@@ -264,6 +266,7 @@ import {
   getActiveAcademicYear,
   getStoredYearArchives,
   snapshotStudentsToArchive,
+  removeStudentsFromArchives,
   resolveStudentsForYear,
   buildStudentSessionRecord,
   normalizeYearStr,
@@ -305,6 +308,7 @@ import {
   pushKeyToCloud,
   recordStudentDeletions,
   clearStudentDeletions,
+  isStudentDeleted,
   CLASS6_MARKS_RESET_DONE_KEY,
   buildClass6StudentIdSet,
   isPreResetClass6Mark
@@ -415,26 +419,29 @@ export function enrichStudentProfile(s) {
   let canonicalGroup = 'সাধারণ';
 
   if (isSSC) {
-    const sid = String(s.student_id || s.id || '').toUpperCase();
-    if (sid.includes('-HUM') || sid.includes('_HUM') || sid.includes('/HUM') || sid.includes('HUM-') || sid.includes('-ARTS-')) {
-      canonicalDept = 'মানবিক';
-    } else if (sid.includes('-BS') || sid.includes('_BS') || sid.includes('/BS') || sid.includes('BS-') || sid.includes('-COM-') || sid.includes('-BUS-')) {
-      canonicalDept = 'ব্যবসায় শিক্ষা';
-    } else if (sid.includes('-SCI') || sid.includes('_SCI') || sid.includes('/SCI') || sid.includes('SCI-')) {
-      canonicalDept = 'বিজ্ঞান';
+    const explicitDept = String(s.department || '').trim().toLowerCase();
+    const grp = String(s.group_name || s.group || '').trim().toLowerCase();
+    const secHint = String(s.section || '').trim().toLowerCase();
+    const combinedExplicit = explicitDept || grp;
+    const matchDeptText = (txt) => {
+      if (!txt) return '';
+      if (txt.includes('মানবিক') || txt.includes('humanities') || txt.includes('arts')) return 'মানবিক';
+      if (txt.includes('ব্যবসা') || txt.includes('ব্যবসায়') || txt.includes('ব্যবসায়') || txt.includes('বাণিজ্য') || txt.includes('business') || txt.includes('commerce') || txt === 'bs') return 'ব্যবসায় শিক্ষা';
+      if (txt.includes('বিজ্ঞান') || txt.includes('science') || txt === 'sci') return 'বিজ্ঞান';
+      return '';
+    };
+    const fromExplicit = matchDeptText(grp) || matchDeptText(explicitDept);
+    if (fromExplicit) {
+      canonicalDept = fromExplicit;
     } else {
-      const explicitDept = String(s.department || '').trim().toLowerCase();
-      if (explicitDept.includes('মানবিক') || explicitDept.includes('humanities') || explicitDept.includes('arts')) {
-        canonicalDept = 'মানবিক';
-      } else if (explicitDept.includes('ব্যবসা') || explicitDept.includes('ব্যবসায়') || explicitDept.includes('ব্যবসায়') || explicitDept.includes('বাণিজ্য') || explicitDept.includes('business') || explicitDept.includes('commerce') || explicitDept === 'bs') {
-        canonicalDept = 'ব্যবসায় শিক্ষা';
-      } else if (explicitDept.includes('বিজ্ঞান') || explicitDept.includes('science') || explicitDept === 'sci') {
-        canonicalDept = 'বিজ্ঞান';
+      const fromSec = matchDeptText(secHint);
+      if (fromSec) {
+        canonicalDept = fromSec;
       } else {
-        const grp = String(s.group_name || s.group || s.section || '').trim().toLowerCase();
-        if (grp.includes('মানবিক') || grp.includes('humanities') || grp.includes('arts')) {
+        const sid = String(s.student_id || s.id || '').toUpperCase();
+        if (sid.includes('-HUM') || sid.includes('_HUM') || sid.includes('/HUM') || sid.includes('HUM-') || sid.includes('-ARTS-')) {
           canonicalDept = 'মানবিক';
-        } else if (grp.includes('ব্যবসা') || grp.includes('ব্যবসায়') || grp.includes('ব্যবসায়') || grp.includes('বাণিজ্য') || grp.includes('business') || grp.includes('commerce') || grp === 'bs') {
+        } else if (sid.includes('-BS') || sid.includes('_BS') || sid.includes('/BS') || sid.includes('BS-') || sid.includes('-COM-') || sid.includes('-BUS-')) {
           canonicalDept = 'ব্যবসায় শিক্ষা';
         } else {
           canonicalDept = 'বিজ্ঞান';
@@ -487,64 +494,39 @@ export function enrichStudentProfile(s) {
   };
 }
 
-// CRITICAL: Strictly protect and preserve all user data (15 teachers, 241 students, etc.)
-// NEVER overwrite magra_db_students or magra_db_teachers if data already exists in localStorage.
+// CRITICAL: Strictly protect and preserve all user data (edits, deletions, empty list, CSV uploads)
+// NEVER overwrite or resurrect deleted students from MOCK_STUDENTS after initial seeding.
 try {
   const rawSt = localStorage.getItem('magra_db_students');
-  if (!rawSt) {
-    localStorage.setItem('magra_db_students', JSON.stringify(MOCK_STUDENTS.map(enrichStudentProfile)));
+  if (rawSt === null) {
+    const initialList = MOCK_STUDENTS.filter(m => m && !isStudentDeleted(m, 0)).map(enrichStudentProfile);
+    localStorage.setItem('magra_db_students', JSON.stringify(initialList));
+    localStorage.setItem('magra_db_students_seeded_v1', 'true');
   } else {
     try {
       const parsed = JSON.parse(rawSt);
-      if (!Array.isArray(parsed) || parsed.length === 0) {
-        localStorage.setItem('magra_db_students', JSON.stringify(MOCK_STUDENTS.map(enrichStudentProfile)));
-      } else {
-        // Deduplicate and heal any duplicated or corrupted student records in localStorage
+      if (Array.isArray(parsed)) {
+        // Deduplicate by exact ID/student_id and honor deletion tombstones (never drop by roll/department so edits stay intact)
         const seenIds = new Set();
-        const seenClassRoll = new Set();
+        const seenSids = new Set();
         const clean = [];
 
         for (const s of parsed) {
           if (!s || isLegacyClass7SeedStudent(s)) continue;
-          const sid = String(s.student_id || s.id || '').toUpperCase().trim();
-          const c = String(s.class_name || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
-          const r = String(s.roll_no || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
-          const dept = String(s.department || s.group_name || s.group || '').trim();
-          const sec = String(s.section || '').trim();
-          const yr = String(s.academic_year || '2026').trim();
+          const recUpdMs = s.updated_at ? (Date.parse(s.updated_at) || 0) : 0;
+          if (isStudentDeleted(s, recUpdMs)) continue;
 
-          const classRollKey = (parseInt(c, 10) >= 9)
-            ? (yr + '_' + c + '_' + dept + '_' + r).toLowerCase()
-            : (yr + '_' + c + '_' + sec + '_' + r).toLowerCase();
+          const uid = s.id ? String(s.id).toUpperCase().trim() : '';
+          const sid = s.student_id ? String(s.student_id).toUpperCase().trim() : '';
 
-          // If duplicate student_id or duplicate class+dept/sec+roll, keep the first / best record
-          if (sid && seenIds.has(sid)) continue;
-          if (c && r && seenClassRoll.has(classRollKey)) continue;
+          if ((uid && seenIds.has(uid)) || (sid && seenSids.has(sid))) continue;
 
-          if (sid) seenIds.add(sid);
-          if (c && r) seenClassRoll.add(classRollKey);
+          if (uid) seenIds.add(uid);
+          if (sid) seenSids.add(sid);
           clean.push(enrichStudentProfile(s));
         }
 
-        // Restore missing default seed students (e.g. Class 8 Roll 1 or overwritten Humanities/Commerce students)
-        for (const m of MOCK_STUDENTS) {
-          const msid = String(m.student_id || m.id || '').toUpperCase().trim();
-          const mc = String(m.class_name || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
-          const mr = String(m.roll_no || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
-          const mdept = String(m.department || m.group_name || m.group || '').trim();
-          const msec = String(m.section || '').trim();
-          const myr = String(m.academic_year || '2026').trim();
-          const mkey = (parseInt(mc, 10) >= 9)
-            ? (myr + '_' + mc + '_' + mdept + '_' + mr).toLowerCase()
-            : (myr + '_' + mc + '_' + msec + '_' + mr).toLowerCase();
-
-          if (!seenIds.has(msid) && !seenClassRoll.has(mkey)) {
-            seenIds.add(msid);
-            seenClassRoll.add(mkey);
-            clean.push(enrichStudentProfile(m));
-          }
-        }
-
+        localStorage.setItem('magra_db_students_seeded_v1', 'true');
         const healed = clean;
         try {
           localStorage.setItem('magra_db_students', JSON.stringify(healed));
@@ -666,7 +648,7 @@ function getLocalStore(key, defaultVal = []) {
     }
     if (key === 'students' && Array.isArray(parsed)) {
       const seenIds = new Set();
-      const seenClassRoll = new Set();
+      const seenSids = new Set();
       let hasDuplicates = false;
       const deduplicated = [];
 
@@ -675,28 +657,21 @@ function getLocalStore(key, defaultVal = []) {
           if (s) hasDuplicates = true;
           continue;
         }
-        const sid = String(s.student_id || s.id || '').toUpperCase().trim();
-        const c = String(s.class_name || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
-        const r = String(s.roll_no || '').replace(/[০-৯]/g, d => ({ '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' })[d] || d).trim();
-        const dept = String(s.department || s.group_name || s.group || '').trim();
-        const sec = String(s.section || '').trim();
-        const yr = String(s.academic_year || '2026').trim();
-
-        const classRollKey = (parseInt(c, 10) >= 9)
-          ? (yr + '_' + c + '_' + dept + '_' + r).toLowerCase()
-          : (yr + '_' + c + '_' + sec + '_' + r).toLowerCase();
-
-        if (sid && seenIds.has(sid)) {
+        const recUpdMs = s.updated_at ? (Date.parse(s.updated_at) || 0) : 0;
+        if (isStudentDeleted(s, recUpdMs)) {
           hasDuplicates = true;
           continue;
         }
-        if (c && r && seenClassRoll.has(classRollKey)) {
+        const uid = s.id ? String(s.id).toUpperCase().trim() : '';
+        const sid = s.student_id ? String(s.student_id).toUpperCase().trim() : '';
+
+        if ((uid && seenIds.has(uid)) || (sid && seenSids.has(sid))) {
           hasDuplicates = true;
           continue;
         }
 
-        if (sid) seenIds.add(sid);
-        if (c && r) seenClassRoll.add(classRollKey);
+        if (uid) seenIds.add(uid);
+        if (sid) seenSids.add(sid);
         deduplicated.push(enrichStudentProfile(s));
       }
 
@@ -877,13 +852,13 @@ export async function requestApi(path, opts = {}) {
         }
       } else if (cleanPath === '/students' && method === 'GET') {
         const existingLocal = localStorage.getItem('magra_db_students');
-        if (!existingLocal || existingLocal === '[]') {
+        if (existingLocal === null) {
           const cls = params.get('class_name');
           let query = 'select=*&order=roll_no.asc';
           if (cls) query += `&class_name=eq.${cls}`;
           const cloudStudents = await supabaseRequest('students', { query });
           if (Array.isArray(cloudStudents) && cloudStudents.length) {
-            const filteredCloud = cloudStudents.filter(s => !isLegacyClass7SeedStudent(s));
+            const filteredCloud = cloudStudents.filter(s => s && !isLegacyClass7SeedStudent(s) && !isStudentDeleted(s, 0));
             localStorage.setItem('magra_db_students', JSON.stringify(filteredCloud));
             return filteredCloud;
           }
@@ -1906,7 +1881,10 @@ function handleMockRequest(path, opts = {}) {
         allStudents[existingIdx] = merged;
         setLocalStore('students', allStudents);
         const archives = getStoredYearArchives();
-        if (archives[ay]) snapshotStudentsToArchive(ay, [merged], { mergeWithExisting: true });
+        if (archives[ay]) {
+          snapshotStudentsToArchive(ay, [merged], { mergeWithExisting: true });
+          try { pushKeyToCloud('magra_db_student_year_archives', getStoredYearArchives()); } catch { }
+        }
         return merged;
       }
 
@@ -1935,6 +1913,7 @@ function handleMockRequest(path, opts = {}) {
       const archivesAfterNew = getStoredYearArchives();
       if (archivesAfterNew[ayNew] || ayNew !== activeYrNew) {
         snapshotStudentsToArchive(ayNew, [newSt], { mergeWithExisting: true });
+        try { pushKeyToCloud('magra_db_student_year_archives', getStoredYearArchives()); } catch { }
       }
       return newSt;
     }
@@ -2000,12 +1979,19 @@ function handleMockRequest(path, opts = {}) {
     if (groupFilter && groupFilter !== 'all' && groupFilter !== 'সকল বিভাগ' && groupFilter !== '') {
       students = students.filter(s => {
         if (!s) return false;
-        const raw = String(s.department || s.group_name || s.group || s.section || s.student_code || s.student_id || s.id || '').toLowerCase();
+        const explicitRaw = String(s.department || s.group_name || s.group || '').toLowerCase();
+        const raw = explicitRaw || String(s.section || s.student_code || s.student_id || s.id || '').toLowerCase();
         const gf = groupFilter.trim().toLowerCase();
 
-        const isSci = raw.includes('বিজ্ঞান') || raw.includes('science') || raw.includes('sci') || String(s.student_id || '').toLowerCase().includes('sci') || String(s.id || '').toLowerCase().includes('sci');
-        const isHum = raw.includes('মানবিক') || raw.includes('humanities') || raw.includes('hum') || raw.includes('arts') || String(s.student_id || '').toLowerCase().includes('hum') || String(s.id || '').toLowerCase().includes('hum');
-        const isBus = raw.includes('ব্যবসা') || raw.includes('ব্যবসায়') || raw.includes('ব্যবসায়') || raw.includes('বাণিজ্য') || raw.includes('business') || raw.includes('commerce') || raw.includes('bs') || String(s.student_id || '').toLowerCase().includes('bs') || String(s.id || '').toLowerCase().includes('bs');
+        const isSci = explicitRaw
+          ? (explicitRaw.includes('বিজ্ঞান') || explicitRaw.includes('science') || explicitRaw.includes('sci'))
+          : (raw.includes('বিজ্ঞান') || raw.includes('science') || raw.includes('sci') || String(s.student_id || '').toLowerCase().includes('sci') || String(s.id || '').toLowerCase().includes('sci'));
+        const isHum = explicitRaw
+          ? (explicitRaw.includes('মানবিক') || explicitRaw.includes('humanities') || explicitRaw.includes('hum') || explicitRaw.includes('arts'))
+          : (raw.includes('মানবিক') || raw.includes('humanities') || raw.includes('hum') || raw.includes('arts') || String(s.student_id || '').toLowerCase().includes('hum') || String(s.id || '').toLowerCase().includes('hum'));
+        const isBus = explicitRaw
+          ? (explicitRaw.includes('ব্যবসা') || explicitRaw.includes('ব্যবসায়') || explicitRaw.includes('ব্যবসায়') || explicitRaw.includes('বাণিজ্য') || explicitRaw.includes('business') || explicitRaw.includes('commerce') || explicitRaw.includes('bs'))
+          : (raw.includes('ব্যবসা') || raw.includes('ব্যবসায়') || raw.includes('ব্যবসায়') || raw.includes('বাণিজ্য') || raw.includes('business') || raw.includes('commerce') || raw.includes('bs') || String(s.student_id || '').toLowerCase().includes('bs') || String(s.id || '').toLowerCase().includes('bs'));
 
         if (gf.includes('বিজ্ঞান') || gf.includes('science') || gf.includes('sci')) {
           return isSci && !isHum && !isBus;
@@ -2043,6 +2029,34 @@ function handleMockRequest(path, opts = {}) {
     return sortStudentsList(students);
   }
 
+  if (cleanPath === '/students/bulk-delete' && method === 'POST') {
+    const ids = Array.isArray(body.ids) ? body.ids : [];
+    const targetSet = new Set(ids.map(x => String(x || '').toLowerCase().trim()).filter(Boolean));
+    let students = getLocalStore('students', MOCK_STUDENTS);
+    const removed = [];
+    const kept = [];
+    students.forEach(s => {
+      if (!s) return;
+      const mid = s.id ? String(s.id).toLowerCase().trim() : '';
+      const msid = s.student_id ? String(s.student_id).toLowerCase().trim() : '';
+      if ((mid && targetSet.has(mid)) || (msid && targetSet.has(msid))) {
+        removed.push(s);
+      } else {
+        kept.push(s);
+      }
+    });
+    const delPayload = removed.length ? removed : ids;
+    if (delPayload.length) {
+      recordStudentDeletions(delPayload);
+      const { changed: archChanged, archives: nextArch } = removeStudentsFromArchives(delPayload);
+      if (archChanged) {
+        try { pushKeyToCloud('magra_db_student_year_archives', nextArch); } catch { }
+      }
+    }
+    setLocalStore('students', kept);
+    return { success: true, deleted: removed.length || ids.length };
+  }
+
   if (cleanPath.startsWith('/students/') && !cleanPath.includes('village-wise')) {
     const id = cleanPath.replace('/students/', '').trim();
     let students = getLocalStore('students', MOCK_STUDENTS);
@@ -2055,7 +2069,29 @@ function handleMockRequest(path, opts = {}) {
           const activeYrPut = getActiveAcademicYear();
           const ayPut = normalizeYearStr(body.academic_year || s.academic_year || activeYrPut, activeYrPut);
           const prevExt = s.extended_profile || {};
-          const merged = { ...s, ...body, academic_year: ayPut, class_name: body.class_name ? normalizeClassCode(body.class_name, s.class_name) : s.class_name, religion: normalizeReligion(body.religion || s.religion), updated_at: new Date().toISOString() };
+          const rawDeptInput = body.group_name ?? body.group ?? body.department ?? s.department ?? '';
+          const resolvedDept = rawDeptInput ? (
+            String(rawDeptInput).includes('বিজ্ঞান') ? 'বিজ্ঞান'
+              : String(rawDeptInput).includes('মানবিক') ? 'মানবিক'
+                : (String(rawDeptInput).includes('ব্যবসা') || String(rawDeptInput).includes('বাণিজ্য')) ? 'ব্যবসায় শিক্ষা'
+                  : rawDeptInput
+          ) : (s.department || '');
+          const normClsPut = body.class_name ? normalizeClassCode(body.class_name, s.class_name) : s.class_name;
+          const isSSCPut = ['9', '10'].includes(String(normClsPut).trim());
+          const nextGrpName = body.group_name ?? (resolvedDept === 'বিজ্ঞান' ? 'বিজ্ঞান বিভাগ' : resolvedDept === 'মানবিক' ? 'মানবিক বিভাগ' : resolvedDept === 'ব্যবসায় শিক্ষা' ? 'ব্যবসায় শিক্ষা শাখা' : s.group_name);
+          const merged = enrichStudentProfile({
+            ...s,
+            ...body,
+            id: s.id,
+            academic_year: ayPut,
+            class_name: normClsPut,
+            department: resolvedDept,
+            group_name: nextGrpName,
+            group: body.group ?? nextGrpName,
+            section: isSSCPut ? nextGrpName : (body.section ?? s.section),
+            religion: normalizeReligion(body.religion || s.religion),
+            updated_at: new Date().toISOString()
+          });
           merged.extended_profile = {
             ...prevExt,
             ...(body.extended_profile || {}),
@@ -2071,20 +2107,25 @@ function handleMockRequest(path, opts = {}) {
         return s;
       });
       if (updatedObj) {
+        clearStudentDeletions([updatedObj]);
         if (body.photo_url || body.photo) saveStudentCustomPhoto(updatedObj, body.photo_url || body.photo);
         const archivesPut = getStoredYearArchives();
         const ayPut = updatedObj.academic_year || getActiveAcademicYear();
-        if (archivesPut[ayPut]) snapshotStudentsToArchive(ayPut, [updatedObj], { mergeWithExisting: true });
+        if (archivesPut[ayPut]) {
+          snapshotStudentsToArchive(ayPut, [updatedObj], { mergeWithExisting: true });
+          try { pushKeyToCloud('magra_db_student_year_archives', getStoredYearArchives()); } catch { }
+        }
       }
       setLocalStore('students', students);
-      return { success: true };
+      return { success: true, student: updatedObj };
     }
     if (method === 'DELETE') {
       const removed = students.filter(s => String(s.id).toLowerCase() === id.toLowerCase() || String(s.student_id).toLowerCase() === id.toLowerCase());
-      if (removed.length) {
-        recordStudentDeletions(removed);
-      } else {
-        recordStudentDeletions([id]);
+      const delTargets = removed.length ? removed : [id];
+      recordStudentDeletions(delTargets);
+      const { changed: archChanged, archives: nextArch } = removeStudentsFromArchives(delTargets);
+      if (archChanged) {
+        try { pushKeyToCloud('magra_db_student_year_archives', nextArch); } catch { }
       }
       students = students.filter(s => String(s.id).toLowerCase() !== id.toLowerCase() && String(s.student_id).toLowerCase() !== id.toLowerCase());
       setLocalStore('students', students);
@@ -2224,6 +2265,7 @@ function handleMockRequest(path, opts = {}) {
     const allStudents = getLocalStore('students', MOCK_STUDENTS);
     const currentForYr = resolveStudentsForYear(allStudents, targetYr, getStoredYearArchives(), getActiveAcademicYear());
     const snap = snapshotStudentsToArchive(targetYr, currentForYr, { replaceAll: !!body.replace_all });
+    try { pushKeyToCloud('magra_db_student_year_archives', getStoredYearArchives()); } catch { }
     if (typeof window !== 'undefined') {
       try { window.dispatchEvent(new CustomEvent('magra_students_updated', { detail: { academic_year: targetYr } })); } catch {}
     }
