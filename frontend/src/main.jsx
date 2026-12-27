@@ -9740,6 +9740,26 @@ function App() {
   );
 }
 
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let swReloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || swReloading) return;
+    try {
+      const last = Number(sessionStorage.getItem('magra_sw_reloaded_at') || '0');
+      if (Date.now() - last < 5000) return;
+      sessionStorage.setItem('magra_sw_reloaded_at', String(Date.now()));
+    } catch { }
+    swReloading = true;
+    window.location.reload();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.getRegistrations().then(regs => {
+      regs.forEach(reg => reg.update().catch(() => { }));
+    }).catch(() => { });
+  });
+}
+
 const rootEl = document.getElementById("root");
 if (!window.__magra_root) {
   window.__magra_root = createRoot(rootEl);
