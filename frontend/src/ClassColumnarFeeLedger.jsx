@@ -464,12 +464,34 @@ export function ClassColumnarFeeLedger({
 
   const handlePrintSingleStudentLedger = (row) => {
     if (!row) return;
-    const w = window.open('', '_blank', 'width=980,height=780');
+    const w = window.open('', '_blank', 'width=900,height=1050');
     if (!w) {
       alert('পপ-আপ ব্লক করা থাকলে ব্রাউজার সেটিংস থেকে অনুমতি দিন।');
       return;
     }
     const stu = row.student;
+    const clsDigit = normClassDigit(stu.class_name || ledgerClass) || '8';
+    const classOrd = `${getClassOrdinalBn(clsDigit)} শ্রেণি`;
+    const isSSCStu = clsDigit === '9' || clsDigit === '10';
+    const deptRaw = getStudentDepartment ? getStudentDepartment(stu) : (stu.group || stu.department || '');
+    const formattedGroup = isSSCStu
+      ? (deptRaw && (String(deptRaw).includes('বিভাগ') || String(deptRaw).includes('শাখা')) ? deptRaw : `${deptRaw || 'বিজ্ঞান'} বিভাগ`)
+      : (stu.section ? `${stu.section} শাখা` : 'সাধারণ');
+    const yrLabel = selectedSessionYear === 'all' ? 'সকল শিক্ষাবর্ষ' : `${toBnNum(selectedSessionYear)} শিক্ষাবর্ষ`;
+    const todayBn = formatFullDateBn(new Date().toISOString().slice(0, 10));
+
+    const ctObj = classTeachers?.[clsDigit];
+    const teacherName = ctObj?.teacher_name || 'শ্রেণি শিক্ষক';
+    const teacherTitle = `শ্রেণি শিক্ষক (${classOrd})`;
+
+    const paidMonthSummary = row.months
+      .map((m, idx) => (m.hasPaid ? `${LEDGER_MONTH_SHORT[idx]} (${m.isFree && m.totalAmount === 0 ? 'ফ্রি' : formatMoneyBn(m.totalAmount)})` : null))
+      .filter(Boolean)
+      .join(', ');
+    const unpaidMonthList = row.months
+      .map((m, idx) => (!m.hasPaid ? LEDGER_MONTH_SHORT[idx] : null))
+      .filter(Boolean);
+
     const timelineHtml = row.timeline.map((tx, idx) => {
       const itemList = (tx.items || [])
         .map(it => `${it.name || it.label}: <b>${formatMoneyBn(it.original_amount ?? it.amount)}</b>`)
@@ -477,9 +499,9 @@ export function ClassColumnarFeeLedger({
       return `
         <tr>
           <td class="c">${toBnNum(idx + 1)}</td>
-          <td class="c">${formatFullDateBn(tx.date)}</td>
-          <td class="c" style="font-family:monospace;">${tx.receipt_no || '—'}</td>
-          <td>${itemList || '—'}${tx.prevDueAdded > 0 ? `<div style="color:#b45309;font-size:10px;font-weight:700;">↳ পূর্বের বকেয়া সমন্বয় অন্তর্ভুক্ত: ${formatMoneyBn(tx.prevDueAdded)}</div>` : ''}</td>
+          <td class="c" style="white-space:nowrap;">${formatFullDateBn(tx.date)}</td>
+          <td class="c" style="font-family:monospace;font-size:10px;">${tx.receipt_no || '—'}</td>
+          <td>${itemList || '—'}${tx.prevDueAdded > 0 ? `<div style="color:#b45309;font-size:9.5px;font-weight:700;margin-top:2px;">↳ পূর্বের বকেয়া সমন্বয় অন্তর্ভুক্ত: ${formatMoneyBn(tx.prevDueAdded)}</div>` : ''}</td>
           <td class="c">${tx.methodBn}</td>
           <td class="r">${formatMoneyBn(tx.ownGross)}</td>
           <td class="r">${tx.discount > 0 ? formatMoneyBn(tx.discount) : '০'}</td>
@@ -489,74 +511,251 @@ export function ClassColumnarFeeLedger({
       `;
     }).join('');
 
+    const schoolNameBn = schoolInfo?.nameBn || schoolInfo?.school_name_bn || 'মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়';
+    const schoolNameEn = schoolInfo?.nameEn || 'MAGRA PALSH UNION HIGH SCHOOL';
+    const schoolEiin = schoolInfo?.eiin || '114290';
+
     w.document.write(`
       <!DOCTYPE html>
       <html lang="bn">
       <head>
         <meta charset="UTF-8" />
-        <title>শিক্ষার্থী ফি আদায় লেজার — ${stu.name_bn || stu.name}</title>
+        <title>একক শিক্ষার্থী ফি হিসাব — ${stu.name_bn || stu.name}</title>
         <style>
-          @page { size: A4 portrait; margin: 12mm; }
-          body { font-family: 'Hind Siliguri', 'SolaimanLipi', Arial, sans-serif; color: #0f172a; margin: 0; padding: 14px; }
-          .no-print { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px; }
-          .btn { background: #047857; color: #fff; border: none; padding: 6px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 12px; }
-          .hdr { display: flex; align-items: center; justify-content: center; gap: 12px; border-bottom: 2px solid #047857; padding-bottom: 8px; margin-bottom: 12px; text-align: center; }
-          .hdr img { width: 48px; height: 48px; object-fit: contain; }
-          .hdr h2 { margin: 0; font-size: 18px; color: #064e3b; }
-          .hdr p { margin: 2px 0 0; font-size: 11.5px; color: #334155; }
-          .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; font-size: 12px; margin-bottom: 12px; }
-          table { width: 100%; border-collapse: collapse; font-size: 11px; }
-          th, td { border: 1px solid #94a3b8; padding: 6px 6px; }
-          th { background: #f0fdf4; color: #064e3b; font-weight: 800; }
+          @page { size: A4 portrait; margin: 10mm 11mm; }
+          *, *::before, *::after {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          html, body {
+            margin: 0;
+            padding: 0;
+            background: #ffffff;
+            color: #0f172a;
+            font-family: 'SolaimanLipi', 'Nikosh', 'Kalpurush', 'Hind Siliguri', Arial, sans-serif;
+            font-size: 11.5px;
+          }
+          .no-print {
+            position: sticky;
+            top: 0;
+            z-index: 9999;
+            background: #ecfdf5;
+            border-bottom: 2px solid #059669;
+            padding: 9px 16px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+          }
+          .btn {
+            background: #047857;
+            color: #fff;
+            border: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 6px;
+          }
+          .sheet-wrap {
+            width: 100%;
+            max-width: 190mm;
+            margin: 0 auto;
+            padding: 4px 2px;
+          }
+          .slip-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 6px;
+          }
+          .slip-logo {
+            width: 58px;
+            height: 58px;
+            object-fit: contain;
+            flex-shrink: 0;
+          }
+          .slip-header-titles {
+            flex: 1;
+            text-align: center;
+          }
+          .slip-header-titles h2 {
+            margin: 0;
+            font-size: 21px;
+            font-weight: 800;
+            color: #047857;
+            line-height: 1.2;
+          }
+          .slip-header-titles h4 {
+            margin: 3px 0 0;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #1e293b;
+            line-height: 1.2;
+          }
+          .slip-header-titles p {
+            margin: 3px 0 0;
+            font-size: 10.5px;
+            font-weight: 600;
+            color: #b91c1c;
+            line-height: 1.2;
+          }
+          .slip-green-line {
+            border-bottom: 2.5px solid #059669;
+            margin: 8px 0 12px;
+          }
+          .slip-title-pill {
+            border: 1.5px solid #059669;
+            border-radius: 8px;
+            background: #f0fdf4;
+            text-align: center;
+            padding: 6px 0;
+            margin-bottom: 12px;
+          }
+          .slip-title-pill span {
+            color: #047857;
+            font-weight: 800;
+            font-size: 13px;
+            letter-spacing: 0.3px;
+          }
+          .slip-meta-card {
+            border: 1.2px solid #cbd5e1;
+            border-radius: 8px;
+            background: #f8fafc;
+            padding: 9px 14px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 11.5px;
+          }
+          .meta-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+          }
+          .meta-mono { font-family: monospace; font-weight: 700; color: #0369a1; }
+          table { width: 100%; border-collapse: collapse; font-size: 10.5px; margin-bottom: 12px; }
+          th, td { border: 1px solid #94a3b8; padding: 5px 6px; vertical-align: middle; }
+          th { background: #f0fdf4; color: #064e3b; font-weight: 800; text-align: center; }
           .c { text-align: center; }
           .r { text-align: right; white-space: nowrap; }
-          .sum-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
-          .sum-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; text-align: center; font-size: 11.5px; }
-          @media print { .no-print { display: none !important; } body { padding: 0; } }
+          .status-box {
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 8px 12px;
+            margin-bottom: 12px;
+            background: #f8fafc;
+            font-size: 11px;
+            line-height: 1.5;
+          }
+          .sum-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 24px; }
+          .sum-box { border: 1.2px solid #cbd5e1; border-radius: 6px; padding: 8px; text-align: center; font-size: 11.5px; }
+          .sigs { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 32px; padding: 0 12px; }
+          .sig-col { text-align: center; width: 175px; font-size: 10.5px; color: #334155; line-height: 1.35; }
+          .sig-line { border-top: 1.2px dashed #64748b; margin-bottom: 5px; }
+          @media print {
+            .no-print { display: none !important; }
+            .sheet-wrap { padding: 0; }
+          }
         </style>
       </head>
       <body>
         <div class="no-print">
-          <button class="btn" onclick="window.print()">🖨️ প্রিন্ট / PDF</button>
-          <button class="btn" style="background:#475569;" onclick="window.close()">✕ বন্ধ</button>
-        </div>
-        <div class="hdr">
-          <img src="${schoolLogo}" alt="Logo" />
+          <span>🖨️ <b>A4 Portrait</b> মোডে প্রিন্ট বা Save as PDF নির্বাচন করুন।</span>
           <div>
-            <h2>${schoolInfo?.school_name_bn || 'মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়'}</h2>
-            <p>শিক্ষার্থীর বাৎসরিক ফি আদায় ও বকেয়া সমন্বয় বিবরণী (${selectedSessionYear === 'all' ? 'সকল শিক্ষাবর্ষ' : toBnNum(selectedSessionYear)})</p>
+            <button class="btn" onclick="window.print()">🖨️ প্রিন্ট করুন</button>
+            <button class="btn" style="background:#0284c7;" onclick="window.print()">📥 PDF হিসেবে সংরক্ষণ</button>
+            <button class="btn" style="background:#475569;" onclick="window.close()">✕ বন্ধ করুন</button>
           </div>
         </div>
-        <div class="info-grid">
-          <div><b>শিক্ষার্থীর নাম:</b> ${stu.name_bn || stu.name}</div>
-          <div><b>শ্রেণি ও রোল:</b> ${getClassOrdinalBn(stu.class_name)} শ্রেণি • রোল: ${toBnNum(row.rollNum)}</div>
-          <div><b>আইডি নং:</b> ${stu.student_id || stu.id || '—'}</div>
-          <div><b>পিতা / অভিভাবক:</b> ${stu.guardian_name_bn || stu.father_name || stu.father_name_bn || '—'}</div>
+        <div class="sheet-wrap">
+          <div class="slip-header">
+            <img src="${schoolLogo}" class="slip-logo" alt="Logo" />
+            <div class="slip-header-titles">
+              <h2>${schoolNameBn}</h2>
+              <h4>${schoolNameEn} • EIIN: ${schoolEiin}</h4>
+              <p>ডাকঘরঃ মগড়া, উপজেলাঃ কালিহাতি, জেলাঃ টাঙ্গাইল - স্থাপিত: ১৯৪৬</p>
+            </div>
+          </div>
+
+          <div class="slip-green-line"></div>
+
+          <div class="slip-title-pill">
+            <span>একক শিক্ষার্থীর বাৎসরিক ফি আদায় ও বকেয়া হিসাব বিবরণী (${yrLabel})</span>
+          </div>
+
+          <div class="slip-meta-card">
+            <div class="meta-row">
+              <div><b>শিক্ষার্থীর নাম:</b> <span style="font-size:12.5px;font-weight:800;">${stu.name_bn || stu.name}</span></div>
+              <div><b>তারিখ:</b> ${todayBn} খ্রি.</div>
+            </div>
+            <div class="meta-row">
+              <div><b>শ্রেণি:</b> ${classOrd} • <b>শাখা/বিভাগ:</b> ${formattedGroup}</div>
+              <div><b>রোল নম্বর:</b> <span style="font-weight:800;">${toBnNum(row.rollNum)}</span> • <b>Student ID:</b> <span class="meta-mono">${stu.student_id || stu.id || '—'}</span></div>
+            </div>
+            <div class="meta-row">
+              <div><b>পিতা / অভিভাবক:</b> ${stu.guardian_name_bn || stu.father_name || stu.father_name_bn || '—'}</div>
+              <div><b>মোট রসিদ:</b> ${toBnNum(row.receiptCount)} টি</div>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th style="width:28px;">ক্র.</th>
+                <th style="width:72px;">তারিখ</th>
+                <th style="width:115px;">রসিদ নং</th>
+                <th>খাতভিত্তিক বিস্তারিত</th>
+                <th style="width:52px;">মাধ্যম</th>
+                <th style="width:65px;">চলতি বিল</th>
+                <th style="width:54px;">মওকুফ</th>
+                <th style="width:68px;">জমা</th>
+                <th style="width:68px;">চলমান বকেয়া</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${timelineHtml || '<tr><td colspan="9" class="c">কোনো আদায় পাওয়া যায়নি</td></tr>'}
+            </tbody>
+          </table>
+
+          <div class="status-box">
+            <div><b style="color:#047857;">✅ পরিশোধিত মাসসমূহ:</b> ${paidMonthSummary || 'এখনো কোনো মাসের বেতন আদায় হয়নি'}</div>
+            <div style="margin-top:3px;"><b style="color:#b91c1c;">⏳ বাকি থাকা মাসসমূহ (${toBnNum(unpaidMonthList.length)}টি):</b> ${unpaidMonthList.length > 0 ? unpaidMonthList.join(', ') : 'কোনো মাস বাকি নেই'}</div>
+          </div>
+
+          <div class="sum-bar">
+            <div class="sum-box"><div>মোট ধার্য</div><b>${formatMoneyBn(row.totalNetOwnCharge)}</b></div>
+            <div class="sum-box"><div>মোট মওকুফ</div><b>${formatMoneyBn(row.totalDiscount)}</b></div>
+            <div class="sum-box" style="background:#ecfdf5;"><div>সর্বমোট আদায়</div><b style="color:#047857;">${formatMoneyBn(row.totalPaid)}</b></div>
+            <div class="sum-box" style="background:${row.balanceDue > 0 ? '#fef2f2' : '#f0fdf4'};"><div>অবশিষ্ট বকেয়া</div><b style="color:${row.balanceDue > 0 ? '#dc2626' : '#16a34a'};">${formatMoneyBn(row.balanceDue)}</b></div>
+          </div>
+
+          <div class="sigs">
+            <div class="sig-col">
+              <div class="sig-line"></div>
+              <b>${teacherName}</b><br/>
+              <span style="color:#047857;font-weight:700;">${teacherTitle}</span><br/>
+              <small>শ্রেণি শিক্ষকের স্বাক্ষর</small>
+            </div>
+            <div class="sig-col">
+              <div class="sig-line"></div>
+              <b>${schoolInfo?.headTeacher || 'মুহাম্মদ শফিকুল ইসলাম'}</b><br/>
+              <span style="color:#047857;font-weight:700;">প্রধান শিক্ষক</span><br/>
+              <small>${schoolNameBn}</small>
+            </div>
+          </div>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th>ক্র.</th>
-              <th>তারিখ</th>
-              <th>রসিদ নং</th>
-              <th>খাতভিত্তিক বিস্তারিত</th>
-              <th>মাধ্যম</th>
-              <th>চলতি বিল</th>
-              <th>মওকুফ</th>
-              <th>জমা</th>
-              <th>চলমান বকেয়া</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${timelineHtml || '<tr><td colspan="9" class="c">কোনো আদায় পাওয়া যায়নি</td></tr>'}
-          </tbody>
-        </table>
-        <div class="sum-bar">
-          <div class="sum-box"><div>মোট ধার্য</div><b>${formatMoneyBn(row.totalNetOwnCharge)}</b></div>
-          <div class="sum-box"><div>মোট মওকুফ</div><b>${formatMoneyBn(row.totalDiscount)}</b></div>
-          <div class="sum-box" style="background:#ecfdf5;"><div>সর্বমোট আদায়</div><b style="color:#047857;">${formatMoneyBn(row.totalPaid)}</b></div>
-          <div class="sum-box" style="background:${row.balanceDue > 0 ? '#fef2f2' : '#f0fdf4'};"><div>অবশিষ্ট বকেয়া</div><b style="color:${row.balanceDue > 0 ? '#dc2626' : '#16a34a'};">${formatMoneyBn(row.balanceDue)}</b></div>
-        </div>
+        <script>
+          window.onload = function() {
+            setTimeout(function() { window.print(); }, 350);
+          };
+        </script>
       </body>
       </html>
     `);
