@@ -741,7 +741,7 @@ export function ClassColumnarFeeLedger({
               <div class="sig-line"></div>
               <b>${teacherName}</b><br/>
               <span style="color:#047857;font-weight:700;">${teacherTitle}</span><br/>
-              <small>শ্রেণি শিক্ষকের স্বাক্ষর</small>
+              <small>${schoolNameBn}</small>
             </div>
             <div class="sig-col">
               <div class="sig-line"></div>
