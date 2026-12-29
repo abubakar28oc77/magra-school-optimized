@@ -30,7 +30,8 @@ export const SYNC_KEYS = [
   'magra_sports_culture_admin_v2',
   'magra_sports_culture_by_year',
   'magra_religious_events_data',
-  'magra_religious_events_by_year'
+  'magra_religious_events_by_year',
+  'magra_institution_info'
 ];
 
 export function cleanSupabaseUrl(url) {
@@ -998,6 +999,9 @@ export async function pullAllFromCloud() {
           localStorage.setItem(r.key, valStr);
           updatedAny = true;
           window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: r.key } }));
+          if (r.key === 'magra_institution_info') {
+            window.dispatchEvent(new CustomEvent('magra_institution_change'));
+          }
         }
       }
     });

@@ -1,5 +1,6 @@
 // Default Institutional Data for Magra Pals Union High School
 // Covers all 12 submenus of "প্রাতিষ্ঠানিক তথ্য"
+import { pushKeyToCloud } from './supabaseClient.js';
 
 export const DEFAULT_INSTITUTION_DATA = {
   about: {
@@ -315,14 +316,14 @@ export function getStoredInstitutionData() {
         merged.committee.tenure = activeGroup?.tenure || merged.committee.tenure;
       }
 
-      // Ensure donors structure exists
-      if (!merged.donors || !merged.donors.life_donors || !merged.donors.one_time_donors) {
+      // Ensure donors structure exists while preserving intentionally empty arrays ([])
+      if (!merged.donors || !Array.isArray(merged.donors.life_donors) || !Array.isArray(merged.donors.one_time_donors)) {
         merged.donors = {
           active_type: merged.donors?.active_type || DEFAULT_INSTITUTION_DATA.donors.active_type,
-          life_donors: (Array.isArray(merged.donors?.life_donors) && merged.donors.life_donors.length)
+          life_donors: Array.isArray(merged.donors?.life_donors)
             ? merged.donors.life_donors
             : JSON.parse(JSON.stringify(DEFAULT_INSTITUTION_DATA.donors.life_donors)),
-          one_time_donors: (Array.isArray(merged.donors?.one_time_donors) && merged.donors.one_time_donors.length)
+          one_time_donors: Array.isArray(merged.donors?.one_time_donors)
             ? merged.donors.one_time_donors
             : JSON.parse(JSON.stringify(DEFAULT_INSTITUTION_DATA.donors.one_time_donors))
         };
@@ -415,6 +416,11 @@ export function saveStoredInstitutionData(data) {
     try {
       sessionStorage.setItem('magra_institution_info', jsonStr);
       savedSuccessfully = true;
+    } catch (_) {}
+
+    // Sync to Supabase cloud store
+    try {
+      pushKeyToCloud('magra_institution_info', data);
     } catch (_) {}
 
     // Dispatch custom event to notify all active views/modals

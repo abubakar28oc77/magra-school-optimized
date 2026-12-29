@@ -1367,13 +1367,13 @@ function SectionCommittee({ data, onChange, onSave, onReset, onPreview }) {
 // ----------------------------------------------------
 function SectionDonors({ data, onChange, onSave, onReset, onPreview }) {
   const [lifeDonors, setLifeDonors] = useState(() => (
-    (Array.isArray(data?.life_donors) && data.life_donors.length)
+    Array.isArray(data?.life_donors)
       ? data.life_donors
       : JSON.parse(JSON.stringify(DEFAULT_INSTITUTION_DATA.donors.life_donors))
   ));
 
   const [oneTimeDonors, setOneTimeDonors] = useState(() => (
-    (Array.isArray(data?.one_time_donors) && data.one_time_donors.length)
+    Array.isArray(data?.one_time_donors)
       ? data.one_time_donors
       : JSON.parse(JSON.stringify(DEFAULT_INSTITUTION_DATA.donors.one_time_donors))
   ));
@@ -1383,10 +1383,10 @@ function SectionDonors({ data, onChange, onSave, onReset, onPreview }) {
 
   // Keep local state in sync when parent data changes externally
   useEffect(() => {
-    if (Array.isArray(data?.life_donors) && data.life_donors.length) {
+    if (Array.isArray(data?.life_donors)) {
       setLifeDonors(data.life_donors);
     }
-    if (Array.isArray(data?.one_time_donors) && data.one_time_donors.length) {
+    if (Array.isArray(data?.one_time_donors)) {
       setOneTimeDonors(data.one_time_donors);
     }
     if (data?.active_type) {

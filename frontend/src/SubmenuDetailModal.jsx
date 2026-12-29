@@ -2587,10 +2587,10 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
       title?.includes('দাতা সদস্য')
     ) {
       const donorsData = instData.donors || {};
-      const lifeDonors = Array.isArray(donorsData.life_donors) && donorsData.life_donors.length
+      const lifeDonors = Array.isArray(donorsData.life_donors)
         ? donorsData.life_donors
         : (DEFAULT_INSTITUTION_DATA?.donors?.life_donors || []);
-      const oneTimeDonors = Array.isArray(donorsData.one_time_donors) && donorsData.one_time_donors.length
+      const oneTimeDonors = Array.isArray(donorsData.one_time_donors)
         ? donorsData.one_time_donors
         : (DEFAULT_INSTITUTION_DATA?.donors?.one_time_donors || []);
 
@@ -2988,7 +2988,9 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
 
           {!filteredDonors.length && (
             <div style={{ textAlign: 'center', padding: '36px 16px', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1', color: '#64748b', marginTop: '14px' }}>
-              🔍 আপনার অনুসন্ধানের সাথে কোনো দাতা সদস্যের রেকর্ড মেলেনি।
+              {!activeList.length
+                ? `📋 বর্তমানে কোনো ${donorTab === 'life' ? 'আজীবন' : 'এককালীন'} দাতা সদস্য যুক্ত নেই।`
+                : '🔍 আপনার অনুসন্ধানের সাথে কোনো দাতা সদস্যের রেকর্ড মেলেনি।'}
             </div>
           )}
         </div>
