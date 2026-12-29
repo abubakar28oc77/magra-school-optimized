@@ -1,6 +1,105 @@
 // Default Institutional Data for Magra Pals Union High School
 // Covers all 12 submenus of "প্রাতিষ্ঠানিক তথ্য"
 import { pushKeyToCloud } from './supabaseClient.js';
+import { getActiveAcademicYear, resolveStudentsForYear, toBnDigitsYear } from './academicYearUtils.js';
+import { MOCK_STUDENTS, MOCK_TEACHERS, MOCK_STAFF, isLegacyClass7SeedStudent } from './mockData.js';
+
+/**
+ * Computes live totals from entered student, active teacher, and active staff lists.
+ */
+export function getLiveInstitutionPersonCounts() {
+  let studentList = [];
+  try {
+    const rawSt = localStorage.getItem('magra_db_students');
+    if (rawSt === null) {
+      studentList = Array.isArray(MOCK_STUDENTS) ? MOCK_STUDENTS : [];
+    } else {
+      const parsed = JSON.parse(rawSt);
+      studentList = Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {
+    studentList = Array.isArray(MOCK_STUDENTS) ? MOCK_STUDENTS : [];
+  }
+
+  const activeYear = getActiveAcademicYear();
+  const activeStudents = resolveStudentsForYear(studentList, activeYear).filter(s => {
+    if (!s || isLegacyClass7SeedStudent(s)) return false;
+    const st = String(s.status || 'active').trim().toLowerCase();
+    return st !== 'inactive' && st !== 'tc' && st !== 'archived' && st !== 'নিষ্ক্রিয়';
+  });
+
+  let teacherList = [];
+  try {
+    const rawT = localStorage.getItem('magra_db_teachers');
+    if (rawT === null) {
+      teacherList = Array.isArray(MOCK_TEACHERS) ? MOCK_TEACHERS : [];
+    } else {
+      const parsed = JSON.parse(rawT);
+      teacherList = Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {
+    teacherList = Array.isArray(MOCK_TEACHERS) ? MOCK_TEACHERS : [];
+  }
+
+  const activeTeachers = teacherList.filter(t => {
+    if (!t) return false;
+    const statusStr = String(t.status || 'active').trim().toLowerCase();
+    const isAct = statusStr === 'active' || statusStr === 'সক্রিয়' || !t.status;
+    const desig = (t.designation || '').toLowerCase();
+    const role = (t.role || t.public_contact_role || '').toLowerCase();
+    const empId = (t.employee_id || '').toUpperCase();
+    const isPresident = desig.includes('সভাপতি') || role.includes('president') || role === 'সভাপতি';
+    const isStaff = empId.startsWith('STF') || desig.includes('অফিস সহকারী') || desig.includes('হিসাব সহকারী') || desig.includes('অফিস সহায়ক') || desig.includes('এমএলএসএস') || desig.includes('mlss') || role.includes('staff');
+    return isAct && !isPresident && !isStaff;
+  });
+
+  let staffList = [];
+  try {
+    const rawS = localStorage.getItem('magra_db_staff');
+    if (rawS === null) {
+      staffList = Array.isArray(MOCK_STAFF) ? MOCK_STAFF : [];
+    } else {
+      const parsed = JSON.parse(rawS);
+      staffList = Array.isArray(parsed) ? parsed : [];
+    }
+  } catch {
+    staffList = Array.isArray(MOCK_STAFF) ? MOCK_STAFF : [];
+  }
+
+  const activeStaff = staffList.filter(s => {
+    if (!s) return false;
+    const st = String(s.status || 'active').trim().toLowerCase();
+    return st !== 'inactive' && st !== 'নিষ্ক্রিয়';
+  });
+
+  return {
+    students: activeStudents.length,
+    teachers: activeTeachers.length,
+    staff: activeStaff.length,
+    activeYear
+  };
+}
+
+function applyLivePersonCountsToInstitutionData(instData) {
+  const counts = getLiveInstitutionPersonCounts();
+  const baseAbout = (instData && instData.about) ? instData.about : DEFAULT_INSTITUTION_DATA.about;
+  const baseStats = (baseAbout && baseAbout.stats) ? baseAbout.stats : DEFAULT_INSTITUTION_DATA.about.stats;
+  return {
+    ...DEFAULT_INSTITUTION_DATA,
+    ...instData,
+    about: {
+      ...DEFAULT_INSTITUTION_DATA.about,
+      ...baseAbout,
+      stats: {
+        ...DEFAULT_INSTITUTION_DATA.about.stats,
+        ...baseStats,
+        students: `${toBnDigitsYear(counts.students)} জন`,
+        teachers: `${toBnDigitsYear(counts.teachers)} জন`,
+        staff: `${toBnDigitsYear(counts.staff)} জন`
+      }
+    }
+  };
+}
 
 export const DEFAULT_INSTITUTION_DATA = {
   about: {
@@ -329,12 +428,12 @@ export function getStoredInstitutionData() {
         };
       }
 
-      return merged;
+      return applyLivePersonCountsToInstitutionData(merged);
     }
   } catch (e) {
     console.error('Failed to load institution data from localStorage', e);
   }
-  return DEFAULT_INSTITUTION_DATA;
+  return applyLivePersonCountsToInstitutionData(DEFAULT_INSTITUTION_DATA);
 }
 
 export function saveStoredInstitutionData(data) {
@@ -342,6 +441,18 @@ export function saveStoredInstitutionData(data) {
     return false;
   }
   try {
+    const counts = getLiveInstitutionPersonCounts();
+    if (data.about) {
+      data.about = {
+        ...data.about,
+        stats: {
+          ...(data.about.stats || {}),
+          students: `${toBnDigitsYear(counts.students)} জন`,
+          teachers: `${toBnDigitsYear(counts.teachers)} জন`,
+          staff: `${toBnDigitsYear(counts.staff)} জন`
+        }
+      };
+    }
     // Keep committee.members and committee.tenure mirrored to active committee
     if (data && data.committee) {
       const c = data.committee;

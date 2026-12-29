@@ -127,7 +127,7 @@ import {
   calculateRecordTotals,
   PUBLIC_EXAM_DEPARTMENTS
 } from './examResultsDataStore';
-import { getStoredInstitutionData, DEFAULT_INSTITUTION_DATA } from './defaultInstitutionData';
+import { getStoredInstitutionData, getLiveInstitutionPersonCounts, DEFAULT_INSTITUTION_DATA } from './defaultInstitutionData';
 import { getStoredReligiousEventsData, DEFAULT_RELIGIOUS_EVENTS } from './religiousEventsData';
 import { SEED_BOOKS, BOOK_CATEGORIES, LIBRARIAN_TEACHER } from './libraryData';
 import { PublicAttendancePortal } from './PublicAttendancePortal';
@@ -618,9 +618,11 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
     };
     window.addEventListener('magra_institution_change', handleUpdate);
     window.addEventListener('storage', handleUpdate);
+    window.addEventListener('magra_academic_years_updated', handleUpdate);
     return () => {
       window.removeEventListener('magra_institution_change', handleUpdate);
       window.removeEventListener('storage', handleUpdate);
+      window.removeEventListener('magra_academic_years_updated', handleUpdate);
     };
   }, []);
 
@@ -2320,6 +2322,7 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
     if (menuKey === 'public.nav.institution.about' || title === 'বিদ্যালয় পরিচিতি') {
       const ab = instData.about || {};
       const stats = ab.stats || {};
+      const livePersonCounts = getLiveInstitutionPersonCounts();
       return (
         <div className="submenu-content">
           <div className="modal-hero-badge">🏛️ বিদ্যালয় পরিচিতি</div>
@@ -2331,9 +2334,9 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
             <div className="info-stat-card"><b>{ab.eiin || '১১৪২৯০'}</b><span>EIIN নম্বর</span></div>
             <div className="info-stat-card"><b>{ab.mpo || '৪২০৬০৭১৩০২'}</b><span>MPO কোড</span></div>
             <div className="info-stat-card"><b>{ab.established || '১৯৪৬'}</b><span>প্রতিষ্ঠার সন</span></div>
-            <div className="info-stat-card"><b>{stats.students || '১২৫০+ জন'}</b><span>মোট শিক্ষার্থী</span></div>
-            <div className="info-stat-card"><b>{stats.teachers || '২৮ জন'}</b><span>শিক্ষক সংখ্যা</span></div>
-            <div className="info-stat-card"><b>{stats.staff || '৬ জন'}</b><span>কর্মচারী সংখ্যা</span></div>
+            <div className="info-stat-card"><b>{toBn(livePersonCounts.students)} জন</b><span>মোট শিক্ষার্থী</span></div>
+            <div className="info-stat-card"><b>{toBn(livePersonCounts.teachers)} জন</b><span>শিক্ষক সংখ্যা</span></div>
+            <div className="info-stat-card"><b>{toBn(livePersonCounts.staff)} জন</b><span>কর্মচারী সংখ্যা</span></div>
             <div className="info-stat-card"><b>{stats.land_area || '৩.৫০ একর'}</b><span>জমির পরিমাণ</span></div>
             <div className="info-stat-card"><b>{stats.buildings || '৩টি ভবন'}</b><span>একাডেমিক ভবন</span></div>
             <div className="info-stat-card"><b>{stats.classrooms || '২৪টি'}</b><span>শ্রেণিকক্ষ</span></div>

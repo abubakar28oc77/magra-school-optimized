@@ -1,5 +1,5 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
-import { getStoredInstitutionData, saveStoredInstitutionData, DEFAULT_INSTITUTION_DATA } from './defaultInstitutionData';
+import { getStoredInstitutionData, saveStoredInstitutionData, getLiveInstitutionPersonCounts, DEFAULT_INSTITUTION_DATA } from './defaultInstitutionData';
 const SubmenuDetailModal = lazy(() => import('./SubmenuDetailModal').then(m => ({ default: m.SubmenuDetailModal })));
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
 
@@ -534,6 +534,7 @@ function GuidanceGuideCard({ title, steps, tips, example }) {
 function SectionAbout({ data, onChange, onSave, onReset, onPreview }) {
   const updateField = (f, v) => onChange({ ...data, [f]: v });
   const updateStat = (f, v) => onChange({ ...data, stats: { ...(data.stats || {}), [f]: v } });
+  const livePersonCounts = getLiveInstitutionPersonCounts();
 
   return (
     <div>
@@ -647,16 +648,31 @@ function SectionAbout({ data, onChange, onSave, onReset, onPreview }) {
       <h4 style={{ color: '#047857', margin: '14px 0 8px', fontSize: '14px' }}>📊 মূল পরিসংখ্যান (Stats Cards):</h4>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
         <div>
-          <label style={{ fontSize: '11.5px', fontWeight: 700 }}>মোট শিক্ষার্থী:</label>
-          <input style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid #cbd5e1' }} value={data.stats?.students || ''} onChange={(e) => updateStat('students', e.target.value)} />
+          <label style={{ fontSize: '11.5px', fontWeight: 700, color: '#065f46' }}>মোট শিক্ষার্থী (তালিকা থেকে স্বয়ংক্রিয়):</label>
+          <input
+            readOnly
+            style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid #86efac', background: '#f0fdf4', color: '#065f46', fontWeight: 700, cursor: 'default' }}
+            value={`${toBn(livePersonCounts.students)} জন`}
+            title="এন্ট্রিকৃত শিক্ষার্থী তালিকা থেকে স্বয়ংক্রিয়ভাবে হিসাবকৃত"
+          />
         </div>
         <div>
-          <label style={{ fontSize: '11.5px', fontWeight: 700 }}>শিক্ষক সংখ্যা:</label>
-          <input style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid #cbd5e1' }} value={data.stats?.teachers || ''} onChange={(e) => updateStat('teachers', e.target.value)} />
+          <label style={{ fontSize: '11.5px', fontWeight: 700, color: '#065f46' }}>শিক্ষক সংখ্যা (তালিকা থেকে স্বয়ংক্রিয়):</label>
+          <input
+            readOnly
+            style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid #86efac', background: '#f0fdf4', color: '#065f46', fontWeight: 700, cursor: 'default' }}
+            value={`${toBn(livePersonCounts.teachers)} জন`}
+            title="এন্ট্রিকৃত শিক্ষক তালিকা থেকে স্বয়ংক্রিয়ভাবে হিসাবকৃত"
+          />
         </div>
         <div>
-          <label style={{ fontSize: '11.5px', fontWeight: 700 }}>কর্মচারী সংখ্যা:</label>
-          <input style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid #cbd5e1' }} value={data.stats?.staff || ''} onChange={(e) => updateStat('staff', e.target.value)} />
+          <label style={{ fontSize: '11.5px', fontWeight: 700, color: '#065f46' }}>কর্মচারী সংখ্যা (তালিকা থেকে স্বয়ংক্রিয়):</label>
+          <input
+            readOnly
+            style={{ width: '100%', padding: '6px', borderRadius: '4px', border: '1px solid #86efac', background: '#f0fdf4', color: '#065f46', fontWeight: 700, cursor: 'default' }}
+            value={`${toBn(livePersonCounts.staff)} জন`}
+            title="এন্ট্রিকৃত কর্মচারী তালিকা থেকে স্বয়ংক্রিয়ভাবে হিসাবকৃত"
+          />
         </div>
         <div>
           <label style={{ fontSize: '11.5px', fontWeight: 700 }}>জমির পরিমাণ:</label>
