@@ -73,6 +73,13 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
     th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; vertical-align: top; font-size: 11px; }
     th { background: #ecfdf5; color: #065f46; font-weight: 800; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     tr { page-break-inside: avoid; }
+    td.kv-cell { padding: 0 !important; }
+    .cell-kv-list { display: flex; flex-direction: column; width: 100%; }
+    .cell-kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 3px 6px; border-bottom: 1px solid #cbd5e1; font-size: 10.5px; line-height: 1.35; }
+    .cell-kv-row:last-child { border-bottom: none; }
+    .cell-kv-k { color: #334155; font-weight: 700; white-space: nowrap; }
+    .cell-kv-v { color: #0f172a; font-weight: 700; text-align: right; }
+    .cell-kv-extra { padding: 4px 6px; border-top: 1px solid #cbd5e1; background: #f8fafc; font-size: 10.5px; }
     .sign-footer { display: flex; justify-content: space-between; margin-top: 30px; padding: 0 18px; page-break-inside: avoid; }
     .sign-col { text-align: center; min-width: 170px; border-top: 1px solid #334155; padding-top: 5px; font-weight: 700; font-size: 11.5px; }
   </style>
@@ -204,15 +211,15 @@ const BUILDING_TAB_CONFIGS = {
     title: 'ভবনের বিস্তারিত তথ্য',
     addLabel: '+ নতুন ভবন যুক্ত করুন',
     columns: [
-      { key: 'code', label: 'ভবন নম্বর ও নাম', render: (r) => `${r.code || '—'} — ${r.name || ''}` },
+      { key: 'code', label: 'ভবন নম্বর ও নাম', render: (r) => `${r.code || '—'} — ${r.name || ''}`, printRows: (r) => [['ভবন নম্বর', r.code || '—'], ['ভবনের নাম', r.name || '—'], ...(r.remarks ? [['ব্যবহার', r.remarks]] : [])] },
       { key: 'ownership', label: 'মালিকানা' },
       { key: 'type', label: 'ভবনের ধরন' },
       { key: 'built_year', label: 'নির্মাণ বছর' },
-      { key: 'floors_display', label: 'তলা (মোট / ফাউন্ডেশন)', render: (r) => `${toBn(r.current_floors)} তলা (ফাউ: ${toBn(r.foundation_floors)})` },
+      { key: 'floors_display', label: 'তলা (মোট / ফাউন্ডেশন)', render: (r) => `${toBn(r.current_floors)} তলা (ফাউ: ${toBn(r.foundation_floors)})`, printRows: (r) => [['মোট তলা', `${toBn(r.current_floors)} তলা`], ['ফাউন্ডেশন', `${toBn(r.foundation_floors)} তলা`], ['মোট কক্ষ', `${toBn(r.total_rooms)} টি`]] },
       { key: 'area_sqft', label: 'ভূমির আয়তন (বর্গফুট)', render: (r) => `${toBn(r.area_sqft)} বর্গফুট` },
       { key: 'agency', label: 'অর্থায়নের উৎস' },
-      { key: 'well_maintained', label: 'রক্ষণাবেক্ষণ ও RAMP', render: (r) => `রক্ষ: ${r.well_maintained || '—'} • RAMP: ${r.ramp_access || '—'}` },
-      { key: 'floor_constructions', label: 'তলা নির্মাণ', render: (r) => `${toBn((r.floor_constructions || []).length)} টি ধাপ` },
+      { key: 'well_maintained', label: 'রক্ষণাবেক্ষণ ও RAMP', render: (r) => `রক্ষ: ${r.well_maintained || '—'} • RAMP: ${r.ramp_access || '—'}`, printRows: (r) => [['রক্ষণাবেক্ষণ', r.well_maintained || '—'], ['RAMP সুবিধা', r.ramp_access || '—']] },
+      { key: 'floor_constructions', label: 'তলা নির্মাণ', render: (r) => `${toBn((r.floor_constructions || []).length)} টি ধাপ`, printRows: (r) => (Array.isArray(r.floor_constructions) && r.floor_constructions.length ? r.floor_constructions.map((fc, idx) => [`ধাপ ${toBn(idx + 1)}`, `${fc.floor_range || '—'} (${fc.year || '—'})`]) : [['তলা নির্মাণ', 'কোনো ধাপ নেই']]) },
       { key: 'condition', label: 'ভবনের অবস্থা' }
     ],
     fields: [
@@ -265,14 +272,14 @@ const BUILDING_TAB_CONFIGS = {
     addLabel: '+ নতুন শ্রেণিকক্ষ যুক্ত করুন',
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর' },
-      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
-      { key: 'room_name', label: 'শ্রেণিকক্ষের নাম ও শ্রেণি/শাখা', render: (r) => `${r.room_name || r.assigned_class || '—'}${Array.isArray(r.class_sections) && r.class_sections.length ? ' [' + r.class_sections.map(cs => `${cs.class_name}${cs.section_name ? '-' + cs.section_name : ''}`).join(', ') + ']' : ''}` },
-      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
-      { key: 'furniture', label: 'টেবিল/চেয়ার/বোর্ড', render: (r) => `টে: ${toBn(r.table_count)}, চে: ${toBn(r.chair_count)}, বো: ${toBn(r.board_count)}` },
-      { key: 'fixtures', label: 'ফ্যান/লাইট/এসি', render: (r) => `ফ্যা: ${toBn(r.fan_count)}, লা: ${toBn(r.light_count)}, AC: ${toBn(r.ac_count)}` },
-      { key: 'openings', label: 'জানালা/দরজা/ভেন্টি:', render: (r) => `জা: ${toBn(r.window_count)}, দ: ${toBn(r.door_count)}, ভে: ${toBn(r.ventilator_count)}` },
-      { key: 'facilities', label: 'CCTV / মাল্টি / বিদ্যুৎ / ঝুড়ি', render: (r) => `CCTV:${r.has_cctv || '—'} • ম:${r.multimedia || '—'} • বি:${r.has_electricity || '—'} • ঝু:${r.has_dustbin || '—'}` },
-      { key: 'benches', label: 'বেঞ্চ তথ্য', render: (r) => Array.isArray(r.benches) && r.benches.length ? r.benches.map(b => `${toBn(b.pairs)} জোড়া (${toBn(b.length_ft)} ফু.)`).join(', ') : `${toBn(r.bench_pairs)} জোড়া` }
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
+      { key: 'room_name', label: 'শ্রেণিকক্ষের নাম ও শ্রেণি/শাখা', render: (r) => `${r.room_name || r.assigned_class || '—'}${Array.isArray(r.class_sections) && r.class_sections.length ? ' [' + r.class_sections.map(cs => `${cs.class_name}${cs.section_name ? '-' + cs.section_name : ''}`).join(', ') + ']' : ''}`, printRows: (r) => [['শ্রেণিকক্ষ', r.room_name || r.assigned_class || '—'], ...(Array.isArray(r.class_sections) && r.class_sections.length ? r.class_sections.map((cs, i) => [`শ্রেণি/শাখা ${toBn(i + 1)}`, `${cs.class_name || '—'}${cs.section_name ? ' (' + cs.section_name + ')' : ''}`]) : []), ...(r.seat_capacity ? [['আসন ক্ষমতা', `${toBn(r.seat_capacity)} জন`]] : [])] },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)`, printRows: (r) => [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`], ['ক্ষেত্রফল', `${toBn(r.area_sqft)} ব.ফু.`]] },
+      { key: 'furniture', label: 'টেবিল/চেয়ার/বোর্ড', render: (r) => `টে: ${toBn(r.table_count)}, চে: ${toBn(r.chair_count)}, বো: ${toBn(r.board_count)}`, printRows: (r) => [['টেবিল', toBn(r.table_count ?? 0)], ['চেয়ার', toBn(r.chair_count ?? 0)], ['বোর্ড', toBn(r.board_count ?? 0)]] },
+      { key: 'fixtures', label: 'ফ্যান/লাইট/এসি', render: (r) => `ফ্যা: ${toBn(r.fan_count)}, লা: ${toBn(r.light_count)}, AC: ${toBn(r.ac_count)}`, printRows: (r) => [['ফ্যান', toBn(r.fan_count ?? 0)], ['লাইট', toBn(r.light_count ?? 0)], ['এসি', toBn(r.ac_count ?? 0)]] },
+      { key: 'openings', label: 'জানালা/দরজা/ভেন্টিলেটর', render: (r) => `জা: ${toBn(r.window_count)}, দ: ${toBn(r.door_count)}, ভে: ${toBn(r.ventilator_count)}`, printRows: (r) => [['জানালা', toBn(r.window_count ?? 0)], ['দরজা', toBn(r.door_count ?? 0)], ['ভেন্টিলেটর', toBn(r.ventilator_count ?? 0)]] },
+      { key: 'facilities', label: 'CCTV / মাল্টি / বিদ্যুৎ / ঝুড়ি', render: (r) => `CCTV:${r.has_cctv || '—'} • ম:${r.multimedia || '—'} • বি:${r.has_electricity || '—'} • ঝু:${r.has_dustbin || '—'}`, printRows: (r) => [['CCTV', r.has_cctv || '—'], ['মাল্টিমিডিয়া', r.multimedia || '—'], ['বিদ্যুৎ', r.has_electricity || '—'], ['ঝুড়ি', r.has_dustbin || '—']] },
+      { key: 'benches', label: 'বেঞ্চ তথ্য', render: (r) => Array.isArray(r.benches) && r.benches.length ? r.benches.map(b => `${toBn(b.pairs)} জোড়া (${toBn(b.length_ft)} ফু.)`).join(', ') : `${toBn(r.bench_pairs)} জোড়া`, printRows: (r) => Array.isArray(r.benches) && r.benches.length ? r.benches.map((b, i) => [`বেঞ্চ (${toBn(i + 1)})`, `${toBn(b.pairs)} জোড়া (${toBn(b.length_ft)} ফু.)`]) : [['মোট বেঞ্চ', `${toBn(r.bench_pairs ?? 0)} জোড়া`]] }
     ],
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', placeholder: 'যেমন: ১০১', required: true },
@@ -343,14 +350,14 @@ const BUILDING_TAB_CONFIGS = {
     addLabel: '+ নতুন বিজ্ঞানাগার যুক্ত করুন',
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর' },
-      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
       { key: 'lab_type', label: 'বিজ্ঞানাগারের ধরন' },
-      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
-      { key: 'fixtures', label: 'ফ্যান ও লাইট সংখ্যা', render: (r) => `ফ্যান: ${toBn(r.fan_count)}, লাইট: ${toBn(r.light_count)}` },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)`, printRows: (r) => [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`]] },
+      { key: 'fixtures', label: 'ফ্যান ও লাইট সংখ্যা', render: (r) => `ফ্যান: ${toBn(r.fan_count)}, লাইট: ${toBn(r.light_count)}`, printRows: (r) => [['ফ্যান', toBn(r.fan_count ?? 0)], ['লাইট', toBn(r.light_count ?? 0)]] },
       { key: 'has_electricity', label: 'বিদ্যুৎ' },
       { key: 'has_equipment', label: 'বিজ্ঞানাগারের উপকরণ' },
       { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি' },
-      { key: 'incharge', label: 'দায়িত্বপ্রাপ্ত শিক্ষক ও অবস্থা', render: (r) => `${r.incharge || '—'} (${r.condition || '—'})` }
+      { key: 'incharge', label: 'দায়িত্বপ্রাপ্ত শিক্ষক ও অবস্থা', render: (r) => `${r.incharge || '—'} (${r.condition || '—'})`, printRows: (r) => [['দায়িত্বপ্রাপ্ত শিক্ষক', r.incharge || '—'], ['বর্তমান অবস্থা', r.condition || '—']] }
     ],
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
@@ -391,14 +398,14 @@ const BUILDING_TAB_CONFIGS = {
     title: 'গ্রন্থাগারের রুমের বর্ণনা ও বই সম্পর্কিত তথ্য',
     addLabel: '+ গ্রন্থাগার কক্ষ যুক্ত করুন',
     columns: [
-      { key: 'room_no', label: 'কক্ষ নম্বর ও ধরন', render: (r) => `${r.room_no || '—'} (${r.room_type || '—'})` },
-      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
-      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
-      { key: 'books', label: 'পাঠ্যবই ও সহায়ক বই', render: (r) => `পাঠ্য: ${toBn(r.textbooks_count)} • সহায়ক: ${toBn(r.reference_books_count)}` },
-      { key: 'furniture', label: 'টেবিল/চেয়ার/তাক', render: (r) => `টে:${toBn(r.reading_tables)}, চে:${toBn(r.chair_count)}, তাক:${toBn(r.bookshelves_count)}` },
-      { key: 'fixtures', label: 'লাইট ও ফ্যান', render: (r) => `লা:${toBn(r.light_count)}, ফ্যা:${toBn(r.fan_count)}, বি:${r.has_electricity || '—'}` },
-      { key: 'extras', label: 'মানচিত্র/গ্লোব/ইন্টারনেট/ঝুড়ি/ক্যাটালগ', render: (r) => `মান:${r.has_map || '—'} • গ্লো:${r.has_globe || '—'} • নেট:${r.has_internet || '—'} • ঝু:${r.has_dustbin || '—'} • ক্যা:${r.catalog_maintained || '—'}` },
-      { key: 'book_categories', label: 'বইয়ের ক্যাটাগরি ও বেঞ্চ', render: (r) => `${toBn((r.book_categories || []).length)} ধরন • ${toBn((r.benches || []).length)} বেঞ্চ সারি` }
+      { key: 'room_no', label: 'কক্ষ নম্বর ও ধরন', render: (r) => `${r.room_no || '—'} (${r.room_type || '—'})`, printRows: (r) => [['কক্ষ নম্বর', r.room_no || '—'], ['রুমের ধরন', r.room_type || '—']] },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)`, printRows: (r) => [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`]] },
+      { key: 'books', label: 'পাঠ্যবই ও সহায়ক বই', render: (r) => `পাঠ্য: ${toBn(r.textbooks_count)} • সহায়ক: ${toBn(r.reference_books_count)}`, printRows: (r) => [['পাঠ্যবই', toBn(r.textbooks_count ?? 0)], ['সহায়ক বই', toBn(r.reference_books_count ?? 0)]] },
+      { key: 'furniture', label: 'টেবিল/চেয়ার/তাক', render: (r) => `টে:${toBn(r.reading_tables)}, চে:${toBn(r.chair_count)}, তাক:${toBn(r.bookshelves_count)}`, printRows: (r) => [['টেবিল', toBn(r.reading_tables ?? 0)], ['চেয়ার', toBn(r.chair_count ?? 0)], ['তাক', toBn(r.bookshelves_count ?? 0)]] },
+      { key: 'fixtures', label: 'লাইট ও ফ্যান', render: (r) => `লা:${toBn(r.light_count)}, ফ্যা:${toBn(r.fan_count)}, বি:${r.has_electricity || '—'}`, printRows: (r) => [['লাইট', toBn(r.light_count ?? 0)], ['ফ্যান', toBn(r.fan_count ?? 0)], ['বিদ্যুৎ', r.has_electricity || '—']] },
+      { key: 'extras', label: 'মানচিত্র/গ্লোব/ইন্টারনেট/ঝুড়ি/ক্যাটালগ', render: (r) => `মান:${r.has_map || '—'} • গ্লো:${r.has_globe || '—'} • নেট:${r.has_internet || '—'} • ঝু:${r.has_dustbin || '—'} • ক্যা:${r.catalog_maintained || '—'}`, printRows: (r) => [['মানচিত্র', r.has_map || '—'], ['গ্লোব', r.has_globe || '—'], ['ইন্টারনেট', r.has_internet || '—'], ['ঝুড়ি', r.has_dustbin || '—'], ['ক্যাটালগ', r.catalog_maintained || '—']] },
+      { key: 'book_categories', label: 'বইয়ের ক্যাটাগরি ও বেঞ্চ', render: (r) => `${toBn((r.book_categories || []).length)} ধরন • ${toBn((r.benches || []).length)} বেঞ্চ সারি`, printRows: (r) => [...(Array.isArray(r.book_categories) && r.book_categories.length ? r.book_categories.map(bc => [bc.book_type || 'বই', `${toBn(bc.count)} টি`]) : [['বই ক্যাটাগরি', '০ টি']]), ...(Array.isArray(r.benches) && r.benches.length ? r.benches.map((b, i) => [`বেঞ্চ (${toBn(i + 1)})`, `${toBn(b.pairs)} জোড়া (${toBn(b.length_ft)} ফু.)`]) : [['বেঞ্চ', '০ সারি']])] }
     ],
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
@@ -467,14 +474,14 @@ const BUILDING_TAB_CONFIGS = {
     title: 'কম্পিউটার ল্যাবের বিবরণ',
     addLabel: '+ নতুন কম্পিউটার ল্যাব যুক্ত করুন',
     columns: [
-      { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}` },
-      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
+      { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}`, printRows: (r) => [['কক্ষ নম্বর', r.room_no || '—'], ['কক্ষের নাম', r.name || '—']] },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
       { key: 'lab_type', label: 'কম্পিউটার ল্যাবের ধরন' },
-      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
-      { key: 'pcs', label: 'কম্পিউটার/ল্যাপটপ ও সচল', render: (r) => `ডে: ${toBn(r.desktop_count)} + ল্যা: ${toBn(r.laptop_count)} (সচল: ${toBn(r.active_devices)})` },
-      { key: 'devices', label: 'প্রিন্টার / IPS / মডেম', render: (r) => `প্রি: ${toBn(r.printers_count)}, IPS: ${toBn(r.ips_count)}, মডেম: ${toBn(r.modem_count)}` },
-      { key: 'furniture', label: 'চেয়ার/টেবিল/ডেস্ক/আলমারি/কেবিনেট/তাক', render: (r) => `চে:${toBn(r.chair_count)}, টে:${toBn(r.table_count)}, ডে:${toBn(r.desk_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}, তা:${toBn(r.shelf_count)}` },
-      { key: 'fixtures', label: 'বিদ্যুৎ/বোর্ড/লাইট/ফ্যান/ঝুড়ি', render: (r) => `বি:${r.has_electricity || '—'} • বো:${r.has_board || '—'} • লা:${toBn(r.light_count)} • ফ্যা:${toBn(r.fan_count)} • ঝু:${r.has_dustbin || '—'}` }
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)`, printRows: (r) => [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`]] },
+      { key: 'pcs', label: 'কম্পিউটার/ল্যাপটপ ও সচল', render: (r) => `ডে: ${toBn(r.desktop_count)} + ল্যা: ${toBn(r.laptop_count)} (সচল: ${toBn(r.active_devices)})`, printRows: (r) => [['ডেস্কটপ', toBn(r.desktop_count ?? 0)], ['ল্যাপটপ', toBn(r.laptop_count ?? 0)], ['সচল', toBn(r.active_devices ?? 0)]] },
+      { key: 'devices', label: 'প্রিন্টার / IPS / মডেম', render: (r) => `প্রি: ${toBn(r.printers_count)}, IPS: ${toBn(r.ips_count)}, মডেম: ${toBn(r.modem_count)}`, printRows: (r) => [['প্রিন্টার', toBn(r.printers_count ?? 0)], ['আইপিএস', toBn(r.ips_count ?? 0)], ['মডেম', toBn(r.modem_count ?? 0)]] },
+      { key: 'furniture', label: 'চেয়ার/টেবিল/ডেস্ক/আলমারি/কেবিনেট/তাক', render: (r) => `চে:${toBn(r.chair_count)}, টে:${toBn(r.table_count)}, ডে:${toBn(r.desk_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}, তা:${toBn(r.shelf_count)}`, printRows: (r) => [['চেয়ার', toBn(r.chair_count ?? 0)], ['টেবিল', toBn(r.table_count ?? 0)], ['ডেস্ক', toBn(r.desk_count ?? 0)], ['আলমারি', toBn(r.almirah_count ?? 0)], ['কেবিনেট', toBn(r.cabinet_count ?? 0)], ['তাক', toBn(r.shelf_count ?? 0)]] },
+      { key: 'fixtures', label: 'বিদ্যুৎ/বোর্ড/লাইট/ফ্যান/ঝুড়ি', render: (r) => `বি:${r.has_electricity || '—'} • বো:${r.has_board || '—'} • লা:${toBn(r.light_count)} • ফ্যা:${toBn(r.fan_count)} • ঝু:${r.has_dustbin || '—'}`, printRows: (r) => [['বিদ্যুৎ', r.has_electricity || '—'], ['বোর্ড', r.has_board || '—'], ['লাইট', toBn(r.light_count ?? 0)], ['ফ্যান', toBn(r.fan_count ?? 0)], ['ঝুড়ি', r.has_dustbin || '—']] }
     ],
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
@@ -526,13 +533,13 @@ const BUILDING_TAB_CONFIGS = {
     title: 'কমন রুমের বিবরণ',
     addLabel: '+ নতুন কমন রুম যুক্ত করুন',
     columns: [
-      { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}` },
-      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
+      { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}`, printRows: (r) => [['কক্ষ নম্বর', r.room_no || '—'], ['নাম', r.name || '—']] },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
       { key: 'room_type', label: 'কমন রুমের ধরন' },
-      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
-      { key: 'furniture', label: 'ডেস্ক/টেবিল/চেয়ার/আলমারি/কেবিনেট/তাক', render: (r) => `ডে:${toBn(r.desk_count)}, টে:${toBn(r.table_count)}, চে:${toBn(r.chair_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}, তা:${toBn(r.shelf_count)}` },
-      { key: 'games', label: 'ইনডোর গেমস (ক্যারাম/TT/দাবা/লুডু)', render: (r) => `ক্যা:${toBn(r.carrom_count)}, TT:${toBn(r.tt_count)}, দা:${toBn(r.chess_count)}, লু:${toBn(r.ludo_count)}` },
-      { key: 'fixtures', label: 'বিদ্যুৎ/লাইট/ফ্যান/ঝুড়ি/ন্যাপকিন', render: (r) => `বি:${r.has_electricity || '—'} • লা:${toBn(r.light_count)} • ফ্যা:${toBn(r.fan_count)} • ঝু:${r.has_dustbin || '—'} • ন্যা:${r.sanitary_napkin_facility || '—'}` }
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)`, printRows: (r) => [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`]] },
+      { key: 'furniture', label: 'ডেস্ক/টেবিল/চেয়ার/আলমারি/কেবিনেট/তাক', render: (r) => `ডে:${toBn(r.desk_count)}, টে:${toBn(r.table_count)}, চে:${toBn(r.chair_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}, তা:${toBn(r.shelf_count)}`, printRows: (r) => [['ডেস্ক', toBn(r.desk_count ?? 0)], ['টেবিল', toBn(r.table_count ?? 0)], ['চেয়ার', toBn(r.chair_count ?? 0)], ['আলমারি', toBn(r.almirah_count ?? 0)], ['কেবিনেট', toBn(r.cabinet_count ?? 0)], ['তাক', toBn(r.shelf_count ?? 0)]] },
+      { key: 'games', label: 'ইনডোর গেমস (ক্যারাম/TT/দাবা/লুডু)', render: (r) => `ক্যা:${toBn(r.carrom_count)}, TT:${toBn(r.tt_count)}, দা:${toBn(r.chess_count)}, লু:${toBn(r.ludo_count)}`, printRows: (r) => [['ক্যারাম', toBn(r.carrom_count ?? 0)], ['টেবিল টেনিস', toBn(r.tt_count ?? 0)], ['দাবা', toBn(r.chess_count ?? 0)], ['লুডু', toBn(r.ludo_count ?? 0)]] },
+      { key: 'fixtures', label: 'বিদ্যুৎ/লাইট/ফ্যান/ঝুড়ি/ন্যাপকিন', render: (r) => `বি:${r.has_electricity || '—'} • লা:${toBn(r.light_count)} • ফ্যা:${toBn(r.fan_count)} • ঝু:${r.has_dustbin || '—'} • ন্যা:${r.sanitary_napkin_facility || '—'}`, printRows: (r) => [['বিদ্যুৎ', r.has_electricity || '—'], ['লাইট', toBn(r.light_count ?? 0)], ['ফ্যান', toBn(r.fan_count ?? 0)], ['ঝুড়ি', r.has_dustbin || '—'], ['ন্যাপকিন', r.sanitary_napkin_facility || '—']] }
     ],
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
@@ -582,13 +589,13 @@ const BUILDING_TAB_CONFIGS = {
     addLabel: '+ নতুন কক্ষ যুক্ত করুন',
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর' },
-      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
       { key: 'name', label: 'কক্ষের নাম' },
       { key: 'category', label: 'রুমের ধরন' },
-      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
-      { key: 'furniture', label: 'ডেস্ক/টেবিল/তাক/চেয়ার/আলমারি/কেবিনেট', render: (r) => `ডে:${toBn(r.desk_count)}, টে:${toBn(r.table_count)}, তা:${toBn(r.shelf_count)}, চে:${toBn(r.chair_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}` },
-      { key: 'it', label: 'কম্পিউটার ও প্রিন্টার', render: (r) => `কম্পি: ${toBn(r.computer_count)} • প্রি: ${toBn(r.printer_count)}` },
-      { key: 'fixtures', label: 'লাইট/ফ্যান/বিদ্যুৎ/ঝুড়ি', render: (r) => `লা:${toBn(r.light_count)}, ফ্যা:${toBn(r.fan_count)} • বি:${r.has_electricity || '—'} • ঝু:${r.has_dustbin || '—'}` }
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)`, printRows: (r) => [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`]] },
+      { key: 'furniture', label: 'ডেস্ক/টেবিল/তাক/চেয়ার/আলমারি/কেবিনেট', render: (r) => `ডে:${toBn(r.desk_count)}, টে:${toBn(r.table_count)}, তা:${toBn(r.shelf_count)}, চে:${toBn(r.chair_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}`, printRows: (r) => [['ডেস্ক', toBn(r.desk_count ?? 0)], ['টেবিল', toBn(r.table_count ?? 0)], ['তাক', toBn(r.shelf_count ?? 0)], ['চেয়ার', toBn(r.chair_count ?? 0)], ['আলমারি', toBn(r.almirah_count ?? 0)], ['কেবিনেট', toBn(r.cabinet_count ?? 0)]] },
+      { key: 'it', label: 'কম্পিউটার ও প্রিন্টার', render: (r) => `কম্পি: ${toBn(r.computer_count)} • প্রি: ${toBn(r.printer_count)}`, printRows: (r) => [['কম্পিউটার', toBn(r.computer_count ?? 0)], ['প্রিন্টার', toBn(r.printer_count ?? 0)]] },
+      { key: 'fixtures', label: 'লাইট/ফ্যান/বিদ্যুৎ/ঝুড়ি', render: (r) => `লা:${toBn(r.light_count)}, ফ্যা:${toBn(r.fan_count)} • বি:${r.has_electricity || '—'} • ঝু:${r.has_dustbin || '—'}`, printRows: (r) => [['লাইট', toBn(r.light_count ?? 0)], ['ফ্যান', toBn(r.fan_count ?? 0)], ['বিদ্যুৎ', r.has_electricity || '—'], ['ঝুড়ি', r.has_dustbin || '—']] }
     ],
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
@@ -650,14 +657,25 @@ function renderRowExtraDetailHtml(tabKey, r) {
   return blocks.join('');
 }
 
+function renderPrintCellHtml(c, r, tabKey, idx) {
+  const extra = idx === 1 ? renderRowExtraDetailHtml(tabKey, r) : '';
+  if (typeof c.printRows === 'function') {
+    const pairs = c.printRows(r).filter(([k, v]) => k !== undefined && k !== null);
+    if (pairs.length > 0) {
+      const inner = pairs.map(([k, v]) =>
+        `<div class="cell-kv-row"><span class="cell-kv-k">${escHtml(k)}</span><span class="cell-kv-v">${escHtml(v)}</span></div>`
+      ).join('');
+      return `<td class="kv-cell"><div class="cell-kv-list">${inner}</div>${extra ? `<div class="cell-kv-extra">${extra}</div>` : ''}</td>`;
+    }
+  }
+  const v = c.render ? c.render(r) : (r[c.key] ?? '—');
+  return `<td>${escHtml(v)}${extra}</td>`;
+}
+
 function renderTablePrintHtml(cfg, rows, tabKey = '') {
   const ths = cfg.columns.map(c => `<th>${escHtml(c.label)}</th>`).join('');
   const trs = rows.map((r, i) => {
-    const tds = cfg.columns.map((c, idx) => {
-      const v = c.render ? c.render(r) : (r[c.key] ?? '—');
-      const extra = idx === 1 ? renderRowExtraDetailHtml(tabKey, r) : '';
-      return `<td>${escHtml(v)}${extra}</td>`;
-    }).join('');
+    const tds = cfg.columns.map((c, idx) => renderPrintCellHtml(c, r, tabKey, idx)).join('');
     return `<tr><td style="text-align:center;">${toBn(i + 1)}</td>${tds}</tr>`;
   }).join('');
   const sums = cfg.summarize(rows).map(s => `<div class="kpi-box"><b>${escHtml(s.value)}</b><small>${escHtml(s.label)}</small></div>`).join('');
