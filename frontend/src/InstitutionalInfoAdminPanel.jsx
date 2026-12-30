@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { getStoredInstitutionData, saveStoredInstitutionData, getLiveInstitutionPersonCounts, DEFAULT_INSTITUTION_DATA } from './defaultInstitutionData';
 import { InfrastructureAdminSection, BuildingDetailsAdminSection } from './InstitutionInfrastructureViews';
 const SubmenuDetailModal = lazy(() => import('./SubmenuDetailModal').then(m => ({ default: m.SubmenuDetailModal })));
@@ -14,6 +14,7 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
   const [activeTab, setActiveTab] = useState(sub || 'about');
   const [toastMsg, setToastMsg] = useState('');
   const [previewModalKey, setPreviewModalKey] = useState(null);
+  const sectionSavePrepRef = useRef(null);
 
   useEffect(() => {
     if (sub && sub !== activeTab) {
@@ -39,6 +40,15 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
         [activeTab]: customSectionPayload
       };
       setData(toSave);
+    } else if (activeTab === 'building_details' && typeof sectionSavePrepRef.current === 'function') {
+      const committed = sectionSavePrepRef.current();
+      if (committed && typeof committed === 'object') {
+        toSave = {
+          ...data,
+          building_details: committed
+        };
+        setData(toSave);
+      }
     }
     const success = saveStoredInstitutionData(toSave);
     if (success) {
@@ -384,6 +394,7 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
             onSave={handleSaveAll}
             onReset={() => handleResetSection('building_details')}
             onPreview={() => openLivePreview('building_details')}
+            registerSavePrep={(fn) => { sectionSavePrepRef.current = fn; }}
           />
         )}
 

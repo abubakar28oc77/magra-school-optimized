@@ -788,22 +788,28 @@ export function getStoredInstitutionData() {
         }
       };
 
-      // Ensure EMIS building_details structure exists while preserving user edits & empty tables
+      // Ensure building_details structure exists while preserving user edits & empty tables
       const defBld = DEFAULT_INSTITUTION_DATA.building_details;
       const savedBld = (parsed.building_details && typeof parsed.building_details === 'object') ? parsed.building_details : {};
-      const mergeRowsWithTemplate = (savedRows, defRows) => {
+      const ensureRowArrays = (savedRows, defRows, arrayKeys = []) => {
         if (!Array.isArray(savedRows)) return JSON.parse(JSON.stringify(defRows));
-        const sample = defRows[0] || {};
-        return savedRows.map((row, idx) => ({ ...(defRows[idx] || sample), ...row }));
+        return savedRows.map(row => {
+          if (!row || typeof row !== 'object') return row;
+          const patched = { ...row };
+          arrayKeys.forEach(k => {
+            if (!Array.isArray(patched[k])) patched[k] = [];
+          });
+          return patched;
+        });
       };
       merged.building_details = {
-        buildings: mergeRowsWithTemplate(savedBld.buildings, defBld.buildings),
-        classrooms: mergeRowsWithTemplate(savedBld.classrooms, defBld.classrooms),
-        science_labs: mergeRowsWithTemplate(savedBld.science_labs, defBld.science_labs),
-        library_rooms: mergeRowsWithTemplate(savedBld.library_rooms, defBld.library_rooms),
-        computer_labs: mergeRowsWithTemplate(savedBld.computer_labs, defBld.computer_labs),
-        common_rooms: mergeRowsWithTemplate(savedBld.common_rooms, defBld.common_rooms),
-        other_rooms: mergeRowsWithTemplate(savedBld.other_rooms, defBld.other_rooms)
+        buildings: ensureRowArrays(savedBld.buildings, defBld.buildings, ['images', 'floor_constructions']),
+        classrooms: ensureRowArrays(savedBld.classrooms, defBld.classrooms, ['board_types', 'class_sections', 'benches']),
+        science_labs: ensureRowArrays(savedBld.science_labs, defBld.science_labs),
+        library_rooms: ensureRowArrays(savedBld.library_rooms, defBld.library_rooms, ['book_categories', 'benches']),
+        computer_labs: ensureRowArrays(savedBld.computer_labs, defBld.computer_labs),
+        common_rooms: ensureRowArrays(savedBld.common_rooms, defBld.common_rooms),
+        other_rooms: ensureRowArrays(savedBld.other_rooms, defBld.other_rooms)
       };
 
       return applyLivePersonCountsToInstitutionData(merged);

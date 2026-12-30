@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -1359,7 +1359,7 @@ export function InfrastructureAdminSection({ data, onChange, onSave, onReset, on
 // ===========================================================================
 // Reusable Nested Sub-table Editor (for floor_constructions, class_sections, benches, book_categories)
 // ===========================================================================
-function SubtableFieldEditor({ field, value = [], onChange }) {
+function SubtableFieldEditor({ field, value = [], onChange, registerFlush }) {
   const makeEmpty = () => {
     const o = {};
     field.subColumns.forEach(sc => { o[sc.key] = sc.type === 'number' ? '' : (sc.options ? sc.options[0] : ''); });
@@ -1368,12 +1368,33 @@ function SubtableFieldEditor({ field, value = [], onChange }) {
   const [subDraft, setSubDraft] = useState(makeEmpty);
   const rows = Array.isArray(value) ? value : [];
 
+  const hasTypedSubtableRow = () => field.subColumns.some(sc => {
+    const v = subDraft[sc.key];
+    const initV = sc.type === 'number' ? '' : (sc.options ? sc.options[0] : '');
+    return v !== initV && v !== '' && v !== undefined && v !== null;
+  });
+
   const addRow = () => {
     const hasAny = field.subColumns.some(sc => subDraft[sc.key] !== '' && subDraft[sc.key] !== undefined);
     if (!hasAny) return;
     onChange([...rows, { ...subDraft, id: 'sub-' + Date.now() }]);
     setSubDraft(makeEmpty());
   };
+
+  const flushRef = useRef(null);
+  flushRef.current = () => {
+    if (!hasTypedSubtableRow()) return rows;
+    const nextRows = [...rows, { ...subDraft, id: 'sub-' + Date.now() }];
+    onChange(nextRows);
+    setSubDraft(makeEmpty());
+    return nextRows;
+  };
+
+  useEffect(() => {
+    if (typeof registerFlush === 'function') {
+      registerFlush(() => flushRef.current?.() ?? rows);
+    }
+  });
 
   const updateRowCell = (rowIdx, colKey, nextVal) => {
     const nextRows = rows.map((r, idx) => idx === rowIdx ? { ...r, [colKey]: nextVal } : r);
@@ -1454,11 +1475,12 @@ function SubtableFieldEditor({ field, value = [], onChange }) {
 // ===========================================================================
 // 2B. Admin Editor: ভবনের বিস্তারিত তথ্য (7 Tabs — All Fields Editable)
 // ===========================================================================
-export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, onPreview }) {
+export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, onPreview, registerSavePrep }) {
   const [tab, setTab] = useState('buildings');
   const bld = data || {};
   const cfg = BUILDING_TAB_CONFIGS[tab] || BUILDING_TAB_CONFIGS.buildings;
   const rows = Array.isArray(bld[cfg.listKey]) ? bld[cfg.listKey] : [];
+  const subFlushersRef = useRef({});
 
   const getInitialRowState = (tabKey, bldData) => {
     const c = BUILDING_TAB_CONFIGS[tabKey] || BUILDING_TAB_CONFIGS.buildings;
@@ -1479,6 +1501,97 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
   const [draft, setDraft] = useState(() => init.draft);
   const [editingId, setEditingId] = useState(() => init.editingId);
 
+  const hasMeaningfulNewDraft = (d) => {
+    if (!d) return false;
+    const idFields = ['code', 'room_no', 'name', 'room_name', 'assigned_class', 'remarks', 'subjects', 'equipment_status', 'facilities', 'librarian', 'incharge', 'category'];
+    const hasText = idFields.some(k => {
+      const val = String(d[k] ?? '').trim();
+      const defVal = String(cfg.defaultItem?.[k] ?? '').trim();
+      return val !== '' && val !== defVal;
+    });
+    if (hasText) return true;
+    return cfg.fields.some(f => (f.type === 'subtable' || f.type === 'images') && Array.isArray(d[f.key]) && d[f.key].length > 0);
+  };
+
+  const buildCleanDraft = () => {
+    const cleanDraft = { ...draft };
+    cfg.fields.forEach(f => {
+      if (f.type === 'subtable') {
+        const flusher = subFlushersRef.current[`${tab}:${f.key}`];
+        if (typeof flusher === 'function') {
+          cleanDraft[f.key] = flusher();
+        }
+      }
+    });
+    if (tab === 'classrooms') {
+      if (Array.isArray(cleanDraft.benches) && cleanDraft.benches.length) {
+        cleanDraft.bench_pairs = cleanDraft.benches.reduce((s, b) => s + toNum(b.pairs), 0);
+      }
+      if (Array.isArray(cleanDraft.class_sections) && cleanDraft.class_sections.length) {
+        cleanDraft.assigned_class = cleanDraft.class_sections.map(cs => `${cs.class_name}${cs.section_name ? ' (' + cs.section_name + ')' : ''}`).join(', ');
+      }
+      cleanDraft.fans_lights = `${toBn(cleanDraft.fan_count || 0)}টি ফ্যান, ${toBn(cleanDraft.light_count || 0)}টি লাইট`;
+    }
+    return cleanDraft;
+  };
+
+  const commitDraft = ({ requireIfNew = false, persist = false } = {}) => {
+    const cleanDraft = buildCleanDraft();
+    const updatedList = [...rows];
+    let nextEditId = editingId;
+    let mutated = false;
+
+    if (editingId) {
+      const idx = updatedList.findIndex(r => r.id === editingId);
+      if (idx >= 0) {
+        updatedList[idx] = { ...cleanDraft, id: editingId };
+        mutated = true;
+      } else if (requireIfNew || hasMeaningfulNewDraft(cleanDraft)) {
+        const newId = `${tab}-${Date.now()}`;
+        updatedList.push({ ...cleanDraft, id: newId });
+        nextEditId = newId;
+        mutated = true;
+      }
+    } else if (requireIfNew || hasMeaningfulNewDraft(cleanDraft)) {
+      if (requireIfNew && !hasMeaningfulNewDraft(cleanDraft)) {
+        alert('অনুগ্রহ করে ভবন/কক্ষ নম্বর বা নাম সহ অন্তত একটি তথ্য পূরণ করুন।');
+        return bld;
+      }
+      const newId = `${tab}-${Date.now()}`;
+      updatedList.push({ ...cleanDraft, id: newId });
+      nextEditId = newId;
+      mutated = true;
+    }
+
+    const nextBld = mutated ? { ...bld, [cfg.listKey]: updatedList } : bld;
+    if (mutated) {
+      onChange(nextBld);
+      if (!editingId && nextEditId) {
+        setDraft({ ...JSON.parse(JSON.stringify(cfg.defaultItem)), ...cleanDraft, id: nextEditId });
+        setEditingId(nextEditId);
+      }
+    }
+    if (persist && typeof onSave === 'function') {
+      onSave(nextBld);
+    }
+    return nextBld;
+  };
+
+  const commitPrepRef = useRef(null);
+  commitPrepRef.current = () => commitDraft({ requireIfNew: false, persist: false });
+
+  useEffect(() => {
+    if (typeof registerSavePrep === 'function') {
+      registerSavePrep(() => commitPrepRef.current?.());
+    }
+  });
+
+  useEffect(() => () => {
+    if (typeof registerSavePrep === 'function') {
+      registerSavePrep(null);
+    }
+  }, []);
+
   const switchTab = (nextKey) => {
     setTab(nextKey);
     const nextState = getInitialRowState(nextKey, bld);
@@ -1492,38 +1605,15 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
   };
 
   const handleAddOrUpdate = () => {
-    const updatedList = [...rows];
-    const cleanDraft = { ...draft };
-    if (tab === 'classrooms') {
-      if (Array.isArray(cleanDraft.benches) && cleanDraft.benches.length) {
-        cleanDraft.bench_pairs = cleanDraft.benches.reduce((s, b) => s + toNum(b.pairs), 0);
-      }
-      if (Array.isArray(cleanDraft.class_sections) && cleanDraft.class_sections.length) {
-        cleanDraft.assigned_class = cleanDraft.class_sections.map(cs => `${cs.class_name}${cs.section_name ? ' (' + cs.section_name + ')' : ''}`).join(', ');
-      }
-      cleanDraft.fans_lights = `${toBn(cleanDraft.fan_count || 0)}টি ফ্যান, ${toBn(cleanDraft.light_count || 0)}টি লাইট`;
-    }
-    let nextEditId = editingId;
-    if (editingId) {
-      const idx = updatedList.findIndex(r => r.id === editingId);
-      if (idx >= 0) updatedList[idx] = { ...cleanDraft, id: editingId };
-    } else {
-      const newId = `${tab}-${Date.now()}`;
-      updatedList.push({ ...cleanDraft, id: newId });
-      nextEditId = newId;
-    }
-    const nextBld = { ...bld, [cfg.listKey]: updatedList };
-    onChange(nextBld);
-    if (!editingId) {
-      setDraft({ ...JSON.parse(JSON.stringify(cfg.defaultItem)), ...cleanDraft, id: nextEditId });
-      setEditingId(nextEditId);
-    }
+    commitDraft({ requireIfNew: true, persist: true });
   };
 
   const handleDelete = (id) => {
     if (!confirm('আপনি কি এই তথ্যটি তালিকা থেকে মুছে ফেলতে চান?')) return;
     const remaining = rows.filter(r => r.id !== id);
-    onChange({ ...bld, [cfg.listKey]: remaining });
+    const nextBld = { ...bld, [cfg.listKey]: remaining };
+    onChange(nextBld);
+    if (typeof onSave === 'function') onSave(nextBld);
     if (editingId === id) {
       if (remaining.length > 0 && remaining[0]?.id) {
         setDraft({ ...JSON.parse(JSON.stringify(cfg.defaultItem)), ...JSON.parse(JSON.stringify(remaining[0])) });
@@ -1579,7 +1669,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
           <button type="button" className="btn mini" onClick={printAllTabsHtml} style={{ background: '#1e3a8a', color: '#fff' }}>📥 ৭-ট্যাব পূর্ণাঙ্গ প্রিন্ট</button>
           <button type="button" className="btn mini" onClick={onPreview} style={{ background: '#0284c7', color: '#fff' }}>👁️ প্রিভিউ</button>
           <button type="button" className="btn mini" onClick={onReset} style={{ background: '#f1f5f9', color: '#475569' }}>🔄 রিসেট</button>
-          <button type="button" className="btn mini" onClick={() => onSave(bld)} style={{ background: '#059669', color: '#fff', fontWeight: 700 }}>💾 সংরক্ষণ</button>
+          <button type="button" className="btn mini" onClick={() => commitDraft({ requireIfNew: false, persist: true })} style={{ background: '#059669', color: '#fff', fontWeight: 700 }}>💾 সংরক্ষণ</button>
         </div>
       </div>
 
@@ -1649,10 +1739,11 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
             if (f.type === 'subtable') {
               return (
                 <SubtableFieldEditor
-                  key={f.key}
+                  key={`${tab}-${f.key}`}
                   field={f}
                   value={draft[f.key] || []}
                   onChange={nextVal => setDraft(prev => ({ ...prev, [f.key]: nextVal }))}
+                  registerFlush={(fn) => { subFlushersRef.current[`${tab}:${f.key}`] = fn; }}
                 />
               );
             }
@@ -1754,28 +1845,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
           <button type="button" onClick={handleAddOrUpdate} style={{ background: '#047857', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '8px 18px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>
             {editingId ? '✓ পরিবর্তন তালিকাভুক্ত করুন ও রাখুন' : cfg.addLabel}
           </button>
-          <button type="button" onClick={() => {
-            const updatedList = [...rows];
-            const cleanDraft = { ...draft };
-            if (tab === 'classrooms') {
-              if (Array.isArray(cleanDraft.benches) && cleanDraft.benches.length) {
-                cleanDraft.bench_pairs = cleanDraft.benches.reduce((s, b) => s + toNum(b.pairs), 0);
-              }
-              if (Array.isArray(cleanDraft.class_sections) && cleanDraft.class_sections.length) {
-                cleanDraft.assigned_class = cleanDraft.class_sections.map(cs => `${cs.class_name}${cs.section_name ? ' (' + cs.section_name + ')' : ''}`).join(', ');
-              }
-              cleanDraft.fans_lights = `${toBn(cleanDraft.fan_count || 0)}টি ফ্যান, ${toBn(cleanDraft.light_count || 0)}টি লাইট`;
-            }
-            if (editingId) {
-              const idx = updatedList.findIndex(r => r.id === editingId);
-              if (idx >= 0) updatedList[idx] = { ...cleanDraft, id: editingId };
-            } else {
-              updatedList.push({ ...cleanDraft, id: `${tab}-${Date.now()}` });
-            }
-            const nextBld = { ...bld, [cfg.listKey]: updatedList };
-            onChange(nextBld);
-            onSave(nextBld);
-          }} style={{ background: '#0284c7', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '8px 18px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>
+          <button type="button" onClick={() => commitDraft({ requireIfNew: false, persist: true })} style={{ background: '#0284c7', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '8px 18px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>
             💾 সরাসরি আপডেট ও সংরক্ষণ করুন
           </button>
         </div>
