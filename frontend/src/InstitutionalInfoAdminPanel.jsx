@@ -1,5 +1,6 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { getStoredInstitutionData, saveStoredInstitutionData, getLiveInstitutionPersonCounts, DEFAULT_INSTITUTION_DATA } from './defaultInstitutionData';
+import { InfrastructureAdminSection, BuildingDetailsAdminSection } from './InstitutionInfrastructureViews';
 const SubmenuDetailModal = lazy(() => import('./SubmenuDetailModal').then(m => ({ default: m.SubmenuDetailModal })));
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
 
@@ -74,6 +75,8 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
       regulations: 'বিধি বিধান',
       code_of_conduct: 'আচরন বিধি',
       master_plan: 'মুখ্য পরিকল্পনা',
+      infrastructure: 'বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা',
+      building_details: 'ভবনের বিস্তারিত তথ্য',
       library: 'গ্রন্থাগার/লাইব্রেরী',
       curriculum: 'পাঠ্যক্রম',
       syllabus: 'পাঠ্যতালিকা',
@@ -92,6 +95,8 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
     regulations: 'public.nav.institution.regulations',
     code_of_conduct: 'public.nav.institution.code_of_conduct',
     master_plan: 'public.nav.institution.master_plan',
+    infrastructure: 'public.nav.institution.infrastructure',
+    building_details: 'public.nav.institution.building_details',
     library: 'public.nav.institution.library',
     curriculum: 'public.nav.institution.curriculum',
     syllabus: 'public.nav.institution.syllabus',
@@ -116,6 +121,8 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
     { key: 'regulations', label: 'বিধি বিধান', icon: '⚖️' },
     { key: 'code_of_conduct', label: 'আচরন বিধি', icon: '🛡️' },
     { key: 'master_plan', label: 'মুখ্য পরিকল্পনা', icon: '🎯' },
+    { key: 'infrastructure', label: 'অবকাঠামোগত সুযোগ-সুবিধা', icon: '🏗️' },
+    { key: 'building_details', label: 'ভবনের বিস্তারিত তথ্য', icon: '🏢' },
     { key: 'library', label: 'গ্রন্থাগার/লাইব্রেরী', icon: '📚' },
     { key: 'curriculum', label: 'পাঠ্যক্রম', icon: '📖' },
     { key: 'syllabus', label: 'পাঠ্যতালিকা', icon: '📑' },
@@ -357,6 +364,26 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
             onSave={handleSaveAll}
             onReset={() => handleResetSection('master_plan')}
             onPreview={() => openLivePreview('master_plan')}
+          />
+        )}
+
+        {activeTab === 'infrastructure' && (
+          <InfrastructureAdminSection
+            data={data.infrastructure}
+            onChange={(val) => setData({ ...data, infrastructure: val })}
+            onSave={handleSaveAll}
+            onReset={() => handleResetSection('infrastructure')}
+            onPreview={() => openLivePreview('infrastructure')}
+          />
+        )}
+
+        {activeTab === 'building_details' && (
+          <BuildingDetailsAdminSection
+            data={data.building_details}
+            onChange={(val) => setData({ ...data, building_details: val })}
+            onSave={handleSaveAll}
+            onReset={() => handleResetSection('building_details')}
+            onPreview={() => openLivePreview('building_details')}
           />
         )}
 

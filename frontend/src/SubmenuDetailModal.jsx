@@ -128,6 +128,7 @@ import {
   PUBLIC_EXAM_DEPARTMENTS
 } from './examResultsDataStore';
 import { getStoredInstitutionData, getLiveInstitutionPersonCounts, DEFAULT_INSTITUTION_DATA } from './defaultInstitutionData';
+import { InfrastructurePublicView, BuildingDetailsPublicView } from './InstitutionInfrastructureViews';
 import { getStoredReligiousEventsData, DEFAULT_RELIGIOUS_EVENTS } from './religiousEventsData';
 import { SEED_BOOKS, BOOK_CATEGORIES, LIBRARIAN_TEACHER } from './libraryData';
 import { PublicAttendancePortal } from './PublicAttendancePortal';
@@ -3441,6 +3442,21 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
           )}
         </div>
       );
+    }
+
+    if (
+      menuKey === 'public.nav.institution.infrastructure' ||
+      title === 'বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা' ||
+      title === 'অবকাঠামোগত সুযোগ-সুবিধা'
+    ) {
+      return <InfrastructurePublicView data={instData.infrastructure} />;
+    }
+
+    if (
+      menuKey === 'public.nav.institution.building_details' ||
+      title === 'ভবনের বিস্তারিত তথ্য'
+    ) {
+      return <BuildingDetailsPublicView data={instData.building_details} />;
     }
 
     

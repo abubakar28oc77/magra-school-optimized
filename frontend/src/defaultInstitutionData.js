@@ -371,6 +371,117 @@ export const DEFAULT_INSTITUTION_DATA = {
       'সড়ক নিরাপত্তা ও ট্রাফিক শৃঙ্খলা: বিদ্যালয় শুরু ও ছুটির সময় রাস্তা পারাপারে বিশেষ সতর্কতামূলক নিরাপত্তা নির্দেশনা নিশ্চিত করা হয়।',
       'ভবিষ্যৎ বাস সার্ভিস পরিকল্পনা: শিক্ষার্থীদের সুবিধার্থে প্রাতিষ্ঠানিক মিনিবাস/পরিবহণ সার্ভিস চালুর উদ্যোগ প্রক্রিয়াধীন রয়েছে।'
     ]
+  },
+  infrastructure: {
+    land: {
+      mouza_name: 'মগড়া',
+      jl_no: '১২৪',
+      khatian_no: 'সিএস-৪৫, এসএ-১১২, আরএস-২৪৮',
+      dag_no: '১০১২, ১০১৩, ১০১৫, ১০১৮',
+      ownership_type: 'প্রতিষ্ঠানের নিজস্ব (দানপত্র ও রেজিস্ট্রিকৃত)',
+      mutation_status: 'হ্যাঁ (নামজারি সম্পন্ন)',
+      khajna_year: '২০২৬ খ্রি. (হালনাগাদ)',
+      boundary_wall: 'সম্পূর্ণ পাকা সীমানা প্রাচীর ও প্রধান গেট আছে',
+      building_campus_decimal: 145,
+      playground_decimal: 195,
+      pond_decimal: 65,
+      garden_decimal: 55,
+      hostel_residential_decimal: 20,
+      fallow_other_decimal: 15,
+      remarks: 'বিদ্যালয় ক্যাম্পাস সংলগ্ন সমতল ও নিষ্কণ্টক ভূমি।',
+      deeds: [
+        { id: 'deed-1', khatian_no: 'আরএস-২৪৮', dag_no: '১০১২, ১০১৩', deed_no: '৪৫২১/১৯৪৬', deed_date: '১৯৪৬-০৩-১৫', area_decimal: 340, usage_type: 'মূল একাডেমিক ভবন ও খেলার মাঠ', donor_or_source: 'স্থানীয় দানবীর ও এলাকাবাসী' },
+        { id: 'deed-2', khatian_no: 'আরএস-২৪৯', dag_no: '১০১৫, ১০১৮', deed_no: '৭৮১২/১৯৮২', deed_date: '১৯৮২-০৬-২০', area_decimal: 155, usage_type: 'পুকুর, বাগান ও সম্প্রসারণ এলাকা', donor_or_source: 'আলহাজ্ব মোঃ আব্দুল লতিফ ও তহবিল ক্রয়' }
+      ]
+    },
+    sanitation: {
+      student_boys_total: 4,
+      student_boys_usable: 4,
+      student_girls_total: 5,
+      student_girls_usable: 5,
+      teacher_male_total: 2,
+      teacher_male_usable: 2,
+      teacher_female_total: 2,
+      teacher_female_usable: 2,
+      disabled_friendly_count: 1,
+      girls_hygiene_disposal: 'হ্যাঁ (পৃথক ভেন্ডিং/বিন ও পানি ব্যবস্থা রয়েছে)',
+      sanitation_type: 'স্বাস্থ্যসম্মত স্ল্যাব ও রানিং ওয়াটার সংযুক্ত সেপটিক ট্যাংক',
+      water_source: 'গভীর নলকূপ + সাব-মার্সিবল পাম্প ও ওভারহেড ট্যাংক',
+      water_deep_tubewell: 2,
+      water_shallow_tubewell: 1,
+      water_active_taps: 14,
+      arsenic_free: 'হ্যাঁ (পরীক্ষিত ও সম্পূর্ণ নিরাপদ)',
+      drainage_system: 'পাকা ড্রেনেজ ব্যবস্থা ও ঢাকনাযুক্ত ডাস্টবিন চালু আছে',
+      remarks: 'প্রতিদিন পরিচ্ছন্নতাকর্মী দ্বারা শৌচাগার ও পানীয় জলের স্থান পরিষ্কার রাখা হয়।'
+    },
+    wash_block: {
+      has_wash_block: 'হ্যাঁ',
+      running_water_tank: 'হ্যাঁ (সাব-মার্সিবল পাম্প ও ২০০০ লিটার রিজার্ভ ট্যাংক)',
+      blocks: [
+        { id: 'wb-1', name: 'ওয়াশ ব্লক-১ (ছাত্রী শাখা)', category: 'ছাত্রীদের জন্য', built_year: '২০২২', agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', floors: 1, toilet_units: 4, basin_taps: 6, disabled_friendly: 'হ্যাঁ', mhm_facility: 'হ্যাঁ', condition: 'সচল ও পরিচ্ছন্ন', remarks: 'ছাত্রীদের স্বাস্থ্যসম্মত মেনস্ট্রুয়াল হাইজিন সুবিধা সংযুক্ত' },
+        { id: 'wb-2', name: 'ওয়াশ ব্লক-২ (ছাত্র ও সাধারণ শাখা)', category: 'ছাত্রদের জন্য', built_year: '২০২২', agency: 'জনস্বাস্থ্য প্রকৌশল (DPHE)', floors: 1, toilet_units: 3, basin_taps: 6, disabled_friendly: 'না', mhm_facility: 'প্রযোজ্য নয়', condition: 'সচল ও পরিচ্ছন্ন', remarks: 'সার্বক্ষণিক পানির সরবরাহ রয়েছে' }
+      ]
+    },
+    others: {
+      electricity: 'আছে (পল্লী বিদ্যুৎ জাতীয় গ্রিড + সোলার/আইপিএস ব্যাকআপ)',
+      internet: 'আছে (ফাইবার ব্রডব্যান্ড ওয়াই-ফাই, ৫০ Mbps)',
+      fire_extinguisher_count: 6,
+      first_aid_boxes: 4,
+      cctv_cameras: 12,
+      assembly_ground: 'আছে (সুপ্রশস্ত পাকা/সবুজ সমাবেশ প্রাঙ্গণ ও শহিদ মিনার)',
+      shaheed_minar: 'আছে',
+      cycle_shed: 'আছে (শিক্ষার্থীদের বাইসাইকেল গ্যারেজ শেড)',
+      prayer_room: 'আছে (নামাজ ও ধর্মীয় প্রার্থনা কক্ষ)',
+      canteen: 'আছে (স্বাস্থ্যসম্মত টিফিন কর্নার)',
+      rainwater_harvesting: 'পরিকল্পনাধীন',
+      tree_plantation_count: 85,
+      facilities_list: [
+        { id: 'fac-1', title: 'সার্বক্ষণিক সিসিটিভি ও নিরাপত্তা', status: 'সচল', detail: 'ক্যাম্পাস, প্রধান ফটক ও করিডোরে ১২টি নাইট-ভিশন সিসিটিভি ক্যামেরা চালু রয়েছে।' },
+        { id: 'fac-2', title: 'অগ্নিনির্বাপণ ও প্রাথমিক চিকিৎসা', status: 'সচল', detail: 'প্রতিটি ভবনে অগ্নিনির্বাপণ সিলিন্ডার ও অফিস কক্ষে জরুরি ফার্স্ট এইড বক্স সংরক্ষিত।' },
+        { id: 'fac-3', title: 'প্রাত্যহিক সমাবেশ মাঠ ও শহিদ মিনার', status: 'সচল', detail: 'ক্যাম্পাসের সম্মুখভাগে পাকা বেদীসহ দৃষ্টিনন্দন শহিদ মিনার ও সমাবেশ মাঠ রয়েছে।' },
+        { id: 'fac-4', title: 'বিশুদ্ধ ও ঠান্ডা পানির ফিল্টারিং', status: 'সচল', detail: 'শিক্ষার্থীদের জন্য রোটারি/পিউরিফাইড নিরাপদ পানীয় জলের বুথ চালু আছে।' }
+      ]
+    }
+  },
+  building_details: {
+    buildings: [
+      { id: 'bld-1', code: 'ভবন-০১', name: 'মূল প্রশাসনিক ও একাডেমিক ভবন (পুরাতন)', type: 'পাকা (RCC)', built_year: '১৯৯৮', agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', foundation_floors: 2, current_floors: 2, area_sqft: 4200, total_rooms: 8, ramp_access: 'আছে', condition: 'ভালো / ব্যবহারযোগ্য', remarks: 'প্রধান শিক্ষকের কক্ষ, অফিস, শিক্ষক মিলনায়তন ও শ্রেণিকক্ষ' },
+      { id: 'bld-2', code: 'ভবন-০২', name: 'নতুন ৪-তলা একাডেমিক ভবন', type: 'পাকা (RCC)', built_year: '২০১৯', agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', foundation_floors: 4, current_floors: 3, area_sqft: 6800, total_rooms: 9, ramp_access: 'আছে', condition: 'অতি উত্তম', remarks: '৬ষ্ঠ–১০ম শ্রেণির মূল শ্রেণিকক্ষ ও মাল্টিমিডিয়া কক্ষ' },
+      { id: 'bld-3', code: 'ভবন-০৩', name: 'বিজ্ঞান ও শেখ রাসেল ডিজিটাল ল্যাব ভবন', type: 'পাকা (RCC)', built_year: '২০১৬', agency: 'তথ্য ও যোগাযোগ প্রযুক্তি অধিদপ্তর / EED', foundation_floors: 2, current_floors: 1, area_sqft: 2400, total_rooms: 4, ramp_access: 'আছে', condition: 'অতি উত্তম', remarks: 'বিজ্ঞানাগার, আইসিটি ল্যাব ও গ্রন্থাগার কক্ষ' },
+      { id: 'bld-4', code: 'ভবন-০৪', name: 'মিলনায়তন ও সহশিক্ষা ভবন (টিনশেড/আধা-পাকা)', type: 'আধা-পাকা', built_year: '২০১০', agency: 'বিদ্যালয় নিজস্ব তহবিল', foundation_floors: 1, current_floors: 1, area_sqft: 1850, total_rooms: 3, ramp_access: 'না', condition: 'ব্যবহারযোগ্য', remarks: 'অডিটোরিয়াম, ছাত্রী কমন রুম ও স্কাউট/স্টোর কক্ষ' }
+    ],
+    classrooms: [
+      { id: 'cr-1', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: 'নিচতলা', room_no: '১০১', assigned_class: '৬ষ্ঠ শ্রেণি', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 60, bench_pairs: 25, multimedia: 'হ্যাঁ', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম' },
+      { id: 'cr-2', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: 'নিচতলা', room_no: '১০২', assigned_class: '৭ম শ্রেণি', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 60, bench_pairs: 25, multimedia: 'হ্যাঁ', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম' },
+      { id: 'cr-3', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '২য় তলা', room_no: '২০১', assigned_class: '৮ম শ্রেণি', length_ft: 30, width_ft: 22, area_sqft: 660, seat_capacity: 65, bench_pairs: 28, multimedia: 'হ্যাঁ', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম' },
+      { id: 'cr-4', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '২য় তলা', room_no: '২০২', assigned_class: '৯ম শ্রেণি (বিজ্ঞান)', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 55, bench_pairs: 24, multimedia: 'হ্যাঁ', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম' },
+      { id: 'cr-5', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '৩য় তলা', room_no: '৩০১', assigned_class: '৯ম শ্রেণি (মানবিক ও ব্যবসায়)', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 55, bench_pairs: 24, multimedia: 'না', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'ভালো' },
+      { id: 'cr-6', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '৩য় তলা', room_no: '৩০২', assigned_class: '১০ম শ্রেণি (বিজ্ঞান)', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 55, bench_pairs: 24, multimedia: 'হ্যাঁ', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম' },
+      { id: 'cr-7', building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: '২য় তলা', room_no: '২০৪', assigned_class: '১০ম শ্রেণি (মানবিক)', length_ft: 26, width_ft: 20, area_sqft: 520, seat_capacity: 50, bench_pairs: 22, multimedia: 'না', fans_lights: '৪টি ফ্যান, ৩টি লাইট', condition: 'ভালো' },
+      { id: 'cr-8', building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: '২য় তলা', room_no: '২০৫', assigned_class: '১০ম শ্রেণি (ব্যবসায় শিক্ষা)', length_ft: 26, width_ft: 20, area_sqft: 520, seat_capacity: 50, bench_pairs: 22, multimedia: 'না', fans_lights: '৪টি ফ্যান, ৩টি লাইট', condition: 'ভালো' }
+    ],
+    science_labs: [
+      { id: 'sl-1', name: 'কেন্দ্রীয় সমন্বিত বিজ্ঞানাগার (পদার্থ, রসায়ন ও জীববিজ্ঞান)', building_name: 'ভবন-০৩ (বিজ্ঞান ও ল্যাব ভবন)', floor: 'নিচতলা', room_no: '১০৫', area_sqft: 720, capacity: 40, subjects: 'পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান ও সাধারণ বিজ্ঞান', equipment_status: 'পর্যাপ্ত (মাইক্রোস্কোপ, রাসায়নিক রিএজেন্ট, মানব কঙ্কাল ও প্র্যাকটিক্যাল সেট)', water_gas: 'রানিং ওয়াটার বেসিন ও গ্যাস বার্নার সংযোগ আছে', incharge: 'সিনিয়র শিক্ষক (ভৌত বিজ্ঞান)', condition: 'উত্তম' }
+    ],
+    library_rooms: [
+      { id: 'lb-1', name: 'কেন্দ্রীয় গ্রন্থাগার ও পাঠকক্ষ', building_name: 'ভবন-০৩ (বিজ্ঞান ও ল্যাব ভবন)', floor: 'নিচতলা', room_no: '১০৬', area_sqft: 600, seat_capacity: 35, bookshelves_count: 14, total_books: 3500, reading_tables: 6, digital_catalog: 'হ্যাঁ (সফটওয়্যার সমন্বিত)', incharge: 'মোঃ শাহিন মিয়া (সহকারী শিক্ষক - গ্রন্থাগার)', condition: 'উত্তম' }
+    ],
+    computer_labs: [
+      { id: 'cl-1', name: 'শেখ রাসেল ডিজিটাল ল্যাব (আইসিটি ল্যাব-১)', building_name: 'ভবন-০৩ (বিজ্ঞান ও ল্যাব ভবন)', floor: 'নিচতলা', room_no: '১০৭', area_sqft: 680, desktop_count: 16, laptop_count: 10, active_devices: 25, nonfunctional_devices: 1, projectors: 2, printers_scanners: 2, internet: 'হ্যাঁ (৫০ Mbps ব্রডব্যান্ড ওয়াই-ফাই)', power_backup: 'আইপিএস ও সোলার ব্যাকআপ', ac_status: '২টি এসি সচল', incharge: 'মুহাম্মদ আবুবকর সিদ্দিক (সিনিয়র শিক্ষক - আইসিটি)', condition: 'অতি উত্তম' }
+    ],
+    common_rooms: [
+      { id: 'cm-1', name: 'ছাত্রী কমন রুম ও স্বাস্থ্য কর্নার', room_type: 'ছাত্রী কমন রুম', building_name: 'ভবন-০৪', floor: 'নিচতলা', room_no: '১০৮', area_sqft: 450, capacity: 45, facilities: 'বসার বেঞ্চ ও টেবিল, ইনডোর গেমস (ক্যারম, দাবা), বিশুদ্ধ পানি, সংযুক্ত শৌচাগার ও ফার্স্ট এইড', condition: 'ভালো' },
+      { id: 'cm-2', name: 'শিক্ষক মিলনায়তন (Teachers Lounge)', room_type: 'শিক্ষক কমন রুম', building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: 'নিচতলা', room_no: '১০৩', area_sqft: 550, capacity: 25, facilities: 'কনফারেন্স টেবিল, চেয়ার-সোফা, লকার আলমারি, প্রজেক্টর ও সংযুক্ত ওয়াশরুম', condition: 'উত্তম' },
+      { id: 'cm-3', name: 'ছাত্র কমন রুম ও ইনডোর ক্রীড়া কক্ষ', room_type: 'ছাত্র কমন রুম', building_name: 'ভবন-০৪', floor: 'নিচতলা', room_no: '১০৯', area_sqft: 400, capacity: 40, facilities: 'টেবিল টেনিস, ক্যারম, দাবা, পত্রিকা স্ট্যান্ড ও বিশুদ্ধ পানি', condition: 'ভালো' }
+    ],
+    other_rooms: [
+      { id: 'or-1', name: 'প্রধান শিক্ষকের কক্ষ', category: 'প্রশাসনিক কক্ষ', building_name: 'ভবন-০১', floor: 'নিচতলা', room_no: '১০০', area_sqft: 360, furniture_summary: 'অফিস টেবিল, চেয়ার, মিটিং সোফা, আলমারি, সিসিটিভি মনিটর ও কম্পিউটার', condition: 'উত্তম' },
+      { id: 'or-2', name: 'সহকারী প্রধান শিক্ষকের কক্ষ', category: 'প্রশাসনিক কক্ষ', building_name: 'ভবন-০১', floor: 'নিচতলা', room_no: '১০১-এ', area_sqft: 240, furniture_summary: 'টেবিল, চেয়ার, আলমারি ও একাডেমিক ফাইল র‍্যাক', condition: 'উত্তম' },
+      { id: 'or-3', name: 'অফিস ও হিসাব কক্ষ (ফ্রন্ট ডেস্ক)', category: 'অফিস কক্ষ', building_name: 'ভবন-০১', floor: 'নিচতলা', room_no: '১০২-এ', area_sqft: 400, furniture_summary: 'কম্পিউটার, প্রিন্টার, স্ক্যানার, ক্যাশ কাউন্টার ও রেজিস্টার আলমারি', condition: 'উত্তম' },
+      { id: 'or-4', name: 'পরীক্ষা নিয়ন্ত্রণ ও স্টোর রুম', category: 'পরীক্ষা ও স্টোর রুম', building_name: 'ভবন-০২', floor: 'নিচতলা', room_no: '১০৪', area_sqft: 300, furniture_summary: 'স্টিল আলমারি, প্রশ্নপত্র ও খাতা সংরক্ষণ লকার', condition: 'ভালো' },
+      { id: 'or-5', name: 'মিলনায়তন ও সাংস্কৃতিক হলরুম', category: 'অডিটোরিয়াম / হল রুম', building_name: 'ভবন-০৪', floor: 'নিচতলা', room_no: '১১০', area_sqft: 1000, furniture_summary: 'মঞ্চ, সাউন্ড সিস্টেম ও ১৫০ জন বসার চেয়ার', condition: 'ব্যবহারযোগ্য' },
+      { id: 'or-6', name: 'নামাজ ও প্রার্থনা কক্ষ / স্কাউট ডেন', category: 'ধর্মীয় ও সহশিক্ষা কক্ষ', building_name: 'ভবন-০৩', floor: 'নিচতলা', room_no: '১০৮-এ', area_sqft: 320, furniture_summary: 'কার্পেট, জায়নামাজ, অজু ব্যবস্থা ও স্কাউট সরঞ্জাম', condition: 'ভালো' }
+    ]
   }
 };
 
@@ -427,6 +538,50 @@ export function getStoredInstitutionData() {
             : JSON.parse(JSON.stringify(DEFAULT_INSTITUTION_DATA.donors.one_time_donors))
         };
       }
+
+      // Ensure EMIS infrastructure structure exists while preserving user edits & empty tables
+      const defInfra = DEFAULT_INSTITUTION_DATA.infrastructure;
+      const savedInfra = (parsed.infrastructure && typeof parsed.infrastructure === 'object') ? parsed.infrastructure : {};
+      merged.infrastructure = {
+        land: {
+          ...defInfra.land,
+          ...(savedInfra.land || {}),
+          deeds: Array.isArray(savedInfra.land?.deeds)
+            ? savedInfra.land.deeds
+            : JSON.parse(JSON.stringify(defInfra.land.deeds))
+        },
+        sanitation: {
+          ...defInfra.sanitation,
+          ...(savedInfra.sanitation || {})
+        },
+        wash_block: {
+          ...defInfra.wash_block,
+          ...(savedInfra.wash_block || {}),
+          blocks: Array.isArray(savedInfra.wash_block?.blocks)
+            ? savedInfra.wash_block.blocks
+            : JSON.parse(JSON.stringify(defInfra.wash_block.blocks))
+        },
+        others: {
+          ...defInfra.others,
+          ...(savedInfra.others || {}),
+          facilities_list: Array.isArray(savedInfra.others?.facilities_list)
+            ? savedInfra.others.facilities_list
+            : JSON.parse(JSON.stringify(defInfra.others.facilities_list))
+        }
+      };
+
+      // Ensure EMIS building_details structure exists while preserving user edits & empty tables
+      const defBld = DEFAULT_INSTITUTION_DATA.building_details;
+      const savedBld = (parsed.building_details && typeof parsed.building_details === 'object') ? parsed.building_details : {};
+      merged.building_details = {
+        buildings: Array.isArray(savedBld.buildings) ? savedBld.buildings : JSON.parse(JSON.stringify(defBld.buildings)),
+        classrooms: Array.isArray(savedBld.classrooms) ? savedBld.classrooms : JSON.parse(JSON.stringify(defBld.classrooms)),
+        science_labs: Array.isArray(savedBld.science_labs) ? savedBld.science_labs : JSON.parse(JSON.stringify(defBld.science_labs)),
+        library_rooms: Array.isArray(savedBld.library_rooms) ? savedBld.library_rooms : JSON.parse(JSON.stringify(defBld.library_rooms)),
+        computer_labs: Array.isArray(savedBld.computer_labs) ? savedBld.computer_labs : JSON.parse(JSON.stringify(defBld.computer_labs)),
+        common_rooms: Array.isArray(savedBld.common_rooms) ? savedBld.common_rooms : JSON.parse(JSON.stringify(defBld.common_rooms)),
+        other_rooms: Array.isArray(savedBld.other_rooms) ? savedBld.other_rooms : JSON.parse(JSON.stringify(defBld.other_rooms))
+      };
 
       return applyLivePersonCountsToInstitutionData(merged);
     }
