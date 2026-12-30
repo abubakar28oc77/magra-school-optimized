@@ -59,48 +59,52 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
   <title>${escHtml(reportTitle)}</title>
   <style>
     @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: ${landscape ? '6mm 7mm' : '10mm'}; }
-    body { font-family: 'SolaimanLipi', 'Kalpurush', 'Noto Sans Bengali', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 11px; }
+    html, body { font-family: 'SolaimanLipi', 'Kalpurush', 'Noto Sans Bengali', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 11.5px; }
     ${SCHOOL_PAD_STYLES}
     ${landscape ? `
-    .pad-logo-img { width: 64px !important; height: 64px !important; }
-    .pad-title-bn { font-size: 21px !important; line-height: 1.1 !important; }
-    .pad-location-bn, .pad-estd-bn { font-size: 11.5px !important; line-height: 1.15 !important; }
-    .pad-contact-email, .pad-contact-web, .pad-code-item { font-size: 10.5px !important; line-height: 1.15 !important; }
-    .pad-eiin-title { font-size: 12px !important; }
-    .pad-bottom-double-line { margin: 3px 0 4px !important; }
+    .print-sheet { min-height: 193mm; display: flex; flex-direction: column; box-sizing: border-box; }
+    .print-body { flex: 1 0 auto; display: flex; flex-direction: column; }
+    .pad-logo-img { width: 72px !important; height: 72px !important; }
+    .pad-title-bn { font-size: 22.5px !important; line-height: 1.12 !important; }
+    .pad-location-bn, .pad-estd-bn { font-size: 12px !important; line-height: 1.2 !important; }
+    .pad-contact-email, .pad-contact-web, .pad-code-item { font-size: 11px !important; line-height: 1.2 !important; }
+    .pad-eiin-title { font-size: 12.5px !important; }
+    .pad-bottom-double-line { margin: 4px 0 6px !important; }
     ` : ''}
-    .report-badge { text-align: center; margin: 4px 0 2px; }
-    .report-badge span { display: inline-block; background: #ecfdf5; border: 1.5px solid #047857; color: #065f46; padding: 2px 14px; border-radius: 20px; font-weight: 800; font-size: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .report-sub { text-align: center; color: #475569; font-size: 10px; margin-bottom: 5px; }
-    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px; }
-    .kpi-box { border: 1px solid #cbd5e1; border-radius: 5px; padding: 3px 7px; background: #f8fafc; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .kpi-box b { display: block; font-size: 12px; color: #065f46; }
-    .kpi-box small { font-size: 9.5px; color: #475569; font-weight: 700; }
-    .sec-title { font-size: 11.5px; font-weight: 800; color: #065f46; margin: 6px 0 3px; border-left: 4px solid #047857; padding-left: 8px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 5px; page-break-inside: auto; }
-    th, td { border: 1px solid #cbd5e1; padding: 3px 5px; text-align: left; vertical-align: top; font-size: 10px; }
-    th { background: #ecfdf5; color: #065f46; font-weight: 800; font-size: 9.5px; line-height: 1.2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .report-badge { text-align: center; margin: 6px 0 3px; }
+    .report-badge span { display: inline-block; background: #ecfdf5; border: 1.5px solid #047857; color: #065f46; padding: 4px 18px; border-radius: 20px; font-weight: 800; font-size: 13px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .report-sub { text-align: center; color: #475569; font-size: 11px; margin-bottom: 8px; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+    .kpi-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; background: #f8fafc; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .kpi-box b { display: block; font-size: 13px; color: #065f46; }
+    .kpi-box small { font-size: 10px; color: #475569; font-weight: 700; }
+    .sec-title { font-size: 12px; font-weight: 800; color: #065f46; margin: 8px 0 4px; border-left: 4px solid #047857; padding-left: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 6px; page-break-inside: auto; }
+    th, td { border: 1px solid #cbd5e1; padding: 6.5px 6px; text-align: left; vertical-align: middle; font-size: 10.5px; }
+    th { background: #ecfdf5; color: #065f46; font-weight: 800; font-size: 10px; line-height: 1.25; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     tr { page-break-inside: avoid; }
-    td.kv-cell { padding: 0 !important; }
+    td.kv-cell { padding: 0 !important; vertical-align: middle; }
     .cell-kv-list { display: flex; flex-direction: column; width: 100%; }
-    .cell-kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 5px; padding: 1.5px 5px; border-bottom: 1px solid #cbd5e1; font-size: 9.5px; line-height: 1.2; }
+    .cell-kv-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 7px; border-bottom: 1px solid #cbd5e1; font-size: 10.5px; line-height: 1.36; }
     .cell-kv-row:last-child { border-bottom: none; }
     .cell-kv-k { color: #334155; font-weight: 700; white-space: nowrap; }
     .cell-kv-v { color: #0f172a; font-weight: 700; text-align: right; white-space: nowrap; }
-    .cell-kv-extra { padding: 2px 5px; border-top: 1px solid #cbd5e1; background: #f8fafc; font-size: 9px; line-height: 1.2; }
-    .sign-footer { display: flex; justify-content: space-between; margin-top: 14px; padding: 0 18px; page-break-inside: avoid; }
-    .sign-col { text-align: center; min-width: 170px; border-top: 1px solid #334155; padding-top: 4px; font-weight: 700; font-size: 10.5px; }
+    .cell-kv-extra { padding: 4.5px 7px; border-top: 1px solid #cbd5e1; background: #f8fafc; font-size: 10px; line-height: 1.3; }
+    .sign-footer { display: flex; justify-content: space-between; margin-top: ${landscape ? 'auto' : '28px'}; padding: 24px 24px 14px; page-break-inside: avoid; }
+    .sign-col { text-align: center; min-width: 190px; border-top: 1px solid #334155; padding-top: 5px; font-weight: 700; font-size: 11px; line-height: 1.35; }
   </style>
 </head>
 <body>
-  ${SCHOOL_PAD_HEADER_HTML}
-  <div class="report-badge"><span>${escHtml(reportTitle)}</span></div>
-  <div class="report-sub">${escHtml(subtitle)} • প্রিন্টের তারিখ: ${escHtml(todayBn)}</div>
-  ${bodyHtml}
-  <div class="sign-footer">
-    <div class="sign-col">প্রস্তুতকারীর স্বাক্ষর<br/><small>অফিস সহকারী / দায়িত্বপ্রাপ্ত শিক্ষক</small></div>
-    <div class="sign-col">যাচাইকারীর স্বাক্ষর<br/><small>সহকারী প্রধান শিক্ষক</small></div>
-    <div class="sign-col">প্রধান শিক্ষকের স্বাক্ষর ও সিল<br/><small>মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</small></div>
+  <div class="print-sheet">
+    ${SCHOOL_PAD_HEADER_HTML}
+    <div class="report-badge"><span>${escHtml(reportTitle)}</span></div>
+    <div class="report-sub">${escHtml(subtitle)} • প্রিন্টের তারিখ: ${escHtml(todayBn)}</div>
+    <div class="print-body">${bodyHtml}</div>
+    <div class="sign-footer">
+      <div class="sign-col">প্রস্তুতকারীর স্বাক্ষর<br/><small>অফিস সহকারী / দায়িত্বপ্রাপ্ত শিক্ষক</small></div>
+      <div class="sign-col">যাচাইকারীর স্বাক্ষর<br/><small>সহকারী প্রধান শিক্ষক</small></div>
+      <div class="sign-col">প্রধান শিক্ষকের স্বাক্ষর ও সিল<br/><small>মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</small></div>
+    </div>
   </div>
   <script>window.onload = function(){ window.print(); };</script>
 </body>
