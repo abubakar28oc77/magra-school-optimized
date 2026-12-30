@@ -374,24 +374,39 @@ export const DEFAULT_INSTITUTION_DATA = {
   },
   infrastructure: {
     land: {
+      // ১০.(ক) প্রতিষ্ঠানটির জমির ধরন, পরিমাণ ও মালিকানা (শতাংশ)
+      purchased_decimal: 217.00,
+      govt_received_decimal: 0,
+      waqf_donated_decimal: 217.00,
+      ownership_other_decimal: 62.00,
+      // ১০.(খ) প্রতিষ্ঠানের জমির পরিমাণ (শতাংশ)
+      main_campus_akhanda_decimal: 183.00,
+      total_occupied_decimal: 496.00,
+      total_dispossessed_decimal: 0,
+      // ১১. জমির ব্যবহার ও পরিমাণ (শতাংশ)
+      building_campus_decimal: 89.00,
+      teacher_residential_decimal: 0,
+      hostel_residential_decimal: 0,
+      playground_decimal: 126.00,
+      arable_land_decimal: 30.00,
+      garden_decimal: 2.00,
+      pond_decimal: 181.00,
+      unused_decimal: 68.00,
+      fallow_other_decimal: 0,
+      // মৌজা ও খতিয়ান সংক্রান্ত তথ্য
       mouza_name: 'মগড়া',
       jl_no: '১২৪',
       khatian_no: 'সিএস-৪৫, এসএ-১১২, আরএস-২৪৮',
       dag_no: '১০১২, ১০১৩, ১০১৫, ১০১৮',
-      ownership_type: 'প্রতিষ্ঠানের নিজস্ব (দানপত্র ও রেজিস্ট্রিকৃত)',
+      ownership_type: 'প্রতিষ্ঠানের নিজস্ব (ক্রয়সূত্রে, ওয়াকফ ও দানসূত্রে)',
       mutation_status: 'হ্যাঁ (নামজারি সম্পন্ন)',
       khajna_year: '২০২৬ খ্রি. (হালনাগাদ)',
       boundary_wall: 'সম্পূর্ণ পাকা সীমানা প্রাচীর ও প্রধান গেট আছে',
-      building_campus_decimal: 145,
-      playground_decimal: 195,
-      pond_decimal: 65,
-      garden_decimal: 55,
-      hostel_residential_decimal: 20,
-      fallow_other_decimal: 15,
-      remarks: 'বিদ্যালয় ক্যাম্পাস সংলগ্ন সমতল ও নিষ্কণ্টক ভূমি।',
+      remarks: 'মোট ৪৯৬.০০ শতাংশ ভূমি সম্পূর্ণ প্রতিষ্ঠানের দখলে রয়েছে।',
       deeds: [
-        { id: 'deed-1', khatian_no: 'আরএস-২৪৮', dag_no: '১০১২, ১০১৩', deed_no: '৪৫২১/১৯৪৬', deed_date: '১৯৪৬-০৩-১৫', area_decimal: 340, usage_type: 'মূল একাডেমিক ভবন ও খেলার মাঠ', donor_or_source: 'স্থানীয় দানবীর ও এলাকাবাসী' },
-        { id: 'deed-2', khatian_no: 'আরএস-২৪৯', dag_no: '১০১৫, ১০১৮', deed_no: '৭৮১২/১৯৮২', deed_date: '১৯৮২-০৬-২০', area_decimal: 155, usage_type: 'পুকুর, বাগান ও সম্প্রসারণ এলাকা', donor_or_source: 'আলহাজ্ব মোঃ আব্দুল লতিফ ও তহবিল ক্রয়' }
+        { id: 'deed-1', khatian_no: 'আরএস-২৪৮', dag_no: '১০১২, ১০১৩', deed_no: '৪৫২১/১৯৪৬', deed_date: '১৯৪৬-০৩-১৫', area_decimal: 217.00, usage_type: 'ওয়াকফ ও দানসূত্রে (মূল ভবন ও মাঠ)', donor_or_source: 'স্থানীয় দানবীর ও এলাকাবাসী' },
+        { id: 'deed-2', khatian_no: 'আরএস-২৪৯', dag_no: '১০১৫, ১০১৮', deed_no: '৭৮১২/১৯৮২', deed_date: '১৯৮২-০৬-২০', area_decimal: 217.00, usage_type: 'ক্রয়সূত্রে (পুকুর, আবাদযোগ্য ও বাগান)', donor_or_source: 'বিদ্যালয় তহবিল কর্তৃক ক্রয়' },
+        { id: 'deed-3', khatian_no: 'আরএস-২৫০', dag_no: '১০২০', deed_no: 'অন্যান্য-৯০২', deed_date: '১৯৯৫-০১-১০', area_decimal: 62.00, usage_type: 'অন্যান্য প্রাপ্ত জমি', donor_or_source: 'প্রতিষ্ঠানের অনুকূলে প্রাপ্ত' }
       ]
     },
     sanitation: {
@@ -445,42 +460,245 @@ export const DEFAULT_INSTITUTION_DATA = {
   },
   building_details: {
     buildings: [
-      { id: 'bld-1', code: 'ভবন-০১', name: 'মূল প্রশাসনিক ও একাডেমিক ভবন (পুরাতন)', type: 'পাকা (RCC)', built_year: '১৯৯৮', agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', foundation_floors: 2, current_floors: 2, area_sqft: 4200, total_rooms: 8, ramp_access: 'আছে', condition: 'ভালো / ব্যবহারযোগ্য', remarks: 'প্রধান শিক্ষকের কক্ষ, অফিস, শিক্ষক মিলনায়তন ও শ্রেণিকক্ষ' },
-      { id: 'bld-2', code: 'ভবন-০২', name: 'নতুন ৪-তলা একাডেমিক ভবন', type: 'পাকা (RCC)', built_year: '২০১৯', agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', foundation_floors: 4, current_floors: 3, area_sqft: 6800, total_rooms: 9, ramp_access: 'আছে', condition: 'অতি উত্তম', remarks: '৬ষ্ঠ–১০ম শ্রেণির মূল শ্রেণিকক্ষ ও মাল্টিমিডিয়া কক্ষ' },
-      { id: 'bld-3', code: 'ভবন-০৩', name: 'বিজ্ঞান ও শেখ রাসেল ডিজিটাল ল্যাব ভবন', type: 'পাকা (RCC)', built_year: '২০১৬', agency: 'তথ্য ও যোগাযোগ প্রযুক্তি অধিদপ্তর / EED', foundation_floors: 2, current_floors: 1, area_sqft: 2400, total_rooms: 4, ramp_access: 'আছে', condition: 'অতি উত্তম', remarks: 'বিজ্ঞানাগার, আইসিটি ল্যাব ও গ্রন্থাগার কক্ষ' },
-      { id: 'bld-4', code: 'ভবন-০৪', name: 'মিলনায়তন ও সহশিক্ষা ভবন (টিনশেড/আধা-পাকা)', type: 'আধা-পাকা', built_year: '২০১০', agency: 'বিদ্যালয় নিজস্ব তহবিল', foundation_floors: 1, current_floors: 1, area_sqft: 1850, total_rooms: 3, ramp_access: 'না', condition: 'ব্যবহারযোগ্য', remarks: 'অডিটোরিয়াম, ছাত্রী কমন রুম ও স্কাউট/স্টোর কক্ষ' }
+      {
+        id: 'bld-1', code: 'ভবন-০১', name: 'মূল প্রশাসনিক ও একাডেমিক ভবন (পুরাতন)', ownership: 'প্রতিষ্ঠানের নিজস্ব',
+        foundation_floors: 2, well_maintained: 'হ্যাঁ', area_sqft: 4200, current_floors: 2, built_year: '১৯৯৮',
+        type: 'পাকা (RCC)', condition: 'ভালো / ব্যবহারযোগ্য', agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', ramp_access: 'হ্যাঁ',
+        total_rooms: 8, images: [], remarks: 'প্রধান শিক্ষকের কক্ষ, অফিস, শিক্ষক মিলনায়তন ও শ্রেণিকক্ষ',
+        floor_constructions: [
+          { id: 'fc-1', year: '১৯৯৮', floor_range: '১ - ২ তলা', cost: 2800000, funding_source: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', construction_type: 'পাকা (RCC)' }
+        ]
+      },
+      {
+        id: 'bld-2', code: 'ভবন-০২', name: 'নতুন ৪-তলা একাডেমিক ভবন', ownership: 'প্রতিষ্ঠানের নিজস্ব',
+        foundation_floors: 4, well_maintained: 'হ্যাঁ', area_sqft: 6800, current_floors: 3, built_year: '২০১৯',
+        type: 'পাকা (RCC)', condition: 'অতি উত্তম', agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', ramp_access: 'হ্যাঁ',
+        total_rooms: 9, images: [], remarks: '৬ষ্ঠ–১০ম শ্রেণির মূল শ্রেণিকক্ষ ও মাল্টিমিডিয়া কক্ষ',
+        floor_constructions: [
+          { id: 'fc-2', year: '২০১৯', floor_range: '১ - ৩ তলা', cost: 14500000, funding_source: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', construction_type: 'পাকা (RCC)' }
+        ]
+      },
+      {
+        id: 'bld-3', code: 'ভবন-০৩', name: 'বিজ্ঞান ও শেখ রাসেল ডিজিটাল ল্যাব ভবন', ownership: 'প্রতিষ্ঠানের নিজস্ব',
+        foundation_floors: 2, well_maintained: 'হ্যাঁ', area_sqft: 2400, current_floors: 1, built_year: '২০১৬',
+        type: 'পাকা (RCC)', condition: 'অতি উত্তম', agency: 'তথ্য ও যোগাযোগ প্রযুক্তি অধিদপ্তর / EED', ramp_access: 'হ্যাঁ',
+        total_rooms: 4, images: [], remarks: 'বিজ্ঞানাগার, আইসিটি ল্যাব ও গ্রন্থাগার কক্ষ',
+        floor_constructions: [
+          { id: 'fc-3', year: '২০১৬', floor_range: '১ তলা', cost: 3500000, funding_source: 'সরকারি প্রকল্প (EED)', construction_type: 'পাকা (RCC)' }
+        ]
+      },
+      {
+        id: 'bld-4', code: 'ভবন-০৪', name: 'মিলনায়তন ও সহশিক্ষা ভবন (আধা-পাকা)', ownership: 'প্রতিষ্ঠানের নিজস্ব',
+        foundation_floors: 1, well_maintained: 'হ্যাঁ', area_sqft: 1850, current_floors: 1, built_year: '২০১০',
+        type: 'আধা-পাকা', condition: 'ব্যবহারযোগ্য', agency: 'বিদ্যালয় নিজস্ব তহবিল', ramp_access: 'না',
+        total_rooms: 3, images: [], remarks: 'অডিটোরিয়াম, ছাত্রী কমন রুম ও স্কাউট/স্টোর কক্ষ',
+        floor_constructions: [
+          { id: 'fc-4', year: '২০১০', floor_range: '১ তলা', cost: 950000, funding_source: 'নিজস্ব তহবিল', construction_type: 'আধা-পাকা' }
+        ]
+      }
     ],
     classrooms: [
-      { id: 'cr-1', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: 'নিচতলা', room_no: '১০১', assigned_class: '৬ষ্ঠ শ্রেণি', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 60, bench_pairs: 25, multimedia: 'হ্যাঁ', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম' },
-      { id: 'cr-2', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: 'নিচতলা', room_no: '১০২', assigned_class: '৭ম শ্রেণি', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 60, bench_pairs: 25, multimedia: 'হ্যাঁ', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম' },
-      { id: 'cr-3', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '২য় তলা', room_no: '২০১', assigned_class: '৮ম শ্রেণি', length_ft: 30, width_ft: 22, area_sqft: 660, seat_capacity: 65, bench_pairs: 28, multimedia: 'হ্যাঁ', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম' },
-      { id: 'cr-4', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '২য় তলা', room_no: '২০২', assigned_class: '৯ম শ্রেণি (বিজ্ঞান)', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 55, bench_pairs: 24, multimedia: 'হ্যাঁ', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম' },
-      { id: 'cr-5', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '৩য় তলা', room_no: '৩০১', assigned_class: '৯ম শ্রেণি (মানবিক ও ব্যবসায়)', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 55, bench_pairs: 24, multimedia: 'না', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'ভালো' },
-      { id: 'cr-6', building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '৩য় তলা', room_no: '৩০২', assigned_class: '১০ম শ্রেণি (বিজ্ঞান)', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 55, bench_pairs: 24, multimedia: 'হ্যাঁ', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম' },
-      { id: 'cr-7', building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: '২য় তলা', room_no: '২০৪', assigned_class: '১০ম শ্রেণি (মানবিক)', length_ft: 26, width_ft: 20, area_sqft: 520, seat_capacity: 50, bench_pairs: 22, multimedia: 'না', fans_lights: '৪টি ফ্যান, ৩টি লাইট', condition: 'ভালো' },
-      { id: 'cr-8', building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: '২য় তলা', room_no: '২০৫', assigned_class: '১০ম শ্রেণি (ব্যবসায় শিক্ষা)', length_ft: 26, width_ft: 20, area_sqft: 520, seat_capacity: 50, bench_pairs: 22, multimedia: 'না', fans_lights: '৪টি ফ্যান, ৩টি লাইট', condition: 'ভালো' }
+      {
+        id: 'cr-1', room_no: '১০১', length_ft: 28, width_ft: 22, area_sqft: 616, room_name: '৬ষ্ঠ শ্রেণির কক্ষ',
+        building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: 'নিচতলা', assigned_class: '৬ষ্ঠ শ্রেণি',
+        ac_count: 0, table_count: 1, chair_count: 1, board_count: 2, fan_count: 4, light_count: 4,
+        window_count: 4, door_count: 2, ventilator_count: 4, has_cctv: 'হ্যাঁ', multimedia: 'হ্যাঁ',
+        has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', partition_type: 'পাকা ইটের দেয়াল',
+        board_types: ['White board - হোয়াইট বোর্ড', 'Smart board - স্মার্ট বোর্ড'],
+        class_sections: [{ id: 'cs-1', class_name: '৬ষ্ঠ শ্রেণি', section_name: 'সাধারণ' }],
+        benches: [{ id: 'bn-1', pairs: 25, length_ft: 5 }],
+        seat_capacity: 60, bench_pairs: 25, fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম'
+      },
+      {
+        id: 'cr-2', room_no: '১০২', length_ft: 28, width_ft: 22, area_sqft: 616, room_name: '৭ম শ্রেণির কক্ষ',
+        building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: 'নিচতলা', assigned_class: '৭ম শ্রেণি',
+        ac_count: 0, table_count: 1, chair_count: 1, board_count: 1, fan_count: 4, light_count: 4,
+        window_count: 4, door_count: 2, ventilator_count: 4, has_cctv: 'হ্যাঁ', multimedia: 'হ্যাঁ',
+        has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', partition_type: 'পাকা ইটের দেয়াল',
+        board_types: ['White board - হোয়াইট বোর্ড'],
+        class_sections: [{ id: 'cs-2', class_name: '৭ম শ্রেণি', section_name: 'সাধারণ' }],
+        benches: [{ id: 'bn-2', pairs: 25, length_ft: 5 }],
+        seat_capacity: 60, bench_pairs: 25, fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম'
+      },
+      {
+        id: 'cr-3', room_no: '২০১', length_ft: 30, width_ft: 22, area_sqft: 660, room_name: '৮ম শ্রেণির কক্ষ',
+        building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '২য় তলা', assigned_class: '৮ম শ্রেণি',
+        ac_count: 0, table_count: 1, chair_count: 1, board_count: 1, fan_count: 4, light_count: 4,
+        window_count: 4, door_count: 2, ventilator_count: 4, has_cctv: 'হ্যাঁ', multimedia: 'হ্যাঁ',
+        has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', partition_type: 'পাকা ইটের দেয়াল',
+        board_types: ['White board - হোয়াইট বোর্ড'],
+        class_sections: [{ id: 'cs-3', class_name: '৮ম শ্রেণি', section_name: 'সাধারণ' }],
+        benches: [{ id: 'bn-3', pairs: 28, length_ft: 5 }],
+        seat_capacity: 65, bench_pairs: 28, fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম'
+      },
+      {
+        id: 'cr-4', room_no: '২০২', length_ft: 28, width_ft: 22, area_sqft: 616, room_name: '৯ম শ্রেণি (বিজ্ঞান)',
+        building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '২য় তলা', assigned_class: '৯ম শ্রেণি (বিজ্ঞান)',
+        ac_count: 0, table_count: 1, chair_count: 1, board_count: 1, fan_count: 4, light_count: 4,
+        window_count: 4, door_count: 2, ventilator_count: 4, has_cctv: 'হ্যাঁ', multimedia: 'হ্যাঁ',
+        has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', partition_type: 'পাকা ইটের দেয়াল',
+        board_types: ['White board - হোয়াইট বোর্ড'],
+        class_sections: [{ id: 'cs-4', class_name: '৯ম শ্রেণি', section_name: 'বিজ্ঞান' }],
+        benches: [{ id: 'bn-4', pairs: 24, length_ft: 5 }],
+        seat_capacity: 55, bench_pairs: 24, fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম'
+      },
+      {
+        id: 'cr-5', room_no: '৩০১', length_ft: 28, width_ft: 22, area_sqft: 616, room_name: '৯ম শ্রেণি (মানবিক ও ব্যবসায়)',
+        building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '৩য় তলা', assigned_class: '৯ম শ্রেণি (মানবিক ও ব্যবসায়)',
+        ac_count: 0, table_count: 1, chair_count: 1, board_count: 1, fan_count: 4, light_count: 4,
+        window_count: 4, door_count: 2, ventilator_count: 4, has_cctv: 'না', multimedia: 'না',
+        has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', partition_type: 'পাকা ইটের দেয়াল',
+        board_types: ['Black board - ব্ল্যাক বোর্ড', 'White board - হোয়াইট বোর্ড'],
+        class_sections: [{ id: 'cs-5', class_name: '৯ম শ্রেণি', section_name: 'মানবিক ও ব্যবসায়' }],
+        benches: [{ id: 'bn-5', pairs: 24, length_ft: 5 }],
+        seat_capacity: 55, bench_pairs: 24, fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'ভালো'
+      },
+      {
+        id: 'cr-6', room_no: '৩০২', length_ft: 28, width_ft: 22, area_sqft: 616, room_name: '১০ম শ্রেণি (বিজ্ঞান)',
+        building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '৩য় তলা', assigned_class: '১০ম শ্রেণি (বিজ্ঞান)',
+        ac_count: 0, table_count: 1, chair_count: 1, board_count: 1, fan_count: 4, light_count: 4,
+        window_count: 4, door_count: 2, ventilator_count: 4, has_cctv: 'হ্যাঁ', multimedia: 'হ্যাঁ',
+        has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', partition_type: 'পাকা ইটের দেয়াল',
+        board_types: ['White board - হোয়াইট বোর্ড'],
+        class_sections: [{ id: 'cs-6', class_name: '১০ম শ্রেণি', section_name: 'বিজ্ঞান' }],
+        benches: [{ id: 'bn-6', pairs: 24, length_ft: 5 }],
+        seat_capacity: 55, bench_pairs: 24, fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'উত্তম'
+      },
+      {
+        id: 'cr-7', room_no: '২০৪', length_ft: 26, width_ft: 20, area_sqft: 520, room_name: '১০ম শ্রেণি (মানবিক)',
+        building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: '২য় তলা', assigned_class: '১০ম শ্রেণি (মানবিক)',
+        ac_count: 0, table_count: 1, chair_count: 1, board_count: 1, fan_count: 4, light_count: 3,
+        window_count: 4, door_count: 2, ventilator_count: 4, has_cctv: 'না', multimedia: 'না',
+        has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', partition_type: 'পাকা ইটের দেয়াল',
+        board_types: ['Black board - ব্ল্যাক বোর্ড'],
+        class_sections: [{ id: 'cs-7', class_name: '১০ম শ্রেণি', section_name: 'মানবিক' }],
+        benches: [{ id: 'bn-7', pairs: 22, length_ft: 5 }],
+        seat_capacity: 50, bench_pairs: 22, fans_lights: '৪টি ফ্যান, ৩টি লাইট', condition: 'ভালো'
+      },
+      {
+        id: 'cr-8', room_no: '২০৫', length_ft: 26, width_ft: 20, area_sqft: 520, room_name: '১০ম শ্রেণি (ব্যবসায় শিক্ষা)',
+        building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: '২য় তলা', assigned_class: '১০ম শ্রেণি (ব্যবসায় শিক্ষা)',
+        ac_count: 0, table_count: 1, chair_count: 1, board_count: 1, fan_count: 4, light_count: 3,
+        window_count: 4, door_count: 2, ventilator_count: 4, has_cctv: 'না', multimedia: 'না',
+        has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', partition_type: 'পাকা ইটের দেয়াল',
+        board_types: ['Black board - ব্ল্যাক বোর্ড'],
+        class_sections: [{ id: 'cs-8', class_name: '১০ম শ্রেণি', section_name: 'ব্যবসায় শিক্ষা' }],
+        benches: [{ id: 'bn-8', pairs: 22, length_ft: 5 }],
+        seat_capacity: 50, bench_pairs: 22, fans_lights: '৪টি ফ্যান, ৩টি লাইট', condition: 'ভালো'
+      }
     ],
     science_labs: [
-      { id: 'sl-1', name: 'কেন্দ্রীয় সমন্বিত বিজ্ঞানাগার (পদার্থ, রসায়ন ও জীববিজ্ঞান)', building_name: 'ভবন-০৩ (বিজ্ঞান ও ল্যাব ভবন)', floor: 'নিচতলা', room_no: '১০৫', area_sqft: 720, capacity: 40, subjects: 'পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান ও সাধারণ বিজ্ঞান', equipment_status: 'পর্যাপ্ত (মাইক্রোস্কোপ, রাসায়নিক রিএজেন্ট, মানব কঙ্কাল ও প্র্যাকটিক্যাল সেট)', water_gas: 'রানিং ওয়াটার বেসিন ও গ্যাস বার্নার সংযোগ আছে', incharge: 'সিনিয়র শিক্ষক (ভৌত বিজ্ঞান)', condition: 'উত্তম' }
+      {
+        id: 'sl-1', room_no: '১০৫', lab_type: 'সমন্বিত বিজ্ঞানাগার (পদার্থ, রসায়ন ও জীববিজ্ঞান)',
+        name: 'কেন্দ্রীয় সমন্বিত বিজ্ঞানাগার', building_name: 'ভবন-০৩ (বিজ্ঞান ও ল্যাব ভবন)', floor: 'নিচতলা',
+        length_ft: 30, width_ft: 24, area_sqft: 720, fan_count: 6, light_count: 6,
+        has_electricity: 'হ্যাঁ', has_equipment: 'হ্যাঁ (পর্যাপ্ত)', has_dustbin: 'হ্যাঁ',
+        capacity: 40, subjects: 'পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান ও সাধারণ বিজ্ঞান',
+        equipment_status: 'পর্যাপ্ত (মাইক্রোস্কোপ, রাসায়নিক রিএজেন্ট, মানব কঙ্কাল ও প্র্যাকটিক্যাল সেট)',
+        water_gas: 'রানিং ওয়াটার বেসিন ও গ্যাস বার্নার সংযোগ আছে', incharge: 'সিনিয়র শিক্ষক (ভৌত বিজ্ঞান)', condition: 'উত্তম'
+      }
     ],
     library_rooms: [
-      { id: 'lb-1', name: 'কেন্দ্রীয় গ্রন্থাগার ও পাঠকক্ষ', building_name: 'ভবন-০৩ (বিজ্ঞান ও ল্যাব ভবন)', floor: 'নিচতলা', room_no: '১০৬', area_sqft: 600, seat_capacity: 35, bookshelves_count: 14, total_books: 3500, reading_tables: 6, digital_catalog: 'হ্যাঁ (সফটওয়্যার সমন্বিত)', incharge: 'মোঃ শাহিন মিয়া (সহকারী শিক্ষক - গ্রন্থাগার)', condition: 'উত্তম' }
+      {
+        id: 'lb-1', room_no: '১০৬', length_ft: 30, width_ft: 20, area_sqft: 600,
+        name: 'কেন্দ্রীয় গ্রন্থাগার ও পাঠকক্ষ', building_name: 'ভবন-০৩ (বিজ্ঞান ও ল্যাব ভবন)', floor: 'নিচতলা',
+        textbooks_count: 1100, reference_books_count: 2400, light_count: 6, fan_count: 5,
+        reading_tables: 6, chair_count: 35, bookshelves_count: 14, has_electricity: 'হ্যাঁ',
+        room_type: 'স্বতন্ত্র পাকা গ্রন্থাগার কক্ষ', has_map: 'হ্যাঁ', has_globe: 'হ্যাঁ',
+        has_internet: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', catalog_maintained: 'হ্যাঁ',
+        seat_capacity: 35, total_books: 3500, digital_catalog: 'হ্যাঁ (সফটওয়্যার সমন্বিত)',
+        incharge: 'মোঃ শাহিন মিয়া (সহকারী শিক্ষক - গ্রন্থাগার)', condition: 'উত্তম',
+        book_categories: [
+          { id: 'bc-1', count: 1100, book_type: 'পাঠ্যবই (NCTB ও অনুশীলনমূলক)' },
+          { id: 'bc-2', count: 1200, book_type: 'বাংলা ও বিশ্ব সাহিত্য' },
+          { id: 'bc-3', count: 850, book_type: 'বিজ্ঞান, গণিত ও তথ্যপ্রযুক্তি' },
+          { id: 'bc-4', count: 350, book_type: 'মুক্তিযুদ্ধ, ইতিহাস ও সাধারণ জ্ঞান' }
+        ],
+        benches: [{ id: 'lbn-1', pairs: 6, length_ft: 6 }]
+      }
     ],
     computer_labs: [
-      { id: 'cl-1', name: 'শেখ রাসেল ডিজিটাল ল্যাব (আইসিটি ল্যাব-১)', building_name: 'ভবন-০৩ (বিজ্ঞান ও ল্যাব ভবন)', floor: 'নিচতলা', room_no: '১০৭', area_sqft: 680, desktop_count: 16, laptop_count: 10, active_devices: 25, nonfunctional_devices: 1, projectors: 2, printers_scanners: 2, internet: 'হ্যাঁ (৫০ Mbps ব্রডব্যান্ড ওয়াই-ফাই)', power_backup: 'আইপিএস ও সোলার ব্যাকআপ', ac_status: '২টি এসি সচল', incharge: 'মুহাম্মদ আবুবকর সিদ্দিক (সিনিয়র শিক্ষক - আইসিটি)', condition: 'অতি উত্তম' }
+      {
+        id: 'cl-1', room_no: '১০৭', name: 'শেখ রাসেল ডিজিটাল ল্যাব (আইসিটি ল্যাব-১)',
+        building_name: 'ভবন-০৩ (বিজ্ঞান ও ল্যাব ভবন)', floor: 'নিচতলা',
+        length_ft: 34, width_ft: 20, area_sqft: 680, has_electricity: 'হ্যাঁ', has_board: 'হ্যাঁ',
+        chair_count: 28, table_count: 14, desk_count: 12, shelf_count: 3, almirah_count: 2, cabinet_count: 2,
+        desktop_count: 16, laptop_count: 10, active_devices: 25, nonfunctional_devices: 1,
+        printers_count: 2, printers_scanners: 2, ips_count: 2, modem_count: 1,
+        light_count: 8, fan_count: 6, has_dustbin: 'হ্যাঁ', lab_type: 'শেখ রাসেল ডিজিটাল ল্যাব',
+        projectors: 2, internet: 'হ্যাঁ (৫০ Mbps ব্রডব্যান্ড ওয়াই-ফাই)', power_backup: 'আইপিএস ও সোলার ব্যাকআপ',
+        ac_status: '২টি এসি সচল', incharge: 'মুহাম্মদ আবুবকর সিদ্দিক (সিনিয়র শিক্ষক - আইসিটি)', condition: 'অতি উত্তম'
+      }
     ],
     common_rooms: [
-      { id: 'cm-1', name: 'ছাত্রী কমন রুম ও স্বাস্থ্য কর্নার', room_type: 'ছাত্রী কমন রুম', building_name: 'ভবন-০৪', floor: 'নিচতলা', room_no: '১০৮', area_sqft: 450, capacity: 45, facilities: 'বসার বেঞ্চ ও টেবিল, ইনডোর গেমস (ক্যারম, দাবা), বিশুদ্ধ পানি, সংযুক্ত শৌচাগার ও ফার্স্ট এইড', condition: 'ভালো' },
-      { id: 'cm-2', name: 'শিক্ষক মিলনায়তন (Teachers Lounge)', room_type: 'শিক্ষক কমন রুম', building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: 'নিচতলা', room_no: '১০৩', area_sqft: 550, capacity: 25, facilities: 'কনফারেন্স টেবিল, চেয়ার-সোফা, লকার আলমারি, প্রজেক্টর ও সংযুক্ত ওয়াশরুম', condition: 'উত্তম' },
-      { id: 'cm-3', name: 'ছাত্র কমন রুম ও ইনডোর ক্রীড়া কক্ষ', room_type: 'ছাত্র কমন রুম', building_name: 'ভবন-০৪', floor: 'নিচতলা', room_no: '১০৯', area_sqft: 400, capacity: 40, facilities: 'টেবিল টেনিস, ক্যারম, দাবা, পত্রিকা স্ট্যান্ড ও বিশুদ্ধ পানি', condition: 'ভালো' }
+      {
+        id: 'cm-1', room_no: '১০৮', length_ft: 25, width_ft: 18, area_sqft: 450,
+        has_electricity: 'হ্যাঁ', room_type: 'ছাত্রী কমন রুম', name: 'ছাত্রী কমন রুম ও স্বাস্থ্য কর্নার',
+        building_name: 'ভবন-০৪', floor: 'নিচতলা', desk_count: 6, table_count: 3, cabinet_count: 1, almirah_count: 2,
+        carrom_count: 2, tt_count: 0, chess_count: 3, ludo_count: 4, light_count: 4, fan_count: 4,
+        chair_count: 20, shelf_count: 2, has_dustbin: 'হ্যাঁ', sanitary_napkin_facility: 'হ্যাঁ',
+        capacity: 45, facilities: 'বসার বেঞ্চ, ইনডোর গেমস, বিশুদ্ধ পানি, স্যানিটারি ন্যাপকিন ও ফার্স্ট এইড', condition: 'ভালো'
+      },
+      {
+        id: 'cm-2', room_no: '১০৩', length_ft: 28, width_ft: 20, area_sqft: 560,
+        has_electricity: 'হ্যাঁ', room_type: 'শিক্ষক কমন রুম', name: 'শিক্ষক মিলনায়তন (Teachers Lounge)',
+        building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: 'নিচতলা', desk_count: 2, table_count: 3, cabinet_count: 2, almirah_count: 3,
+        carrom_count: 0, tt_count: 0, chess_count: 1, ludo_count: 0, light_count: 6, fan_count: 5,
+        chair_count: 26, shelf_count: 2, has_dustbin: 'হ্যাঁ', sanitary_napkin_facility: 'হ্যাঁ',
+        capacity: 25, facilities: 'কনফারেন্স টেবিল, চেয়ার-সোফা, লকার আলমারি, প্রজেক্টর ও সংযুক্ত ওয়াশরুম', condition: 'উত্তম'
+      },
+      {
+        id: 'cm-3', room_no: '১০৯', length_ft: 25, width_ft: 16, area_sqft: 400,
+        has_electricity: 'হ্যাঁ', room_type: 'ছাত্র কমন রুম', name: 'ছাত্র কমন রুম ও ইনডোর ক্রীড়া কক্ষ',
+        building_name: 'ভবন-০৪', floor: 'নিচতলা', desk_count: 4, table_count: 2, cabinet_count: 1, almirah_count: 1,
+        carrom_count: 2, tt_count: 1, chess_count: 3, ludo_count: 3, light_count: 4, fan_count: 4,
+        chair_count: 18, shelf_count: 1, has_dustbin: 'হ্যাঁ', sanitary_napkin_facility: 'প্রযোজ্য নয়',
+        capacity: 40, facilities: 'টেবিল টেনিস, ক্যারম, দাবা, পত্রিকা স্ট্যান্ড ও বিশুদ্ধ পানি', condition: 'ভালো'
+      }
     ],
     other_rooms: [
-      { id: 'or-1', name: 'প্রধান শিক্ষকের কক্ষ', category: 'প্রশাসনিক কক্ষ', building_name: 'ভবন-০১', floor: 'নিচতলা', room_no: '১০০', area_sqft: 360, furniture_summary: 'অফিস টেবিল, চেয়ার, মিটিং সোফা, আলমারি, সিসিটিভি মনিটর ও কম্পিউটার', condition: 'উত্তম' },
-      { id: 'or-2', name: 'সহকারী প্রধান শিক্ষকের কক্ষ', category: 'প্রশাসনিক কক্ষ', building_name: 'ভবন-০১', floor: 'নিচতলা', room_no: '১০১-এ', area_sqft: 240, furniture_summary: 'টেবিল, চেয়ার, আলমারি ও একাডেমিক ফাইল র‍্যাক', condition: 'উত্তম' },
-      { id: 'or-3', name: 'অফিস ও হিসাব কক্ষ (ফ্রন্ট ডেস্ক)', category: 'অফিস কক্ষ', building_name: 'ভবন-০১', floor: 'নিচতলা', room_no: '১০২-এ', area_sqft: 400, furniture_summary: 'কম্পিউটার, প্রিন্টার, স্ক্যানার, ক্যাশ কাউন্টার ও রেজিস্টার আলমারি', condition: 'উত্তম' },
-      { id: 'or-4', name: 'পরীক্ষা নিয়ন্ত্রণ ও স্টোর রুম', category: 'পরীক্ষা ও স্টোর রুম', building_name: 'ভবন-০২', floor: 'নিচতলা', room_no: '১০৪', area_sqft: 300, furniture_summary: 'স্টিল আলমারি, প্রশ্নপত্র ও খাতা সংরক্ষণ লকার', condition: 'ভালো' },
-      { id: 'or-5', name: 'মিলনায়তন ও সাংস্কৃতিক হলরুম', category: 'অডিটোরিয়াম / হল রুম', building_name: 'ভবন-০৪', floor: 'নিচতলা', room_no: '১১০', area_sqft: 1000, furniture_summary: 'মঞ্চ, সাউন্ড সিস্টেম ও ১৫০ জন বসার চেয়ার', condition: 'ব্যবহারযোগ্য' },
-      { id: 'or-6', name: 'নামাজ ও প্রার্থনা কক্ষ / স্কাউট ডেন', category: 'ধর্মীয় ও সহশিক্ষা কক্ষ', building_name: 'ভবন-০৩', floor: 'নিচতলা', room_no: '১০৮-এ', area_sqft: 320, furniture_summary: 'কার্পেট, জায়নামাজ, অজু ব্যবস্থা ও স্কাউট সরঞ্জাম', condition: 'ভালো' }
+      {
+        id: 'or-1', room_no: '১০০', name: 'প্রধান শিক্ষকের কক্ষ', length_ft: 20, width_ft: 18, area_sqft: 360,
+        category: 'প্রশাসনিক কক্ষ', building_name: 'ভবন-০১', floor: 'নিচতলা',
+        desk_count: 1, table_count: 2, shelf_count: 2, chair_count: 10, almirah_count: 3, cabinet_count: 2,
+        printer_count: 1, light_count: 4, fan_count: 2, computer_count: 1, has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ',
+        furniture_summary: 'অফিস টেবিল, চেয়ার, মিটিং সোফা, আলমারি, সিসিটিভি মনিটর ও কম্পিউটার', condition: 'উত্তম'
+      },
+      {
+        id: 'or-2', room_no: '১০১-এ', name: 'সহকারী প্রধান শিক্ষকের কক্ষ', length_ft: 16, width_ft: 15, area_sqft: 240,
+        category: 'প্রশাসনিক কক্ষ', building_name: 'ভবন-০১', floor: 'নিচতলা',
+        desk_count: 1, table_count: 1, shelf_count: 2, chair_count: 6, almirah_count: 2, cabinet_count: 1,
+        printer_count: 1, light_count: 2, fan_count: 2, computer_count: 1, has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ',
+        furniture_summary: 'টেবিল, চেয়ার, আলমারি ও একাডেমিক ফাইল র‍্যাক', condition: 'উত্তম'
+      },
+      {
+        id: 'or-3', room_no: '১০২-এ', name: 'অফিস ও হিসাব কক্ষ (ফ্রন্ট ডেস্ক)', length_ft: 20, width_ft: 20, area_sqft: 400,
+        category: 'অফিস কক্ষ', building_name: 'ভবন-০১', floor: 'নিচতলা',
+        desk_count: 2, table_count: 3, shelf_count: 3, chair_count: 8, almirah_count: 4, cabinet_count: 2,
+        printer_count: 2, light_count: 4, fan_count: 3, computer_count: 2, has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ',
+        furniture_summary: 'কম্পিউটার, প্রিন্টার, স্ক্যানার, ক্যাশ কাউন্টার ও রেজিস্টার আলমারি', condition: 'উত্তম'
+      },
+      {
+        id: 'or-4', room_no: '১০৪', name: 'পরীক্ষা নিয়ন্ত্রণ ও স্টোর রুম', length_ft: 20, width_ft: 15, area_sqft: 300,
+        category: 'পরীক্ষা ও স্টোর রুম', building_name: 'ভবন-০২', floor: 'নিচতলা',
+        desk_count: 1, table_count: 2, shelf_count: 4, chair_count: 6, almirah_count: 4, cabinet_count: 2,
+        printer_count: 1, light_count: 3, fan_count: 2, computer_count: 1, has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ',
+        furniture_summary: 'স্টিল আলমারি, প্রশ্নপত্র ও খাতা সংরক্ষণ লকার', condition: 'ভালো'
+      },
+      {
+        id: 'or-5', room_no: '১১০', name: 'মিলনায়তন ও সাংস্কৃতিক হলরুম', length_ft: 40, width_ft: 25, area_sqft: 1000,
+        category: 'অডিটোরিয়াম / হল রুম', building_name: 'ভবন-০৪', floor: 'নিচতলা',
+        desk_count: 2, table_count: 4, shelf_count: 1, chair_count: 150, almirah_count: 1, cabinet_count: 1,
+        printer_count: 0, light_count: 10, fan_count: 8, computer_count: 1, has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ',
+        furniture_summary: 'মঞ্চ, সাউন্ড সিস্টেম ও ১৫০ জন বসার চেয়ার', condition: 'ব্যবহারযোগ্য'
+      },
+      {
+        id: 'or-6', room_no: '১০৮-এ', name: 'নামাজ ও প্রার্থনা কক্ষ / স্কাউট ডেন', length_ft: 20, width_ft: 16, area_sqft: 320,
+        category: 'ধর্মীয় ও সহশিক্ষা কক্ষ', building_name: 'ভবন-০৩', floor: 'নিচতলা',
+        desk_count: 0, table_count: 1, shelf_count: 2, chair_count: 4, almirah_count: 2, cabinet_count: 1,
+        printer_count: 0, light_count: 3, fan_count: 2, computer_count: 0, has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ',
+        furniture_summary: 'কার্পেট, জায়নামাজ, অজু ব্যবস্থা ও স্কাউট সরঞ্জাম', condition: 'ভালো'
+      }
     ]
   }
 };
@@ -573,14 +791,19 @@ export function getStoredInstitutionData() {
       // Ensure EMIS building_details structure exists while preserving user edits & empty tables
       const defBld = DEFAULT_INSTITUTION_DATA.building_details;
       const savedBld = (parsed.building_details && typeof parsed.building_details === 'object') ? parsed.building_details : {};
+      const mergeRowsWithTemplate = (savedRows, defRows) => {
+        if (!Array.isArray(savedRows)) return JSON.parse(JSON.stringify(defRows));
+        const sample = defRows[0] || {};
+        return savedRows.map((row, idx) => ({ ...(defRows[idx] || sample), ...row }));
+      };
       merged.building_details = {
-        buildings: Array.isArray(savedBld.buildings) ? savedBld.buildings : JSON.parse(JSON.stringify(defBld.buildings)),
-        classrooms: Array.isArray(savedBld.classrooms) ? savedBld.classrooms : JSON.parse(JSON.stringify(defBld.classrooms)),
-        science_labs: Array.isArray(savedBld.science_labs) ? savedBld.science_labs : JSON.parse(JSON.stringify(defBld.science_labs)),
-        library_rooms: Array.isArray(savedBld.library_rooms) ? savedBld.library_rooms : JSON.parse(JSON.stringify(defBld.library_rooms)),
-        computer_labs: Array.isArray(savedBld.computer_labs) ? savedBld.computer_labs : JSON.parse(JSON.stringify(defBld.computer_labs)),
-        common_rooms: Array.isArray(savedBld.common_rooms) ? savedBld.common_rooms : JSON.parse(JSON.stringify(defBld.common_rooms)),
-        other_rooms: Array.isArray(savedBld.other_rooms) ? savedBld.other_rooms : JSON.parse(JSON.stringify(defBld.other_rooms))
+        buildings: mergeRowsWithTemplate(savedBld.buildings, defBld.buildings),
+        classrooms: mergeRowsWithTemplate(savedBld.classrooms, defBld.classrooms),
+        science_labs: mergeRowsWithTemplate(savedBld.science_labs, defBld.science_labs),
+        library_rooms: mergeRowsWithTemplate(savedBld.library_rooms, defBld.library_rooms),
+        computer_labs: mergeRowsWithTemplate(savedBld.computer_labs, defBld.computer_labs),
+        common_rooms: mergeRowsWithTemplate(savedBld.common_rooms, defBld.common_rooms),
+        other_rooms: mergeRowsWithTemplate(savedBld.other_rooms, defBld.other_rooms)
       };
 
       return applyLivePersonCountsToInstitutionData(merged);

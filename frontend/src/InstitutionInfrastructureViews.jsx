@@ -7,6 +7,11 @@ export const toBn = (val) => {
   return String(val).replace(/\d/g, d => BN_DIGITS[Number(d)] ?? d);
 };
 
+const toBnDecimal = (val) => {
+  const n = toNum(val);
+  return toBn(n.toFixed(2));
+};
+
 const toNum = (v) => {
   if (v === null || v === undefined || v === '') return 0;
   const en = String(v).replace(/[০-৯]/g, d => String(BN_DIGITS.indexOf(d))).replace(/[^0-9.]/g, '');
@@ -37,9 +42,9 @@ const BUILDING_TABS = [
   { key: 'other_rooms', label: 'অন্যান্য রুম', icon: '🚪' }
 ];
 
-/**
- * Generates A4 school-pad print view for any EMIS section report.
- */
+const YES_NO = ['হ্যাঁ', 'না'];
+const YES_NO_NA = ['হ্যাঁ', 'না', 'প্রযোজ্য নয়'];
+
 function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) {
   const win = window.open('', '_blank');
   if (!win) {
@@ -53,24 +58,23 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
   <meta charset="UTF-8" />
   <title>${escHtml(reportTitle)}</title>
   <style>
-    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 12mm; }
-    body { font-family: 'SolaimanLipi', 'Kalpurush', 'Noto Sans Bengali', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 12.5px; }
+    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 11mm; }
+    body { font-family: 'SolaimanLipi', 'Kalpurush', 'Noto Sans Bengali', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 12px; }
     ${SCHOOL_PAD_STYLES}
-    .report-badge { text-align: center; margin: 10px 0 4px; }
-    .report-badge span { display: inline-block; background: #ecfdf5; border: 1.5px solid #047857; color: #065f46; padding: 5px 18px; border-radius: 20px; font-weight: 800; font-size: 14px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .report-sub { text-align: center; color: #475569; font-size: 12px; margin-bottom: 10px; }
-    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-    .kpi-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 10px; background: #f8fafc; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .kpi-box b { display: block; font-size: 14px; color: #065f46; }
-    .kpi-box small { font-size: 11px; color: #475569; font-weight: 700; }
-    .sec-title { font-size: 13.5px; font-weight: 800; color: #065f46; margin: 12px 0 6px; border-left: 4px solid #047857; padding-left: 8px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 12px; page-break-inside: auto; }
-    th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left; vertical-align: top; font-size: 11.5px; }
+    .report-badge { text-align: center; margin: 9px 0 4px; }
+    .report-badge span { display: inline-block; background: #ecfdf5; border: 1.5px solid #047857; color: #065f46; padding: 4px 16px; border-radius: 20px; font-weight: 800; font-size: 13.5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .report-sub { text-align: center; color: #475569; font-size: 11.5px; margin-bottom: 10px; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+    .kpi-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 9px; background: #f8fafc; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .kpi-box b { display: block; font-size: 13.5px; color: #065f46; }
+    .kpi-box small { font-size: 10.5px; color: #475569; font-weight: 700; }
+    .sec-title { font-size: 13px; font-weight: 800; color: #065f46; margin: 11px 0 5px; border-left: 4px solid #047857; padding-left: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; page-break-inside: auto; }
+    th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; vertical-align: top; font-size: 11px; }
     th { background: #ecfdf5; color: #065f46; font-weight: 800; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     tr { page-break-inside: avoid; }
-    .sign-footer { display: flex; justify-content: space-between; margin-top: 34px; padding: 0 18px; page-break-inside: avoid; }
-    .sign-col { text-align: center; min-width: 170px; border-top: 1px solid #334155; padding-top: 5px; font-weight: 700; font-size: 12px; }
-    .print-note { margin-top: 8px; font-size: 11px; color: #64748b; text-align: right; }
+    .sign-footer { display: flex; justify-content: space-between; margin-top: 30px; padding: 0 18px; page-break-inside: avoid; }
+    .sign-col { text-align: center; min-width: 170px; border-top: 1px solid #334155; padding-top: 5px; font-weight: 700; font-size: 11.5px; }
   </style>
 </head>
 <body>
@@ -127,27 +131,47 @@ function StatCard({ label, value, accent = '#047857', bg = '#ecfdf5', border = '
   return (
     <div style={{ background: bg, border: `1px solid ${border}`, borderLeft: `4px solid ${accent}`, borderRadius: '8px', padding: '10px 12px' }}>
       <div style={{ fontSize: '11.5px', color: '#475569', fontWeight: 700, marginBottom: '2px' }}>{label}</div>
-      <div style={{ fontSize: '16px', fontWeight: 900, color: accent }}>{value}</div>
+      <div style={{ fontSize: '15.5px', fontWeight: 900, color: accent }}>{value}</div>
     </div>
   );
 }
 
-const inputStyle = { width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', boxSizing: 'border-box' };
+const inputStyle = { width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', boxSizing: 'border-box', background: '#fff' };
+const readonlyInputStyle = { ...inputStyle, background: '#e2e8f0', fontWeight: 800, color: '#0f172a', cursor: 'default' };
 const labelStyle = { display: 'block', fontSize: '11.5px', fontWeight: 700, color: '#334155', marginBottom: '3px' };
-const tableStyle = { width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' };
-const thStyle = { background: '#ecfdf5', color: '#065f46', padding: '8px 10px', border: '1px solid #cbd5e1', textAlign: 'left', fontWeight: 800, fontSize: '12px' };
-const tdStyle = { padding: '8px 10px', border: '1px solid #e2e8f0', verticalAlign: 'top', color: '#1e293b' };
+const sectionHeadingStyle = { margin: '0 0 10px', color: '#b45309', fontSize: '13.5px', fontWeight: 800, borderBottom: '2px solid #cbd5e1', paddingBottom: '5px' };
+const tableStyle = { width: '100%', borderCollapse: 'collapse', fontSize: '12px' };
+const thStyle = { background: '#ecfdf5', color: '#065f46', padding: '7px 9px', border: '1px solid #cbd5e1', textAlign: 'left', fontWeight: 800, fontSize: '11.5px' };
+const tdStyle = { padding: '7px 9px', border: '1px solid #e2e8f0', verticalAlign: 'top', color: '#1e293b' };
 
 function computeLandTotals(land = {}) {
+  const purchased = toNum(land.purchased_decimal);
+  const govt = toNum(land.govt_received_decimal);
+  const waqf = toNum(land.waqf_donated_decimal);
+  const otherOwn = toNum(land.ownership_other_decimal);
+  const ownershipTotal = purchased + govt + waqf + otherOwn;
+
   const bld = toNum(land.building_campus_decimal);
-  const play = toNum(land.playground_decimal);
-  const pond = toNum(land.pond_decimal);
-  const garden = toNum(land.garden_decimal);
+  const teacherRes = toNum(land.teacher_residential_decimal);
   const hostel = toNum(land.hostel_residential_decimal);
-  const other = toNum(land.fallow_other_decimal);
-  const totalDecimal = bld + play + pond + garden + hostel + other;
+  const play = toNum(land.playground_decimal);
+  const arable = toNum(land.arable_land_decimal);
+  const garden = toNum(land.garden_decimal);
+  const pond = toNum(land.pond_decimal);
+  const unused = toNum(land.unused_decimal);
+  const fallow = toNum(land.fallow_other_decimal);
+  const usageTotal = bld + teacherRes + hostel + play + arable + garden + pond + unused + fallow;
+
+  const totalDecimal = usageTotal > 0 ? usageTotal : ownershipTotal;
   const totalAcres = (totalDecimal / 100).toFixed(2);
-  return { totalDecimal, totalAcres, bld, play, pond, garden, hostel, other };
+  return {
+    purchased, govt, waqf, otherOwn, ownershipTotal,
+    akhanda: toNum(land.main_campus_akhanda_decimal),
+    occupied: toNum(land.total_occupied_decimal),
+    dispossessed: toNum(land.total_dispossessed_decimal),
+    bld, teacherRes, hostel, play, arable, garden, pond, unused, fallow, usageTotal,
+    totalDecimal, totalAcres
+  };
 }
 
 function computeSanitationTotals(san = {}) {
@@ -165,41 +189,62 @@ function computeSanitationTotals(san = {}) {
   return { totalToilets, totalUsable };
 }
 
-// ---------------------------------------------------------------------------
-// Schema Definitions for All 7 EMIS BuildingDetail Tabs (Zero Code Duplication)
-// ---------------------------------------------------------------------------
+// ===========================================================================
+// EMIS BuildingDetail Schemas — Covers 100% of Screenshots 2 through 8
+// ===========================================================================
 const BUILDING_TAB_CONFIGS = {
   buildings: {
     listKey: 'buildings',
-    title: 'ভবনের বিস্তারিত তথ্য (EMIS Building Detail)',
+    title: '১২. ভবনের বিস্তারিত তথ্য (EMIS Building Detail)',
     addLabel: '+ নতুন ভবন যুক্ত করুন',
     columns: [
-      { key: 'code', label: 'ভবন কোড/নং' },
-      { key: 'name', label: 'ভবনের নাম ও বিবরণ' },
+      { key: 'code', label: 'ভবন নম্বর ও নাম', render: (r) => `${r.code || '—'} — ${r.name || ''}` },
+      { key: 'ownership', label: 'মালিকানা' },
       { key: 'type', label: 'ভবনের ধরন' },
-      { key: 'built_year', label: 'নির্মাণ সন' },
-      { key: 'agency', label: 'নির্মাণ সংস্থা' },
-      { key: 'floors_display', label: 'তলা (বর্তমান/ফাউন্ডেশন)', render: (r) => `${toBn(r.current_floors)} তলা (ফাউ: ${toBn(r.foundation_floors)})` },
-      { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', render: (r) => `${toBn(r.area_sqft)} বর্গফুট` },
-      { key: 'total_rooms', label: 'মোট কক্ষ', render: (r) => `${toBn(r.total_rooms)} টি` },
-      { key: 'ramp_access', label: 'র‍্যাম্প সুবিধা' },
-      { key: 'condition', label: 'বর্তমান অবস্থা' }
+      { key: 'built_year', label: 'নির্মাণ বছর' },
+      { key: 'floors_display', label: 'তলা (মোট / ফাউন্ডেশন)', render: (r) => `${toBn(r.current_floors)} তলা (ফাউ: ${toBn(r.foundation_floors)})` },
+      { key: 'area_sqft', label: 'ভূমির আয়তন (বর্গফুট)', render: (r) => `${toBn(r.area_sqft)} বর্গফুট` },
+      { key: 'agency', label: 'অর্থায়নের উৎস' },
+      { key: 'well_maintained', label: 'রক্ষণাবেক্ষণ ও RAMP', render: (r) => `রক্ষ: ${r.well_maintained || '—'} • RAMP: ${r.ramp_access || '—'}` },
+      { key: 'floor_constructions', label: 'তলা নির্মাণ', render: (r) => `${toBn((r.floor_constructions || []).length)} টি ধাপ` },
+      { key: 'condition', label: 'ভবনের অবস্থা' }
     ],
     fields: [
-      { key: 'code', label: 'ভবন নম্বর/কোড', placeholder: 'যেমন: ভবন-০৫' },
-      { key: 'name', label: 'ভবনের নাম', placeholder: 'যেমন: উত্তর পাশের একাডেমিক ভবন' },
+      { key: 'code', label: 'ভবন নম্বর', placeholder: 'যেমন: ভবন-০১', required: true },
+      { key: 'name', label: 'ভবন নাম', placeholder: 'যেমন: মূল একাডেমিক ভবন', required: true },
+      { key: 'ownership', label: 'মালিকানা', type: 'select', options: ['প্রতিষ্ঠানের নিজস্ব', 'সরকারি', 'ভাড়াকৃত', 'দানকৃত / ট্রাস্ট', 'অন্যান্য'] },
+      { key: 'foundation_floors', label: 'বিল্ডিং ফাউন্ডেশন (তলা)', type: 'number' },
+      { key: 'well_maintained', label: 'ভালভাবে রক্ষণাবেক্ষণ আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'area_sqft', label: 'ভবনের ভূমির আয়তন (বর্গফুট)', type: 'number' },
+      { key: 'current_floors', label: 'মোট তলার সংখ্যা', type: 'number' },
+      { key: 'built_year', label: 'ভবন নির্মাণের বছর', placeholder: 'যেমন: ২০২২' },
       { key: 'type', label: 'ভবনের ধরন', type: 'select', options: ['পাকা (RCC)', 'আধা-পাকা', 'কাঁচা / টিনশেড'] },
-      { key: 'built_year', label: 'নির্মাণ সন', placeholder: 'যেমন: ২০২২' },
-      { key: 'agency', label: 'নির্মাণকারী সংস্থা', placeholder: 'যেমন: শিক্ষা প্রকৌশল অধিদপ্তর (EED)' },
-      { key: 'foundation_floors', label: 'ফাউন্ডেশন (তলা)', type: 'number' },
-      { key: 'current_floors', label: 'বর্তমান তলা সংখ্যা', type: 'number' },
-      { key: 'area_sqft', label: 'মোট আয়তন (বর্গফুট)', type: 'number' },
+      { key: 'condition', label: 'ভবনের অবস্থা', type: 'select', options: ['অতি উত্তম', 'ভালো / ব্যবহারযোগ্য', 'ব্যবহারযোগ্য', 'মেরামতযোগ্য', 'জরাজীর্ণ / ঝুঁকিপূর্ণ'] },
+      { key: 'agency', label: 'অর্থায়নের উৎস', type: 'select', options: ['শিক্ষা প্রকৌশল অধিদপ্তর (EED)', 'সরকারি প্রকল্প (EED)', 'তথ্য ও যোগাযোগ প্রযুক্তি অধিদপ্তর / EED', 'এলজিইডি (LGED)', 'বিদ্যালয় নিজস্ব তহবিল', 'দাতা / স্থানীয় অনুদান'] },
+      { key: 'ramp_access', label: 'RAMP আছে কিনা?', type: 'select', options: YES_NO },
       { key: 'total_rooms', label: 'মোট কক্ষ সংখ্যা', type: 'number' },
-      { key: 'ramp_access', label: 'র‍্যাম্প (প্রতিবন্ধী প্রবেশপথ)', type: 'select', options: ['আছে', 'নেই'] },
-      { key: 'condition', label: 'বর্তমান অবস্থা', type: 'select', options: ['অতি উত্তম', 'ভালো / ব্যবহারযোগ্য', 'ব্যবহারযোগ্য', 'মেরামতযোগ্য', 'জরাজীর্ণ / ঝুঁকিপূর্ণ'] },
-      { key: 'remarks', label: 'মন্তব্য / ব্যবহার', placeholder: 'ভবনটির মূল ব্যবহার লিখুন' }
+      { key: 'remarks', label: 'মন্তব্য / ব্যবহার', placeholder: 'ভবনটির মূল ব্যবহার' },
+      { key: 'images', label: 'বিল্ডিং ছবি (সর্বোচ্চ ৫টি, প্রতিটি < ৩০০ KB)', type: 'images', fullWidth: true },
+      {
+        key: 'floor_constructions',
+        label: '১২। খ) তলা নির্মাণের তথ্য (ভবনটির তলা নির্মাণের বছর, তলার নং, ব্যয় ও উৎস)',
+        type: 'subtable',
+        addBtnLabel: '+ ভবনটির তলা নির্মাণের তথ্য',
+        fullWidth: true,
+        subColumns: [
+          { key: 'year', label: 'তলা নির্মাণের বছর', placeholder: 'যেমন: ২০১৯' },
+          { key: 'floor_range', label: 'তলার নং [from - to]', placeholder: 'যেমন: ১ - ৩ তলা' },
+          { key: 'cost', label: 'নির্মাণ ব্যয় (টাকায়)', type: 'number', placeholder: 'টাকা' },
+          { key: 'funding_source', label: 'অর্থায়নের উৎস', placeholder: 'EED / নিজস্ব' },
+          { key: 'construction_type', label: 'তলা নির্মাণের ধরন', type: 'select', options: ['পাকা (RCC)', 'আধা-পাকা', 'কাঁচা / টিনশেড'] }
+        ]
+      }
     ],
-    defaultItem: { code: '', name: '', type: 'পাকা (RCC)', built_year: '২০২৬', agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', foundation_floors: 2, current_floors: 1, area_sqft: 2000, total_rooms: 4, ramp_access: 'আছে', condition: 'ভালো / ব্যবহারযোগ্য', remarks: '' },
+    defaultItem: {
+      code: '', name: '', ownership: 'প্রতিষ্ঠানের নিজস্ব', foundation_floors: 2, well_maintained: 'হ্যাঁ',
+      area_sqft: 2000, current_floors: 1, built_year: '২০২৬', type: 'পাকা (RCC)', condition: 'ভালো / ব্যবহারযোগ্য',
+      agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', ramp_access: 'হ্যাঁ', total_rooms: 4, remarks: '', images: [], floor_constructions: []
+    },
     summarize: (rows) => [
       { label: 'মোট ভবন সংখ্যা', value: `${toBn(rows.length)} টি` },
       { label: 'পাকা (RCC) ভবন', value: `${toBn(rows.filter(r => String(r.type || '').includes('পাকা') && !String(r.type || '').includes('আধা')).length)} টি`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
@@ -207,222 +252,391 @@ const BUILDING_TAB_CONFIGS = {
       { label: 'সর্বমোট কক্ষ', value: `${toBn(rows.reduce((s, r) => s + toNum(r.total_rooms), 0))} টি`, accent: '#b45309', bg: '#fffbeb', border: '#fde68a' }
     ]
   },
+
   classrooms: {
     listKey: 'classrooms',
-    title: 'শ্রেণিকক্ষের বিস্তারিত তথ্য (Classrooms)',
+    title: 'শ্রেণিকক্ষের বর্ণনা (EMIS Classrooms)',
     addLabel: '+ নতুন শ্রেণিকক্ষ যুক্ত করুন',
     columns: [
-      { key: 'room_no', label: 'কক্ষ নং' },
-      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => `${r.building_name || '—'} (${r.floor || '—'})` },
-      { key: 'assigned_class', label: 'নির্ধারিত শ্রেণি/শাখা' },
-      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ ও ক্ষেত্রফল', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
-      { key: 'seat_capacity', label: 'আসন ও বেঞ্চ', render: (r) => `${toBn(r.seat_capacity)} জন (${toBn(r.bench_pairs)} জোড়া বেঞ্চ)` },
-      { key: 'multimedia', label: 'মাল্টিমিডিয়া' },
-      { key: 'fans_lights', label: 'ফ্যান ও লাইট' },
-      { key: 'condition', label: 'অবস্থা' }
+      { key: 'room_no', label: 'কক্ষ নম্বর' },
+      { key: 'room_name', label: 'শ্রেণিকক্ষের নাম ও শ্রেণি/শাখা', render: (r) => `${r.room_name || r.assigned_class || '—'}${Array.isArray(r.class_sections) && r.class_sections.length ? ' [' + r.class_sections.map(cs => `${cs.class_name}${cs.section_name ? '-' + cs.section_name : ''}`).join(', ') + ']' : ''}` },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
+      { key: 'furniture', label: 'টেবিল/চেয়ার/বোর্ড', render: (r) => `টে: ${toBn(r.table_count)}, চে: ${toBn(r.chair_count)}, বো: ${toBn(r.board_count)}` },
+      { key: 'fixtures', label: 'ফ্যান/লাইট/এসি', render: (r) => `ফ্যা: ${toBn(r.fan_count)}, লা: ${toBn(r.light_count)}, AC: ${toBn(r.ac_count)}` },
+      { key: 'openings', label: 'জানালা/দরজা/ভেন্টি:', render: (r) => `জা: ${toBn(r.window_count)}, দ: ${toBn(r.door_count)}, ভে: ${toBn(r.ventilator_count)}` },
+      { key: 'facilities', label: 'CCTV / মাল্টি / বিদ্যুৎ / ঝুড়ি', render: (r) => `CCTV:${r.has_cctv || '—'} • ম:${r.multimedia || '—'} • বি:${r.has_electricity || '—'} • ঝু:${r.has_dustbin || '—'}` },
+      { key: 'benches', label: 'বেঞ্চ তথ্য', render: (r) => Array.isArray(r.benches) && r.benches.length ? r.benches.map(b => `${toBn(b.pairs)} জোড়া (${toBn(b.length_ft)} ফু.)`).join(', ') : `${toBn(r.bench_pairs)} জোড়া` }
     ],
     fields: [
-      { key: 'building_name', label: 'ভবনের নাম', placeholder: 'যেমন: ভবন-০২ (নতুন একাডেমিক)' },
-      { key: 'floor', label: 'তলা', type: 'select', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা', '৫ম তলা'] },
-      { key: 'room_no', label: 'কক্ষ নম্বর', placeholder: 'যেমন: ১০৩' },
-      { key: 'assigned_class', label: 'নির্ধারিত শ্রেণি ও শাখা', placeholder: 'যেমন: ৬ষ্ঠ শ্রেণি (ক)' },
+      { key: 'room_no', label: 'কক্ষ নম্বর', placeholder: 'যেমন: ১০১', required: true },
       { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
       { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'ক্ষেত্রফল (বর্গফুট)', type: 'number' },
+      { key: 'room_name', label: 'শ্রেণিকক্ষের নাম', placeholder: 'যেমন: ৬ষ্ঠ শ্রেণির কক্ষ' },
+      { key: 'building_name', label: 'ভবনের নাম', placeholder: 'ভবন-০২' },
+      { key: 'floor', label: 'তলা', type: 'select', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা', '৫ম তলা'] },
+      { key: 'ac_count', label: 'এসি সংখ্যা', type: 'number' },
+      { key: 'table_count', label: 'টেবিল সংখ্যা', type: 'number' },
+      { key: 'chair_count', label: 'চেয়ার সংখ্যা', type: 'number' },
+      { key: 'board_count', label: 'বোর্ড সংখ্যা', type: 'number' },
+      { key: 'fan_count', label: 'ফ্যানের সংখ্যা', type: 'number' },
+      { key: 'light_count', label: 'লাইট সংখ্যা', type: 'number' },
+      { key: 'window_count', label: 'জানালার সংখ্যা', type: 'number' },
+      { key: 'door_count', label: 'দরজার সংখ্যা', type: 'number' },
+      { key: 'ventilator_count', label: 'ভেন্টিলেটর সংখ্যা', type: 'number' },
+      { key: 'has_cctv', label: 'সিসি ক্যামেরা আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'multimedia', label: 'মাল্টিমিডিয়া ক্লাস কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_electricity', label: 'বিদ্যুৎ আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'partition_type', label: 'পার্টিশনের ধরন', type: 'select', options: ['পাকা ইটের দেয়াল', 'আধা-পাকা পার্টিশন', 'কাঠ / প্লাইবোর্ড', 'টিন / বাঁশ', 'পার্টিশন নেই'] },
+      { key: 'board_types', label: 'বোর্ডের ধরন', type: 'multicheck', options: ['Black board - ব্ল্যাক বোর্ড', 'Smart board - স্মার্ট বোর্ড', 'White board - হোয়াইট বোর্ড'], fullWidth: true },
       { key: 'seat_capacity', label: 'আসন ধারণক্ষমতা', type: 'number' },
-      { key: 'bench_pairs', label: 'হাই-লো বেঞ্চ (জোড়া)', type: 'number' },
-      { key: 'multimedia', label: 'মাল্টিমিডিয়া / প্রজেক্টর', type: 'select', options: ['হ্যাঁ', 'না'] },
-      { key: 'fans_lights', label: 'ফ্যান ও লাইট সংখ্যা', placeholder: 'যেমন: ৪টি ফ্যান, ৪টি লাইট' },
-      { key: 'condition', label: 'কক্ষের অবস্থা', type: 'select', options: ['উত্তম', 'ভালো', 'মেরামত প্রয়োজন', 'জরাজীর্ণ'] }
+      { key: 'condition', label: 'কক্ষের অবস্থা', type: 'select', options: ['উত্তম', 'ভালো', 'মেরামত প্রয়োজন', 'জরাজীর্ণ'] },
+      {
+        key: 'class_sections',
+        label: 'শ্রেণি/শাখা (বিল্ডিং ক্লাস / সেকশন অনুযায়ী কক্ষ)',
+        type: 'subtable',
+        addBtnLabel: '+ বিল্ডিং ক্লাস / সেকশন অনুযায়ী কক্ষ',
+        fullWidth: true,
+        subColumns: [
+          { key: 'class_name', label: 'শ্রেণি', placeholder: 'যেমন: ৬ষ্ঠ শ্রেণি' },
+          { key: 'section_name', label: 'শাখা', placeholder: 'যেমন: ক / বিজ্ঞান / সাধারণ' }
+        ]
+      },
+      {
+        key: 'benches',
+        label: 'বেঞ্চ তথ্য',
+        type: 'subtable',
+        addBtnLabel: '+ বেঞ্চ তথ্য',
+        fullWidth: true,
+        subColumns: [
+          { key: 'pairs', label: 'বেঞ্চ সংখ্যা (জোড়া)', type: 'number', placeholder: 'যেমন: ২৫' },
+          { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number', placeholder: 'যেমন: ৫' }
+        ]
+      }
     ],
-    defaultItem: { building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: 'নিচতলা', room_no: '', assigned_class: '', length_ft: 28, width_ft: 22, area_sqft: 616, seat_capacity: 55, bench_pairs: 24, multimedia: 'না', fans_lights: '৪টি ফ্যান, ৪টি লাইট', condition: 'ভালো' },
+    defaultItem: {
+      room_no: '', length_ft: 28, width_ft: 22, area_sqft: 616, room_name: '', building_name: 'ভবন-০২', floor: 'নিচতলা',
+      assigned_class: '', ac_count: 0, table_count: 1, chair_count: 1, board_count: 1, fan_count: 4, light_count: 4,
+      window_count: 4, door_count: 2, ventilator_count: 4, has_cctv: 'হ্যাঁ', multimedia: 'না', has_electricity: 'হ্যাঁ',
+      has_dustbin: 'হ্যাঁ', partition_type: 'পাকা ইটের দেয়াল', board_types: ['White board - হোয়াইট বোর্ড'],
+      class_sections: [], benches: [{ id: 'bn-new', pairs: 24, length_ft: 5 }], seat_capacity: 55, bench_pairs: 24, condition: 'ভালো'
+    },
     summarize: (rows) => [
       { label: 'মোট শ্রেণিকক্ষ', value: `${toBn(rows.length)} টি` },
       { label: 'মোট আসন ক্ষমতা', value: `${toBn(rows.reduce((s, r) => s + toNum(r.seat_capacity), 0))} জন`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-      { label: 'মাল্টিমিডিয়া শ্রেণিকক্ষ', value: `${toBn(rows.filter(r => r.multimedia === 'হ্যাঁ').length)} টি`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+      { label: 'মাল্টিমিডিয়া ও CCTV', value: `${toBn(rows.filter(r => r.multimedia === 'হ্যাঁ').length)} মাল্টি / ${toBn(rows.filter(r => r.has_cctv === 'হ্যাঁ').length)} CCTV`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
       { label: 'মোট আয়তন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.area_sqft), 0))} বর্গফুট`, accent: '#b45309', bg: '#fffbeb', border: '#fde68a' }
     ]
   },
+
   science_labs: {
     listKey: 'science_labs',
-    title: 'বিজ্ঞানাগারের বিস্তারিত তথ্য (Science Lab)',
+    title: 'বিজ্ঞানাগারের বিস্তারিত তথ্য (EMIS Science Lab)',
     addLabel: '+ নতুন বিজ্ঞানাগার যুক্ত করুন',
     columns: [
-      { key: 'name', label: 'বিজ্ঞানাগারের নাম' },
-      { key: 'loc', label: 'ভবন ও কক্ষ নং', render: (r) => `${r.building_name || '—'} • কক্ষ ${r.room_no || '—'} (${r.floor || ''})` },
-      { key: 'area_sqft', label: 'আয়তন ও আসন', render: (r) => `${toBn(r.area_sqft)} ব.ফু. • ${toBn(r.capacity)} জন` },
-      { key: 'subjects', label: 'ব্যবহৃত বিষয়সমূহ' },
-      { key: 'equipment_status', label: 'যন্ত্রপাতি ও উপকরণ' },
-      { key: 'water_gas', label: 'পানি ও গ্যাস সুবিধা' },
-      { key: 'incharge', label: 'দায়িত্বপ্রাপ্ত শিক্ষক' },
-      { key: 'condition', label: 'অবস্থা' }
+      { key: 'room_no', label: 'কক্ষ নম্বর' },
+      { key: 'lab_type', label: 'বিজ্ঞানাগারের ধরন' },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
+      { key: 'fixtures', label: 'ফ্যান ও লাইট সংখ্যা', render: (r) => `ফ্যান: ${toBn(r.fan_count)}, লাইট: ${toBn(r.light_count)}` },
+      { key: 'has_electricity', label: 'বিদ্যুৎ' },
+      { key: 'has_equipment', label: 'বিজ্ঞানাগারের উপকরণ' },
+      { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি' },
+      { key: 'incharge', label: 'দায়িত্বপ্রাপ্ত শিক্ষক ও অবস্থা', render: (r) => `${r.incharge || '—'} (${r.condition || '—'})` }
     ],
     fields: [
-      { key: 'name', label: 'বিজ্ঞানাগারের নাম', placeholder: 'যেমন: রসায়ন / জীববিজ্ঞান ল্যাব' },
+      { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
+      { key: 'lab_type', label: 'বিজ্ঞানাগারের ধরন', type: 'select', options: ['সমন্বিত বিজ্ঞানাগার (পদার্থ, রসায়ন ও জীববিজ্ঞান)', 'পদার্থবিজ্ঞান ল্যাব', 'রসায়ন ল্যাব', 'জীববিজ্ঞান ল্যাব', 'সাধারণ বিজ্ঞান ল্যাব'] },
+      { key: 'name', label: 'ল্যাবের নাম', placeholder: 'যেমন: কেন্দ্রীয় সমন্বিত বিজ্ঞানাগার' },
       { key: 'building_name', label: 'ভবনের নাম' },
       { key: 'floor', label: 'তলা', type: 'select', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
-      { key: 'room_no', label: 'কক্ষ নং' },
+      { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
+      { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
-      { key: 'capacity', label: 'একত্রে শিক্ষার্থী আসন', type: 'number' },
-      { key: 'subjects', label: 'বিষয়সমূহ', placeholder: 'পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান' },
-      { key: 'equipment_status', label: 'যন্ত্রপাতি ও রাসায়নিক দ্রব্যের অবস্থা' },
-      { key: 'water_gas', label: 'পানি, বেসিন ও গ্যাস/বার্নার সংযোগ' },
+      { key: 'fan_count', label: 'ফ্যানের সংখ্যা', type: 'number' },
+      { key: 'light_count', label: 'লাইট সংখ্যা', type: 'number' },
+      { key: 'has_electricity', label: 'বিদ্যুৎ আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_equipment', label: 'বিজ্ঞানাগারের উপকরণ আছে কিনা?', type: 'select', options: ['হ্যাঁ (পর্যাপ্ত)', 'হ্যাঁ (আংশিক)', 'না'] },
+      { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'capacity', label: 'শিক্ষার্থী ধারণক্ষমতা', type: 'number' },
+      { key: 'subjects', label: 'ব্যবহৃত বিষয়সমূহ' },
+      { key: 'equipment_status', label: 'যন্ত্রপাতি ও রাসায়নিক দ্রব্যের বিবরণ' },
+      { key: 'water_gas', label: 'পানি, বেসিন ও গ্যাস সংযোগ' },
       { key: 'incharge', label: 'দায়িত্বপ্রাপ্ত শিক্ষক' },
       { key: 'condition', label: 'বর্তমান অবস্থা', type: 'select', options: ['উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] }
     ],
-    defaultItem: { name: '', building_name: 'ভবন-০৩ (বিজ্ঞান ও ল্যাব ভবন)', floor: 'নিচতলা', room_no: '', area_sqft: 600, capacity: 35, subjects: 'পদার্থ, রসায়ন ও জীববিজ্ঞান', equipment_status: 'পর্যাপ্ত', water_gas: 'পানি ও বেসিন সংযুক্ত', incharge: '', condition: 'উত্তম' },
+    defaultItem: {
+      room_no: '', lab_type: 'সমন্বিত বিজ্ঞানাগার (পদার্থ, রসায়ন ও জীববিজ্ঞান)', name: '', building_name: 'ভবন-০৩', floor: 'নিচতলা',
+      length_ft: 30, width_ft: 24, area_sqft: 720, fan_count: 6, light_count: 6, has_electricity: 'হ্যাঁ', has_equipment: 'হ্যাঁ (পর্যাপ্ত)',
+      has_dustbin: 'হ্যাঁ', capacity: 40, subjects: 'পদার্থ, রসায়ন ও জীববিজ্ঞান', equipment_status: 'পর্যাপ্ত', water_gas: 'পানি ও বেসিন সংযুক্ত', incharge: '', condition: 'উত্তম'
+    },
     summarize: (rows) => [
       { label: 'মোট বিজ্ঞানাগার', value: `${toBn(rows.length)} টি` },
       { label: 'মোট শিক্ষার্থী আসন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.capacity), 0))} জন`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-      { label: 'মোট আয়তন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.area_sqft), 0))} বর্গফুট`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
-      { label: 'উত্তম / সচল ল্যাব', value: `${toBn(rows.filter(r => r.condition !== 'মেরামত প্রয়োজন').length)} টি`, accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' }
+      { label: 'ফ্যান ও লাইট', value: `${toBn(rows.reduce((s, r) => s + toNum(r.fan_count), 0))} ফ্যান / ${toBn(rows.reduce((s, r) => s + toNum(r.light_count), 0))} লাইট`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+      { label: 'উপকরণ সম্পন্ন', value: `${toBn(rows.filter(r => String(r.has_equipment || '').includes('হ্যাঁ')).length)} টি`, accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' }
     ]
   },
+
   library_rooms: {
     listKey: 'library_rooms',
-    title: 'গ্রন্থাগার কক্ষের বিস্তারিত তথ্য (Library Room)',
+    title: '১২.(ঙ) ও ১৩.ক) গ্রন্থাগারের রুমের বর্ণনা ও বই সম্পর্কিত তথ্য',
     addLabel: '+ গ্রন্থাগার কক্ষ যুক্ত করুন',
     columns: [
-      { key: 'name', label: 'গ্রন্থাগার কক্ষের নাম' },
-      { key: 'loc', label: 'ভবন ও কক্ষ নং', render: (r) => `${r.building_name || '—'} • কক্ষ ${r.room_no || '—'} (${r.floor || ''})` },
-      { key: 'area_sqft', label: 'আয়তন ও আসন', render: (r) => `${toBn(r.area_sqft)} ব.ফু. • ${toBn(r.seat_capacity)} আসন` },
-      { key: 'shelves', label: 'বুকশেলফ ও বই', render: (r) => `${toBn(r.bookshelves_count)}টি শেলফ • ${toBn(r.total_books)} বই` },
-      { key: 'digital_catalog', label: 'ডিজিটাল ক্যাটালগ' },
-      { key: 'incharge', label: 'গ্রন্থাগারিক / শিক্ষক' },
-      { key: 'condition', label: 'অবস্থা' }
+      { key: 'room_no', label: 'কক্ষ নম্বর ও ধরন', render: (r) => `${r.room_no || '—'} (${r.room_type || '—'})` },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
+      { key: 'books', label: 'পাঠ্যবই ও সহায়ক বই', render: (r) => `পাঠ্য: ${toBn(r.textbooks_count)} • সহায়ক: ${toBn(r.reference_books_count)}` },
+      { key: 'furniture', label: 'টেবিল/চেয়ার/তাক', render: (r) => `টে:${toBn(r.reading_tables)}, চে:${toBn(r.chair_count)}, তাক:${toBn(r.bookshelves_count)}` },
+      { key: 'fixtures', label: 'লাইট ও ফ্যান', render: (r) => `লা:${toBn(r.light_count)}, ফ্যা:${toBn(r.fan_count)}, বি:${r.has_electricity || '—'}` },
+      { key: 'extras', label: 'মানচিত্র/গ্লোব/ইন্টারনেট/ঝুড়ি/ক্যাটালগ', render: (r) => `মান:${r.has_map || '—'} • গ্লো:${r.has_globe || '—'} • নেট:${r.has_internet || '—'} • ঝু:${r.has_dustbin || '—'} • ক্যা:${r.catalog_maintained || '—'}` },
+      { key: 'book_categories', label: 'বইয়ের ক্যাটাগরি ও বেঞ্চ', render: (r) => `${toBn((r.book_categories || []).length)} ধরন • ${toBn((r.benches || []).length)} বেঞ্চ সারি` }
     ],
     fields: [
-      { key: 'name', label: 'গ্রন্থাগার কক্ষের নাম' },
-      { key: 'building_name', label: 'ভবনের নাম' },
-      { key: 'floor', label: 'তলা', type: 'select', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
-      { key: 'room_no', label: 'কক্ষ নং' },
+      { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
+      { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
+      { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
-      { key: 'seat_capacity', label: 'পাঠক আসন সংখ্যা', type: 'number' },
-      { key: 'bookshelves_count', label: 'আলমারি / বুকশেলফ সংখ্যা', type: 'number' },
-      { key: 'reading_tables', label: 'রিডিং টেবিল সংখ্যা', type: 'number' },
-      { key: 'total_books', label: 'সংরক্ষিত মোট বই', type: 'number' },
-      { key: 'digital_catalog', label: 'ডিজিটাল ক্যাটালগ সুবিধা', type: 'select', options: ['হ্যাঁ (সফটওয়্যার সমন্বিত)', 'আংশিক', 'না'] },
+      { key: 'textbooks_count', label: 'পাঠ্যবইয়ের সংখ্যা', type: 'number' },
+      { key: 'reference_books_count', label: 'সহায়ক বইয়ের সংখ্যা', type: 'number' },
+      { key: 'light_count', label: 'লাইটের সংখ্যা', type: 'number' },
+      { key: 'fan_count', label: 'ফ্যানের সংখ্যা', type: 'number' },
+      { key: 'reading_tables', label: 'টেবিল সংখ্যা', type: 'number' },
+      { key: 'chair_count', label: 'চেয়ার সংখ্যা', type: 'number' },
+      { key: 'bookshelves_count', label: 'তাক সংখ্যা', type: 'number' },
+      { key: 'has_electricity', label: 'বিদ্যুৎ আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'room_type', label: 'রুমের ধরন', type: 'select', options: ['স্বতন্ত্র পাকা গ্রন্থাগার কক্ষ', 'আধা-পাকা গ্রন্থাগার কক্ষ', 'শ্রেণিকক্ষ সংলগ্ন লাইব্রেরি', 'কমন রুম/অফিস সংলগ্ন'], required: true },
+      { key: 'has_map', label: 'মানচিত্র আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_globe', label: 'গ্লোব আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_internet', label: 'ইন্টারনেট আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'catalog_maintained', label: 'ক্যাটালগ রক্ষণাবেক্ষণ করা হয়?', type: 'select', options: YES_NO },
       { key: 'incharge', label: 'দায়িত্বপ্রাপ্ত গ্রন্থাগারিক/শিক্ষক' },
-      { key: 'condition', label: 'কক্ষের অবস্থা', type: 'select', options: ['উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] }
+      { key: 'condition', label: 'কক্ষের অবস্থা', type: 'select', options: ['উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] },
+      {
+        key: 'book_categories',
+        label: '১৩.ক) গ্রন্থাগারে/প্রতিষ্ঠানে বই সম্পর্কিত তথ্য (সংখ্যা ও বইয়ের ধরন)',
+        type: 'subtable',
+        addBtnLabel: '+ বইয়ের তথ্য',
+        fullWidth: true,
+        subColumns: [
+          { key: 'count', label: 'বই সংখ্যা', type: 'number', placeholder: 'যেমন: ৫০০' },
+          { key: 'book_type', label: 'বইয়ের ধরন', placeholder: 'যেমন: পাঠ্যবই / সাহিত্য / বিজ্ঞান / ইতিহাস' }
+        ]
+      },
+      {
+        key: 'benches',
+        label: 'বেঞ্চ তথ্য',
+        type: 'subtable',
+        addBtnLabel: '+ বেঞ্চ তথ্য',
+        fullWidth: true,
+        subColumns: [
+          { key: 'pairs', label: 'বেঞ্চ সংখ্যা (জোড়া)', type: 'number', placeholder: 'যেমন: ৬' },
+          { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number', placeholder: 'যেমন: ৬' }
+        ]
+      }
     ],
-    defaultItem: { name: 'কেন্দ্রীয় গ্রন্থাগার কক্ষ', building_name: 'ভবন-০৩', floor: 'নিচতলা', room_no: '', area_sqft: 550, seat_capacity: 30, bookshelves_count: 10, reading_tables: 5, total_books: 3500, digital_catalog: 'হ্যাঁ (সফটওয়্যার সমন্বিত)', incharge: '', condition: 'উত্তম' },
+    defaultItem: {
+      room_no: '', name: 'কেন্দ্রীয় গ্রন্থাগার কক্ষ', building_name: 'ভবন-০৩', floor: 'নিচতলা',
+      length_ft: 30, width_ft: 20, area_sqft: 600, textbooks_count: 1000, reference_books_count: 2000,
+      light_count: 6, fan_count: 4, reading_tables: 6, chair_count: 30, bookshelves_count: 12,
+      has_electricity: 'হ্যাঁ', room_type: 'স্বতন্ত্র পাকা গ্রন্থাগার কক্ষ', has_map: 'হ্যাঁ', has_globe: 'হ্যাঁ',
+      has_internet: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', catalog_maintained: 'হ্যাঁ', incharge: '', condition: 'উত্তম',
+      book_categories: [], benches: []
+    },
     summarize: (rows) => [
       { label: 'মোট গ্রন্থাগার কক্ষ', value: `${toBn(rows.length)} টি` },
-      { label: 'মোট পাঠক আসন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.seat_capacity), 0))} জন`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-      { label: 'মোট বুকশেলফ', value: `${toBn(rows.reduce((s, r) => s + toNum(r.bookshelves_count), 0))} টি`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
-      { label: 'সংরক্ষিত বই', value: `${toBn(rows.reduce((s, r) => s + toNum(r.total_books), 0))} টি`, accent: '#b45309', bg: '#fffbeb', border: '#fde68a' }
+      { label: 'মোট পাঠ্যবই ও সহায়ক বই', value: `${toBn(rows.reduce((s, r) => s + toNum(r.textbooks_count) + toNum(r.reference_books_count), 0))} টি`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+      { label: 'মোট তাক / টেবিল / চেয়ার', value: `তাক ${toBn(rows.reduce((s, r) => s + toNum(r.bookshelves_count), 0))} • চেয়ার ${toBn(rows.reduce((s, r) => s + toNum(r.chair_count), 0))}`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+      { label: 'মানচিত্র / গ্লোব / ক্যাটালগ', value: `${toBn(rows.filter(r => r.catalog_maintained === 'হ্যাঁ').length)} টি ক্যাটালগযুক্ত`, accent: '#b45309', bg: '#fffbeb', border: '#fde68a' }
     ]
   },
+
   computer_labs: {
     listKey: 'computer_labs',
-    title: 'কম্পিউটার ল্যাবের বিস্তারিত তথ্য (Computer / ICT Lab)',
+    title: 'কম্পিউটার ল্যাবের বিবরণ (EMIS Computer Lab)',
     addLabel: '+ নতুন কম্পিউটার ল্যাব যুক্ত করুন',
     columns: [
-      { key: 'name', label: 'ল্যাবের নাম' },
-      { key: 'loc', label: 'ভবন ও কক্ষ নং', render: (r) => `${r.building_name || '—'} • কক্ষ ${r.room_no || '—'} (${r.floor || ''})` },
-      { key: 'area_sqft', label: 'আয়তন', render: (r) => `${toBn(r.area_sqft)} ব.ফু.` },
-      { key: 'pcs', label: 'ডেস্কটপ / ল্যাপটপ', render: (r) => `ডেস্কটপ: ${toBn(r.desktop_count)}, ল্যাপটপ: ${toBn(r.laptop_count)}` },
-      { key: 'status_pc', label: 'সচল / অকেজো', render: (r) => `সচল: ${toBn(r.active_devices)} | অকেজো: ${toBn(r.nonfunctional_devices)}` },
-      { key: 'peripherals', label: 'প্রজেক্টর ও প্রিন্টার', render: (r) => `প্রজেক্টর: ${toBn(r.projectors)}, প্রিন্টার: ${toBn(r.printers_scanners)}` },
-      { key: 'internet', label: 'ইন্টারনেট ও ব্যাকআপ', render: (r) => `${r.internet || '—'} • ${r.power_backup || ''}` },
-      { key: 'incharge', label: 'দায়িত্বপ্রাপ্ত শিক্ষক' },
-      { key: 'condition', label: 'অবস্থা' }
+      { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}` },
+      { key: 'lab_type', label: 'কম্পিউটার ল্যাবের ধরন' },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
+      { key: 'pcs', label: 'কম্পিউটার/ল্যাপটপ ও সচল', render: (r) => `ডে: ${toBn(r.desktop_count)} + ল্যা: ${toBn(r.laptop_count)} (সচল: ${toBn(r.active_devices)})` },
+      { key: 'devices', label: 'প্রিন্টার / IPS / মডেম', render: (r) => `প্রি: ${toBn(r.printers_count)}, IPS: ${toBn(r.ips_count)}, মডেম: ${toBn(r.modem_count)}` },
+      { key: 'furniture', label: 'চেয়ার/টেবিল/ডেস্ক/আলমারি/কেবিনেট/তাক', render: (r) => `চে:${toBn(r.chair_count)}, টে:${toBn(r.table_count)}, ডে:${toBn(r.desk_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}, তা:${toBn(r.shelf_count)}` },
+      { key: 'fixtures', label: 'বিদ্যুৎ/বোর্ড/লাইট/ফ্যান/ঝুড়ি', render: (r) => `বি:${r.has_electricity || '—'} • বো:${r.has_board || '—'} • লা:${toBn(r.light_count)} • ফ্যা:${toBn(r.fan_count)} • ঝু:${r.has_dustbin || '—'}` }
     ],
     fields: [
-      { key: 'name', label: 'কম্পিউটার ল্যাবের নাম', placeholder: 'যেমন: শেখ রাসেল ডিজিটাল ল্যাব' },
-      { key: 'building_name', label: 'ভবনের নাম' },
-      { key: 'floor', label: 'তলা', type: 'select', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
-      { key: 'room_no', label: 'কক্ষ নং' },
+      { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
+      { key: 'name', label: 'কক্ষের নাম', placeholder: 'যেমন: শেখ রাসেল ডিজিটাল ল্যাব', required: true },
+      { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
+      { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
+      { key: 'has_electricity', label: 'বিদ্যুৎ আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_board', label: 'বোর্ড সুবিধা আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'chair_count', label: 'চেয়ার সংখ্যা', type: 'number' },
+      { key: 'table_count', label: 'টেবিল সংখ্যা', type: 'number' },
+      { key: 'desk_count', label: 'ডেস্ক সংখ্যা', type: 'number' },
+      { key: 'shelf_count', label: 'তাক সংখ্যা', type: 'number' },
+      { key: 'almirah_count', label: 'আলমারি সংখ্যা', type: 'number' },
+      { key: 'cabinet_count', label: 'কেবিনেট সংখ্যা', type: 'number' },
       { key: 'desktop_count', label: 'ডেস্কটপ কম্পিউটার সংখ্যা', type: 'number' },
       { key: 'laptop_count', label: 'ল্যাপটপ সংখ্যা', type: 'number' },
-      { key: 'active_devices', label: 'সচল কম্পিউটার সংখ্যা', type: 'number' },
-      { key: 'nonfunctional_devices', label: 'অকেজো / মেরামতযোগ্য সংখ্যা', type: 'number' },
-      { key: 'projectors', label: 'প্রজেক্টর / স্মার্ট বোর্ড', type: 'number' },
-      { key: 'printers_scanners', label: 'প্রিন্টার ও স্ক্যানার', type: 'number' },
-      { key: 'internet', label: 'ইন্টারনেট ও ওয়াই-ফাই ব্যবস্থা' },
-      { key: 'power_backup', label: 'বিদ্যুৎ ব্যাকআপ (IPS/UPS/সোলার)' },
-      { key: 'ac_status', label: 'এসি (AC) অবস্থা' },
+      { key: 'active_devices', label: 'সচল কম্পিউটার/ল্যাপটপ', type: 'number' },
+      { key: 'printers_count', label: 'প্রিন্টার সংখ্যা', type: 'number' },
+      { key: 'ips_count', label: 'আইপিএস সংখ্যা', type: 'number' },
+      { key: 'modem_count', label: 'মডেম সংখ্যা', type: 'number' },
+      { key: 'light_count', label: 'লাইটের সংখ্যা', type: 'number' },
+      { key: 'fan_count', label: 'ফ্যানের সংখ্যা', type: 'number' },
+      { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'lab_type', label: 'কম্পিউটার ল্যাবের ধরন', type: 'select', options: ['শেখ রাসেল ডিজিটাল ল্যাব', 'সাধারণ কম্পিউটার ল্যাব', 'বিসিসি / মাল্টিমিডিয়া আইসিটি ল্যাব', 'অন্যান্য'], required: true },
       { key: 'incharge', label: 'দায়িত্বপ্রাপ্ত আইসিটি শিক্ষক' },
       { key: 'condition', label: 'বর্তমান অবস্থা', type: 'select', options: ['অতি উত্তম', 'উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] }
     ],
-    defaultItem: { name: 'আইসিটি ও কম্পিউটার ল্যাব', building_name: 'ভবন-০৩', floor: 'নিচতলা', room_no: '', area_sqft: 650, desktop_count: 15, laptop_count: 5, active_devices: 20, nonfunctional_devices: 0, projectors: 1, printers_scanners: 1, internet: 'ব্রডব্যান্ড ওয়াই-ফাই সচল', power_backup: 'আইপিএস ব্যাকআপ', ac_status: '২টি সচল', incharge: 'সিনিয়র শিক্ষক (আইসিটি)', condition: 'অতি উত্তম' },
+    defaultItem: {
+      room_no: '', name: 'আইসিটি ও কম্পিউটার ল্যাব', building_name: 'ভবন-০৩', floor: 'নিচতলা',
+      length_ft: 30, width_ft: 20, area_sqft: 600, has_electricity: 'হ্যাঁ', has_board: 'হ্যাঁ',
+      chair_count: 25, table_count: 12, desk_count: 10, shelf_count: 2, almirah_count: 2, cabinet_count: 1,
+      desktop_count: 15, laptop_count: 5, active_devices: 20, nonfunctional_devices: 0,
+      printers_count: 1, ips_count: 1, modem_count: 1, light_count: 6, fan_count: 5, has_dustbin: 'হ্যাঁ',
+      lab_type: 'শেখ রাসেল ডিজিটাল ল্যাব', incharge: 'সিনিয়র শিক্ষক (আইসিটি)', condition: 'উত্তম'
+    },
     summarize: (rows) => [
       { label: 'মোট কম্পিউটার ল্যাব', value: `${toBn(rows.length)} টি` },
-      { label: 'মোট কম্পিউটার ও ল্যাপটপ', value: `${toBn(rows.reduce((s, r) => s + toNum(r.desktop_count) + toNum(r.laptop_count), 0))} টি`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-      { label: 'সচল কম্পিউটার', value: `${toBn(rows.reduce((s, r) => s + toNum(r.active_devices), 0))} টি`, accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' },
-      { label: 'প্রজেক্টর ও প্রিন্টার', value: `${toBn(rows.reduce((s, r) => s + toNum(r.projectors) + toNum(r.printers_scanners), 0))} টি`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
+      { label: 'মোট কম্পিউটার/ল্যাপটপ', value: `${toBn(rows.reduce((s, r) => s + toNum(r.desktop_count) + toNum(r.laptop_count), 0))} টি (সচল ${toBn(rows.reduce((s, r) => s + toNum(r.active_devices), 0))})`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+      { label: 'প্রিন্টার / IPS / মডেম', value: `প্রি:${toBn(rows.reduce((s, r) => s + toNum(r.printers_count), 0))} • IPS:${toBn(rows.reduce((s, r) => s + toNum(r.ips_count), 0))} • মডেম:${toBn(rows.reduce((s, r) => s + toNum(r.modem_count), 0))}`, accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' },
+      { label: 'মোট আয়তন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.area_sqft), 0))} বর্গফুট`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
     ]
   },
+
   common_rooms: {
     listKey: 'common_rooms',
-    title: 'কমন রুমের বিস্তারিত তথ্য (Common Rooms)',
+    title: 'কমন রুমের বিবরণ (EMIS Common Rooms)',
     addLabel: '+ নতুন কমন রুম যুক্ত করুন',
     columns: [
-      { key: 'name', label: 'কমন রুমের নাম' },
-      { key: 'room_type', label: 'ধরন' },
-      { key: 'loc', label: 'ভবন ও কক্ষ নং', render: (r) => `${r.building_name || '—'} • কক্ষ ${r.room_no || '—'} (${r.floor || ''})` },
-      { key: 'area_sqft', label: 'আয়তন ও ধারণক্ষমতা', render: (r) => `${toBn(r.area_sqft)} ব.ফু. • ${toBn(r.capacity)} জন` },
-      { key: 'facilities', label: 'বিদ্যমান সুযোগ-সুবিধা ও আসবাবপত্র' },
-      { key: 'condition', label: 'অবস্থা' }
+      { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}` },
+      { key: 'room_type', label: 'কমন রুমের ধরন' },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
+      { key: 'furniture', label: 'ডেস্ক/টেবিল/চেয়ার/আলমারি/কেবিনেট/তাক', render: (r) => `ডে:${toBn(r.desk_count)}, টে:${toBn(r.table_count)}, চে:${toBn(r.chair_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}, তা:${toBn(r.shelf_count)}` },
+      { key: 'games', label: 'ইনডোর গেমস (ক্যারাম/TT/দাবা/লুডু)', render: (r) => `ক্যা:${toBn(r.carrom_count)}, TT:${toBn(r.tt_count)}, দা:${toBn(r.chess_count)}, লু:${toBn(r.ludo_count)}` },
+      { key: 'fixtures', label: 'বিদ্যুৎ/লাইট/ফ্যান/ঝুড়ি/ন্যাপকিন', render: (r) => `বি:${r.has_electricity || '—'} • লা:${toBn(r.light_count)} • ফ্যা:${toBn(r.fan_count)} • ঝু:${r.has_dustbin || '—'} • ন্যা:${r.sanitary_napkin_facility || '—'}` }
     ],
     fields: [
+      { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
       { key: 'name', label: 'কমন রুমের নাম', placeholder: 'যেমন: ছাত্রী কমন রুম' },
-      { key: 'room_type', label: 'ব্যবহারকারী ক্যাটাগরি', type: 'select', options: ['ছাত্রী কমন রুম', 'ছাত্র কমন রুম', 'শিক্ষক কমন রুম / মিলনায়তন'] },
-      { key: 'building_name', label: 'ভবনের নাম' },
-      { key: 'floor', label: 'তলা', type: 'select', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
-      { key: 'room_no', label: 'কক্ষ নং' },
+      { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
+      { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
-      { key: 'capacity', label: 'ধারণক্ষমতা (জন)', type: 'number' },
-      { key: 'facilities', label: 'সুযোগ-সুবিধা (আসবাব, ইনডোর গেমস, বিশুদ্ধ পানি)' },
-      { key: 'condition', label: 'অবস্থা', type: 'select', options: ['উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] }
+      { key: 'has_electricity', label: 'বিদ্যুৎ আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'room_type', label: 'কমন রুমের ধরন', type: 'select', options: ['ছাত্রী কমন রুম', 'ছাত্র কমন রুম', 'শিক্ষক কমন রুম', 'যৌথ কমন রুম'], required: true },
+      { key: 'desk_count', label: 'ডেস্ক সংখ্যা', type: 'number' },
+      { key: 'table_count', label: 'টেবিল সংখ্যা', type: 'number' },
+      { key: 'cabinet_count', label: 'কেবিনেট সংখ্যা', type: 'number' },
+      { key: 'almirah_count', label: 'আলমারি সংখ্যা', type: 'number' },
+      { key: 'carrom_count', label: 'ক্যারাম বোর্ড সেট সংখ্যা', type: 'number' },
+      { key: 'tt_count', label: 'টেবিল টেনিস সেট সংখ্যা', type: 'number' },
+      { key: 'chess_count', label: 'দাবা সেটের সংখ্যা', type: 'number' },
+      { key: 'ludo_count', label: 'লুডু সেটের সংখ্যা', type: 'number' },
+      { key: 'light_count', label: 'লাইটের সংখ্যা', type: 'number' },
+      { key: 'fan_count', label: 'ফ্যানের সংখ্যা', type: 'number' },
+      { key: 'chair_count', label: 'চেয়ার সংখ্যা', type: 'number' },
+      { key: 'shelf_count', label: 'তাক সংখ্যা', type: 'number' },
+      { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'sanitary_napkin_facility', label: 'স্যানিটারি ন্যাপকিনের সুবিধা আছে কিনা?', type: 'select', options: YES_NO_NA },
+      { key: 'condition', label: 'বর্তমান অবস্থা', type: 'select', options: ['উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] }
     ],
-    defaultItem: { name: '', room_type: 'ছাত্রী কমন রুম', building_name: 'ভবন-০৪', floor: 'নিচতলা', room_no: '', area_sqft: 400, capacity: 35, facilities: 'বসার বেঞ্চ, ইনডোর গেমস ও বিশুদ্ধ পানি', condition: 'ভালো' },
+    defaultItem: {
+      room_no: '', name: '', building_name: 'ভবন-০৪', floor: 'নিচতলা',
+      length_ft: 24, width_ft: 16, area_sqft: 384, has_electricity: 'হ্যাঁ', room_type: 'ছাত্রী কমন রুম',
+      desk_count: 4, table_count: 2, cabinet_count: 1, almirah_count: 1,
+      carrom_count: 1, tt_count: 0, chess_count: 2, ludo_count: 2,
+      light_count: 4, fan_count: 3, chair_count: 16, shelf_count: 1,
+      has_dustbin: 'হ্যাঁ', sanitary_napkin_facility: 'হ্যাঁ', capacity: 35, condition: 'ভালো'
+    },
     summarize: (rows) => [
       { label: 'মোট কমন রুম', value: `${toBn(rows.length)} টি` },
       { label: 'ছাত্রী কমন রুম', value: `${toBn(rows.filter(r => String(r.room_type || '').includes('ছাত্রী')).length)} টি`, accent: '#db2777', bg: '#fdf2f8', border: '#fbcfe8' },
-      { label: 'শিক্ষক মিলনায়তন', value: `${toBn(rows.filter(r => String(r.room_type || '').includes('শিক্ষক')).length)} টি`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-      { label: 'মোট ধারণক্ষমতা', value: `${toBn(rows.reduce((s, r) => s + toNum(r.capacity), 0))} জন`, accent: '#b45309', bg: '#fffbeb', border: '#fde68a' }
+      { label: 'ইনডোর গেমস সেট (মোট)', value: `${toBn(rows.reduce((s, r) => s + toNum(r.carrom_count) + toNum(r.tt_count) + toNum(r.chess_count) + toNum(r.ludo_count), 0))} সেট`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+      { label: 'ন্যাপকিন সুবিধাযুক্ত কক্ষ', value: `${toBn(rows.filter(r => r.sanitary_napkin_facility === 'হ্যাঁ').length)} টি`, accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' }
     ]
   },
+
   other_rooms: {
     listKey: 'other_rooms',
-    title: 'অন্যান্য কক্ষের বিস্তারিত তথ্য (Other Rooms)',
+    title: 'অন্যান্য রুমের তথ্য (EMIS Other Rooms)',
     addLabel: '+ নতুন কক্ষ যুক্ত করুন',
     columns: [
+      { key: 'room_no', label: 'কক্ষ নম্বর' },
       { key: 'name', label: 'কক্ষের নাম' },
-      { key: 'category', label: 'কক্ষের ধরন' },
-      { key: 'loc', label: 'ভবন ও কক্ষ নং', render: (r) => `${r.building_name || '—'} • কক্ষ ${r.room_no || '—'} (${r.floor || ''})` },
-      { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', render: (r) => `${toBn(r.area_sqft)} ব.ফু.` },
-      { key: 'furniture_summary', label: 'আসবাবপত্র ও সরঞ্জাম' },
-      { key: 'condition', label: 'অবস্থা' }
+      { key: 'category', label: 'রুমের ধরন' },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
+      { key: 'furniture', label: 'ডেস্ক/টেবিল/তাক/চেয়ার/আলমারি/কেবিনেট', render: (r) => `ডে:${toBn(r.desk_count)}, টে:${toBn(r.table_count)}, তা:${toBn(r.shelf_count)}, চে:${toBn(r.chair_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}` },
+      { key: 'it', label: 'কম্পিউটার ও প্রিন্টার', render: (r) => `কম্পি: ${toBn(r.computer_count)} • প্রি: ${toBn(r.printer_count)}` },
+      { key: 'fixtures', label: 'লাইট/ফ্যান/বিদ্যুৎ/ঝুড়ি', render: (r) => `লা:${toBn(r.light_count)}, ফ্যা:${toBn(r.fan_count)} • বি:${r.has_electricity || '—'} • ঝু:${r.has_dustbin || '—'}` }
     ],
     fields: [
-      { key: 'name', label: 'কক্ষের নাম', placeholder: 'যেমন: প্রধান শিক্ষকের কক্ষ / স্কাউট কক্ষ' },
-      { key: 'category', label: 'কক্ষের ক্যাটাগরি', type: 'select', options: ['প্রশাসনিক কক্ষ', 'অফিস কক্ষ', 'পরীক্ষা ও স্টোর রুম', 'অডিটোরিয়াম / হল রুম', 'ধর্মীয় ও সহশিক্ষা কক্ষ', 'চিকিৎসা / ফাস্ট এইড রুম', 'অন্যান্য'] },
-      { key: 'building_name', label: 'ভবনের নাম' },
-      { key: 'floor', label: 'তলা', type: 'select', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
-      { key: 'room_no', label: 'কক্ষ নং' },
+      { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
+      { key: 'name', label: 'কক্ষের নাম', placeholder: 'যেমন: প্রধান শিক্ষকের কক্ষ / অফিস কক্ষ', required: true },
+      { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
+      { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
-      { key: 'furniture_summary', label: 'আসবাবপত্র ও ব্যবহার্য সরঞ্জাম' },
-      { key: 'condition', label: 'অবস্থা', type: 'select', options: ['উত্তম', 'ভালো', 'ব্যবহারযোগ্য', 'মেরামত প্রয়োজন'] }
+      { key: 'category', label: 'রুমের ধরন', type: 'select', options: ['প্রশাসনিক কক্ষ', 'অফিস কক্ষ', 'পরীক্ষা ও স্টোর রুম', 'অডিটোরিয়াম / হল রুম', 'ধর্মীয় ও সহশিক্ষা কক্ষ', 'চিকিৎসা / ফাস্ট এইড রুম', 'অন্যান্য'], required: true },
+      { key: 'desk_count', label: 'ডেস্ক সংখ্যা', type: 'number' },
+      { key: 'table_count', label: 'টেবিল সংখ্যা', type: 'number' },
+      { key: 'shelf_count', label: 'তাক সংখ্যা', type: 'number' },
+      { key: 'chair_count', label: 'চেয়ার সংখ্যা', type: 'number' },
+      { key: 'almirah_count', label: 'আলমারি সংখ্যা', type: 'number' },
+      { key: 'cabinet_count', label: 'কেবিনেট সংখ্যা', type: 'number' },
+      { key: 'printer_count', label: 'প্রিন্টার সংখ্যা', type: 'number' },
+      { key: 'light_count', label: 'লাইটের সংখ্যা', type: 'number' },
+      { key: 'fan_count', label: 'ফ্যানের সংখ্যা', type: 'number' },
+      { key: 'computer_count', label: 'কম্পিউটার সংখ্যা', type: 'number' },
+      { key: 'has_electricity', label: 'বিদ্যুৎ আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'condition', label: 'বর্তমান অবস্থা', type: 'select', options: ['উত্তম', 'ভালো', 'ব্যবহারযোগ্য', 'মেরামত প্রয়োজন'] }
     ],
-    defaultItem: { name: '', category: 'প্রশাসনিক কক্ষ', building_name: 'ভবন-০১', floor: 'নিচতলা', room_no: '', area_sqft: 300, furniture_summary: 'অফিস টেবিল, চেয়ার ও আলমারি', condition: 'ভালো' },
+    defaultItem: {
+      room_no: '', name: '', length_ft: 20, width_ft: 15, area_sqft: 300, category: 'প্রশাসনিক কক্ষ',
+      building_name: 'ভবন-০১', floor: 'নিচতলা', desk_count: 1, table_count: 1, shelf_count: 1, chair_count: 5,
+      almirah_count: 2, cabinet_count: 1, printer_count: 0, light_count: 3, fan_count: 2, computer_count: 0,
+      has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', condition: 'ভালো'
+    },
     summarize: (rows) => [
       { label: 'মোট অন্যান্য কক্ষ', value: `${toBn(rows.length)} টি` },
-      { label: 'প্রশাসনিক ও অফিস', value: `${toBn(rows.filter(r => String(r.category || '').includes('প্রশাসনিক') || String(r.category || '').includes('অফিস')).length)} টি`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-      { label: 'সহশিক্ষা ও অডিটোরিয়াম', value: `${toBn(rows.filter(r => String(r.category || '').includes('অডিটোরিয়াম') || String(r.category || '').includes('সহশিক্ষা')).length)} টি`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+      { label: 'মোট কম্পিউটার ও প্রিন্টার', value: `কম্পি ${toBn(rows.reduce((s, r) => s + toNum(r.computer_count), 0))} • প্রি ${toBn(rows.reduce((s, r) => s + toNum(r.printer_count), 0))}`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+      { label: 'মোট চেয়ার ও টেবিল', value: `চেয়ার ${toBn(rows.reduce((s, r) => s + toNum(r.chair_count), 0))} • টেবিল ${toBn(rows.reduce((s, r) => s + toNum(r.table_count), 0))}`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
       { label: 'মোট আয়তন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.area_sqft), 0))} বর্গফুট`, accent: '#b45309', bg: '#fffbeb', border: '#fde68a' }
     ]
   }
 };
 
-function renderTablePrintHtml(cfg, rows) {
+function renderRowExtraDetailHtml(tabKey, r) {
+  const blocks = [];
+  if (tabKey === 'buildings') {
+    const fcs = Array.isArray(r.floor_constructions) ? r.floor_constructions : [];
+    if (fcs.length) {
+      blocks.push(`<div style="margin-top:4px;font-size:10.5px;"><b>তলা নির্মাণ:</b> ${fcs.map(fc => `${escHtml(fc.floor_range || '')} (${escHtml(fc.year || '')}, ব্যয় ${toBn(fc.cost || 0)}/-, ${escHtml(fc.funding_source || '')}, ${escHtml(fc.construction_type || '')})`).join(' | ')}</div>`);
+    }
+  }
+  if (tabKey === 'classrooms') {
+    if (Array.isArray(r.board_types) && r.board_types.length) {
+      blocks.push(`<div style="font-size:10.5px;"><b>বোর্ডের ধরন:</b> ${escHtml(r.board_types.join(', '))} • <b>পার্টিশন:</b> ${escHtml(r.partition_type || '—')}</div>`);
+    }
+  }
+  if (tabKey === 'library_rooms') {
+    const bcs = Array.isArray(r.book_categories) ? r.book_categories : [];
+    if (bcs.length) {
+      blocks.push(`<div style="font-size:10.5px;"><b>বইয়ের বিবরণ:</b> ${bcs.map(bc => `${escHtml(bc.book_type)}: ${toBn(bc.count)}টি`).join(' | ')}</div>`);
+    }
+  }
+  return blocks.join('');
+}
+
+function renderTablePrintHtml(cfg, rows, tabKey = '') {
   const ths = cfg.columns.map(c => `<th>${escHtml(c.label)}</th>`).join('');
   const trs = rows.map((r, i) => {
-    const tds = cfg.columns.map(c => {
+    const tds = cfg.columns.map((c, idx) => {
       const v = c.render ? c.render(r) : (r[c.key] ?? '—');
-      return `<td>${escHtml(v)}</td>`;
+      const extra = idx === 1 ? renderRowExtraDetailHtml(tabKey, r) : '';
+      return `<td>${escHtml(v)}${extra}</td>`;
     }).join('');
     return `<tr><td style="text-align:center;">${toBn(i + 1)}</td>${tds}</tr>`;
   }).join('');
@@ -430,7 +644,7 @@ function renderTablePrintHtml(cfg, rows) {
   return `
     <div class="kpi-row">${sums}</div>
     <table>
-      <thead><tr><th style="width:40px;text-align:center;">ক্রম</th>${ths}</tr></thead>
+      <thead><tr><th style="width:36px;text-align:center;">ক্রম</th>${ths}</tr></thead>
       <tbody>${trs || `<tr><td colspan="${cfg.columns.length + 1}" style="text-align:center;color:#64748b;">কোনো তথ্য যুক্ত করা হয়নি</td></tr>`}</tbody>
     </table>
   `;
@@ -449,51 +663,73 @@ function buildInfrastructurePrintHtml(infra) {
 
   return `
     <div class="kpi-row">
-      <div class="kpi-box"><b>${toBn(landT.totalDecimal)} শতক (${toBn(landT.totalAcres)} একর)</b><small>মোট ভূমির পরিমাণ</small></div>
+      <div class="kpi-box"><b>${toBnDecimal(landT.ownershipTotal)} শতাংশ</b><small>শিক্ষাপ্রতিষ্ঠানের মোট ভূমি</small></div>
+      <div class="kpi-box"><b>${toBnDecimal(landT.usageTotal)} শতাংশ (${toBn(landT.totalAcres)} একর)</b><small>ব্যবহারভিত্তিক মোট ভূমি</small></div>
       <div class="kpi-box"><b>${toBn(sanT.totalToilets)} টি (সচল ${toBn(sanT.totalUsable)})</b><small>মোট শৌচাগার</small></div>
       <div class="kpi-box"><b>${toBn(blocks.length)} টি</b><small>ওয়াশ ব্লক সংখ্যা</small></div>
-      <div class="kpi-box"><b>${toBn(san.water_active_taps || 0)} টি ট্যাপ / ${toBn(san.water_deep_tubewell || 0)} গভীর নলকূপ</b><small>পানীয় জলের ব্যবস্থা</small></div>
     </div>
 
-    <div class="sec-title">১. ভূমির বিবরণ (Land Information)</div>
+    <div class="sec-title">১০.(ক) প্রতিষ্ঠানটির জমির ধরন, পরিমাণ ও মালিকানা (শতাংশ)</div>
     <table>
       <tbody>
-        <tr><th>মৌজার নাম ও জে.এল. নং</th><td>${escHtml(land.mouza_name || '—')} (জে.এল: ${escHtml(land.jl_no || '—')})</td><th>মালিকানার ধরন</th><td>${escHtml(land.ownership_type || '—')}</td></tr>
+        <tr><th>ক্রয়সূত্রে</th><td>${toBnDecimal(landT.purchased)} শতাংশ</td><th>সরকার থেকে প্রাপ্ত</th><td>${toBnDecimal(landT.govt)} শতাংশ</td><th>ওয়াকফ ও দানসূত্রে</th><td>${toBnDecimal(landT.waqf)} শতাংশ</td></tr>
+        <tr><th>অন্যান্য</th><td>${toBnDecimal(landT.otherOwn)} শতাংশ</td><th>শিক্ষাপ্রতিষ্ঠানের মোট ভূমি</th><td colspan="3"><b>${toBnDecimal(landT.ownershipTotal)} শতাংশ</b></td></tr>
+      </tbody>
+    </table>
+
+    <div class="sec-title">১০.(খ) প্রতিষ্ঠানের জমির পরিমাণ (শতাংশ)</div>
+    <table>
+      <tbody>
+        <tr><th>মূল ভবন সংলগ্ন (অখন্ড)</th><td>${toBnDecimal(landT.akhanda)} শতাংশ</td><th>মোট দখল</th><td><b>${toBnDecimal(landT.occupied)} শতাংশ</b></td><th>মোট বেদখল</th><td>${toBnDecimal(landT.dispossessed)} শতাংশ</td></tr>
+      </tbody>
+    </table>
+
+    <div class="sec-title">১১. জমির ব্যবহার ও পরিমাণ (শতাংশ)</div>
+    <table>
+      <tbody>
+        <tr><th>শিক্ষাপ্রতিষ্ঠানের ভবনসমূহ</th><td>${toBnDecimal(landT.bld)}</td><th>শিক্ষক আবাসিক ভবন</th><td>${toBnDecimal(landT.teacherRes)}</td><th>ছাত্রাবাস</th><td>${toBnDecimal(landT.hostel)}</td></tr>
+        <tr><th>খেলার মাঠ</th><td>${toBnDecimal(landT.play)}</td><th>আবাদযোগ্য জমি</th><td>${toBnDecimal(landT.arable)}</td><th>বাগান</th><td>${toBnDecimal(landT.garden)}</td></tr>
+        <tr><th>পুকুর</th><td>${toBnDecimal(landT.pond)}</td><th>অব্যবহৃত</th><td>${toBnDecimal(landT.unused)}</td><th>অন্যান্য</th><td>${toBnDecimal(landT.fallow)}</td></tr>
+        <tr><th>মোট (সর্বমোট)</th><td colspan="5"><b>${toBnDecimal(landT.usageTotal)} শতাংশ</b></td></tr>
+      </tbody>
+    </table>
+
+    <div class="sec-title">মৌজা, খতিয়ান ও দলিলের তথ্য</div>
+    <table>
+      <tbody>
+        <tr><th>মৌজার নাম ও জে.এল. নং</th><td>${escHtml(land.mouza_name || '—')} (${escHtml(land.jl_no || '—')})</td><th>নামজারি ও খাজনা</th><td>${escHtml(land.mutation_status || '—')} • ${escHtml(land.khajna_year || '—')}</td></tr>
         <tr><th>খতিয়ান নম্বর</th><td>${escHtml(land.khatian_no || '—')}</td><th>দাগ নম্বর</th><td>${escHtml(land.dag_no || '—')}</td></tr>
-        <tr><th>নামজারি ও খাজনা</th><td>${escHtml(land.mutation_status || '—')} • ${escHtml(land.khajna_year || '—')}</td><th>সীমানা প্রাচীর</th><td>${escHtml(land.boundary_wall || '—')}</td></tr>
-        <tr><th>ব্যবহারভিত্তিক ভূমি (শতক)</th><td colspan="3">ভবন ও প্রাঙ্গণ: <b>${toBn(landT.bld)}</b> • খেলার মাঠ: <b>${toBn(landT.play)}</b> • পুকুর: <b>${toBn(landT.pond)}</b> • বাগান: <b>${toBn(landT.garden)}</b> • আবাসিক: <b>${toBn(landT.hostel)}</b> • পতিত/অন্যান্য: <b>${toBn(landT.other)}</b> (সর্বমোট: <b>${toBn(landT.totalDecimal)} শতক</b>)</td></tr>
       </tbody>
     </table>
     ${deeds.length ? `
     <table>
-      <thead><tr><th>ক্রম</th><th>খতিয়ান নং</th><th>দাগ নং</th><th>দলিল নং ও তারিখ</th><th>জমি (শতক)</th><th>ব্যবহার ও দাতা/সূত্র</th></tr></thead>
-      <tbody>${deeds.map((d, i) => `<tr><td>${toBn(i + 1)}</td><td>${escHtml(d.khatian_no)}</td><td>${escHtml(d.dag_no)}</td><td>${escHtml(d.deed_no)} (${escHtml(d.deed_date)})</td><td>${toBn(d.area_decimal)} শতক</td><td>${escHtml(d.usage_type)} — ${escHtml(d.donor_or_source)}</td></tr>`).join('')}</tbody>
+      <thead><tr><th>ক্রম</th><th>খতিয়ান নং</th><th>দাগ নং</th><th>দলিল নং ও তারিখ</th><th>জমি (শতাংশ)</th><th>ব্যবহার ও দাতা/সূত্র</th></tr></thead>
+      <tbody>${deeds.map((d, i) => `<tr><td>${toBn(i + 1)}</td><td>${escHtml(d.khatian_no)}</td><td>${escHtml(d.dag_no)}</td><td>${escHtml(d.deed_no)} (${escHtml(d.deed_date)})</td><td>${toBnDecimal(d.area_decimal)}</td><td>${escHtml(d.usage_type)} — ${escHtml(d.donor_or_source)}</td></tr>`).join('')}</tbody>
     </table>` : ''}
 
-    <div class="sec-title">২. স্যানিটেশন / শৌচাগার ও পানীয় জল (Sanitation)</div>
+    <div class="sec-title">২. স্যানিটেশন / শৌচাগার ও পানীয় জল</div>
     <table>
       <thead><tr><th>ক্যাটাগরি</th><th>মোট সংখ্যা</th><th>ব্যবহারযোগ্য</th><th>অন্যান্য তথ্য</th></tr></thead>
       <tbody>
         <tr><td>ছাত্রদের শৌচাগার</td><td>${toBn(san.student_boys_total)}</td><td>${toBn(san.student_boys_usable)}</td><td>ধরন: ${escHtml(san.sanitation_type || '—')}</td></tr>
-        <tr><td>ছাত্রীদের পৃথক শৌচাগার</td><td>${toBn(san.student_girls_total)}</td><td>${toBn(san.student_girls_usable)}</td><td>ন্যাপকিন/হাইজিন ব্যবস্থা: ${escHtml(san.girls_hygiene_disposal || '—')}</td></tr>
+        <tr><td>ছাত্রীদের পৃথক শৌচাগার</td><td>${toBn(san.student_girls_total)}</td><td>${toBn(san.student_girls_usable)}</td><td>হাইজিন ব্যবস্থা: ${escHtml(san.girls_hygiene_disposal || '—')}</td></tr>
         <tr><td>শিক্ষক শৌচাগার (পুরুষ)</td><td>${toBn(san.teacher_male_total)}</td><td>${toBn(san.teacher_male_usable)}</td><td>পানির উৎস: ${escHtml(san.water_source || '—')}</td></tr>
         <tr><td>শিক্ষিকা শৌচাগার (মহিলা)</td><td>${toBn(san.teacher_female_total)}</td><td>${toBn(san.teacher_female_usable)}</td><td>গভীর নলকূপ: ${toBn(san.water_deep_tubewell)}টি, অগভীর: ${toBn(san.water_shallow_tubewell)}টি</td></tr>
         <tr><td>প্রতিবন্ধী বান্ধব শৌচাগার</td><td>${toBn(san.disabled_friendly_count)}</td><td>${toBn(san.disabled_friendly_count)}</td><td>আর্সেনিকমুক্ত: ${escHtml(san.arsenic_free || '—')}</td></tr>
       </tbody>
     </table>
 
-    <div class="sec-title">৩. ওয়াশ ব্লক (Wash Block)</div>
+    <div class="sec-title">৩. ওয়াশ ব্লক</div>
     <table>
-      <thead><tr><th>ক্রম</th><th>ওয়াশ ব্লকের নাম</th><th>ব্যবহারকারী</th><th>সাল ও সংস্থা</th><th>টয়লেট ও বেসিন/ট্যাপ</th><th>প্রতিবন্ধী ও MHM সুবিধা</th><th>অবস্থা</th></tr></thead>
-      <tbody>${blocks.map((b, i) => `<tr><td>${toBn(i + 1)}</td><td><b>${escHtml(b.name)}</b></td><td>${escHtml(b.category)}</td><td>${escHtml(b.built_year)} • ${escHtml(b.agency)}</td><td>টয়লেট: ${toBn(b.toilet_units)}টি, ট্যাপ: ${toBn(b.basin_taps)}টি</td><td>প্রতিবন্ধী: ${escHtml(b.disabled_friendly)} • MHM: ${escHtml(b.mhm_facility)}</td><td>${escHtml(b.condition)}</td></tr>`).join('') || '<tr><td colspan="7" style="text-align:center;">কোনো ওয়াশ ব্লক নেই</td></tr>'}</tbody>
+      <thead><tr><th>ক্রম</th><th>ওয়াশ ব্লকের নাম</th><th>ব্যবহারকারী</th><th>সাল ও সংস্থা</th><th>টয়লেট ও ট্যাপ</th><th>প্রতিবন্ধী ও MHM</th><th>অবস্থা</th></tr></thead>
+      <tbody>${blocks.map((b, i) => `<tr><td>${toBn(i + 1)}</td><td><b>${escHtml(b.name)}</b></td><td>${escHtml(b.category)}</td><td>${escHtml(b.built_year)} • ${escHtml(b.agency)}</td><td>${toBn(b.toilet_units)}টি • ${toBn(b.basin_taps)}টি</td><td>${escHtml(b.disabled_friendly)} • ${escHtml(b.mhm_facility)}</td><td>${escHtml(b.condition)}</td></tr>`).join('') || '<tr><td colspan="7" style="text-align:center;">কোনো ওয়াশ ব্লক নেই</td></tr>'}</tbody>
     </table>
 
-    <div class="sec-title">৪. অন্যান্য অবকাঠামোগত সুযোগ-সুবিধা (Others)</div>
+    <div class="sec-title">৪. অন্যান্য অবকাঠামোগত সুযোগ-সুবিধা</div>
     <table>
       <tbody>
         <tr><th>বিদ্যুৎ সংযোগ</th><td>${escHtml(oth.electricity || '—')}</td><th>ইন্টারনেট সংযোগ</th><td>${escHtml(oth.internet || '—')}</td></tr>
-        <tr><th>অগ্নিনির্বাপণ ও ফাস্ট এইড</th><td>অগ্নি-যন্ত্র: ${toBn(oth.fire_extinguisher_count)}টি, ফার্স্ট এইড: ${toBn(oth.first_aid_boxes)}টি</td><th>সিসিটিভি নিরাপত্তা</th><td>${toBn(oth.cctv_cameras)}টি সক্রিয় ক্যামেরা</td></tr>
-        <tr><th>সমাবেশ মাঠ ও শহিদ মিনার</th><td>${escHtml(oth.assembly_ground || '—')}</td><th>বাইসাইকেল শেড ও প্রার্থনা কক্ষ</th><td>শেড: ${escHtml(oth.cycle_shed || '—')} • প্রার্থনা কক্ষ: ${escHtml(oth.prayer_room || '—')}</td></tr>
+        <tr><th>অগ্নিনির্বাপণ ও ফাস্ট এইড</th><td>অগ্নি-যন্ত্র: ${toBn(oth.fire_extinguisher_count)}টি, ফার্স্ট এইড: ${toBn(oth.first_aid_boxes)}টি</td><th>সিসিটিভি নিরাপত্তা</th><td>${toBn(oth.cctv_cameras)}টি ক্যামেরা</td></tr>
         ${facList.map(f => `<tr><th>${escHtml(f.title)}</th><td colspan="3"><b>[${escHtml(f.status)}]</b> ${escHtml(f.detail)}</td></tr>`).join('')}
       </tbody>
     </table>
@@ -501,7 +737,7 @@ function buildInfrastructurePrintHtml(infra) {
 }
 
 // ===========================================================================
-// 1A. Public View: বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা (EMIS Building 4 Tabs)
+// 1A. Public View: বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা
 // ===========================================================================
 export function InfrastructurePublicView({ data }) {
   const [tab, setTab] = useState('land');
@@ -528,7 +764,7 @@ export function InfrastructurePublicView({ data }) {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginBottom: '14px' }}>
-        <StatCard label="মোট জমির পরিমাণ" value={`${toBn(landT.totalDecimal)} শতক (${toBn(landT.totalAcres)} একর)`} />
+        <StatCard label="শিক্ষাপ্রতিষ্ঠানের মোট ভূমি" value={`${toBnDecimal(landT.ownershipTotal)} শতাংশ (${toBn((landT.ownershipTotal / 100).toFixed(2))} একর)`} />
         <StatCard label="মোট শৌচাগার" value={`${toBn(sanT.totalToilets)} টি (সচল ${toBn(sanT.totalUsable)} টি)`} accent="#0284c7" bg="#f0f9ff" border="#bae6fd" />
         <StatCard label="ওয়াশ ব্লক" value={`${toBn(blocks.length)} টি`} accent="#7c3aed" bg="#f5f3ff" border="#ddd6fe" />
         <StatCard label="সিসিটিভি ও নিরাপত্তা" value={`${toBn(oth.cctv_cameras || 0)} টি ক্যামেরা`} accent="#b45309" bg="#fffbeb" border="#fde68a" />
@@ -538,51 +774,64 @@ export function InfrastructurePublicView({ data }) {
 
       {tab === 'land' && (
         <div style={{ display: 'grid', gap: '14px' }}>
-          <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
-            <h4 style={{ margin: '0 0 10px', color: '#065f46', fontSize: '14.5px' }}>🗺️ জমির মৌজা, খতিয়ান ও মালিকানা তথ্য</h4>
-            <div style={{ overflowX: 'auto' }}>
-              <table style={tableStyle}>
-                <tbody>
-                  <tr><th style={thStyle}>মৌজা ও জে.এল. নং</th><td style={tdStyle}>{land.mouza_name || '—'} (জে.এল: {land.jl_no || '—'})</td><th style={thStyle}>মালিকানার ধরন</th><td style={tdStyle}>{land.ownership_type || '—'}</td></tr>
-                  <tr><th style={thStyle}>খতিয়ান নম্বর</th><td style={tdStyle}>{land.khatian_no || '—'}</td><th style={thStyle}>দাগ নম্বর</th><td style={tdStyle}>{land.dag_no || '—'}</td></tr>
-                  <tr><th style={thStyle}>নামজারি (Mutation)</th><td style={tdStyle}>{land.mutation_status || '—'}</td><th style={thStyle}>খাজনা পরিশোধ</th><td style={tdStyle}>{land.khajna_year || '—'}</td></tr>
-                  <tr><th style={thStyle}>সীমানা প্রাচীর</th><td style={tdStyle} colSpan={3}>{land.boundary_wall || '—'}</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
+          {/* ১০.(ক) */}
           <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
-            <h4 style={{ margin: '0 0 10px', color: '#065f46', fontSize: '14.5px' }}>📊 জমির ব্যবহারভিত্তিক হিসাব (শতক ও একরে)</h4>
+            <h4 style={sectionHeadingStyle}>১০. (ক) প্রতিষ্ঠানটির জমির ধরন, পরিমাণ ও মালিকানা (শতাংশ)</h4>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '10px' }}>
-              <StatCard label="মূল ভবন ও প্রাঙ্গণ" value={`${toBn(landT.bld)} শতক`} />
-              <StatCard label="খেলার মাঠ" value={`${toBn(landT.play)} শতক`} accent="#0284c7" bg="#f0f9ff" border="#bae6fd" />
-              <StatCard label="পুকুর / জলাশয়" value={`${toBn(landT.pond)} শতক`} accent="#0d9488" bg="#f0fdfa" border="#99f6e4" />
-              <StatCard label="বাগান ও বৃক্ষরোপণ" value={`${toBn(landT.garden)} শতক`} accent="#16a34a" bg="#f0fdf4" border="#bbf7d0" />
-              <StatCard label="আবাসিক / ছাত্রাবাস" value={`${toBn(landT.hostel)} শতক`} accent="#7c3aed" bg="#f5f3ff" border="#ddd6fe" />
-              <StatCard label="পতিত / সম্প্রসারণযোগ্য" value={`${toBn(landT.other)} শতক`} accent="#b45309" bg="#fffbeb" border="#fde68a" />
+              <StatCard label="ক্রয়সূত্রে" value={`${toBnDecimal(landT.purchased)} শতাংশ`} />
+              <StatCard label="সরকার থেকে প্রাপ্ত" value={`${toBnDecimal(landT.govt)} শতাংশ`} accent="#0284c7" bg="#f0f9ff" border="#bae6fd" />
+              <StatCard label="ওয়াকফ ও দানসূত্রে" value={`${toBnDecimal(landT.waqf)} শতাংশ`} accent="#7c3aed" bg="#f5f3ff" border="#ddd6fe" />
+              <StatCard label="অন্যান্য" value={`${toBnDecimal(landT.otherOwn)} শতাংশ`} accent="#b45309" bg="#fffbeb" border="#fde68a" />
+              <StatCard label="শিক্ষাপ্রতিষ্ঠানের মোট ভূমি" value={`${toBnDecimal(landT.ownershipTotal)} শতাংশ`} accent="#065f46" bg="#dcfce7" border="#86efac" />
             </div>
           </div>
 
-          <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1', overflowX: 'auto' }}>
-            <h4 style={{ margin: '0 0 10px', color: '#065f46', fontSize: '14.5px' }}>📜 জমির দলিল ও খতিয়ানভিত্তিক তালিকা ({toBn((land.deeds || []).length)} টি)</h4>
+          {/* ১০.(খ) */}
+          <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={sectionHeadingStyle}>১০. (খ) প্রতিষ্ঠানের জমির পরিমাণ (শতাংশ)</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '10px' }}>
+              <StatCard label="মূল ভবন সংলগ্ন (অখন্ড)" value={`${toBnDecimal(landT.akhanda)} শতাংশ`} />
+              <StatCard label="মোট দখল" value={`${toBnDecimal(landT.occupied)} শতাংশ`} accent="#0284c7" bg="#f0f9ff" border="#bae6fd" />
+              <StatCard label="মোট বেদখল" value={`${toBnDecimal(landT.dispossessed)} শতাংশ`} accent={landT.dispossessed > 0 ? '#dc2626' : '#475569'} bg="#f8fafc" border="#cbd5e1" />
+            </div>
+          </div>
+
+          {/* ১১. */}
+          <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={sectionHeadingStyle}>১১. জমির ব্যবহার ও পরিমাণ (শতাংশ)</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '10px' }}>
+              <StatCard label="শিক্ষাপ্রতিষ্ঠানের ভবনসমূহ" value={`${toBnDecimal(landT.bld)}`} />
+              <StatCard label="শিক্ষক আবাসিক ভবন" value={`${toBnDecimal(landT.teacherRes)}`} accent="#475569" bg="#f8fafc" border="#cbd5e1" />
+              <StatCard label="ছাত্রাবাস" value={`${toBnDecimal(landT.hostel)}`} accent="#7c3aed" bg="#f5f3ff" border="#ddd6fe" />
+              <StatCard label="খেলার মাঠ" value={`${toBnDecimal(landT.play)}`} accent="#0284c7" bg="#f0f9ff" border="#bae6fd" />
+              <StatCard label="আবাদযোগ্য জমি" value={`${toBnDecimal(landT.arable)}`} accent="#15803d" bg="#f0fdf4" border="#bbf7d0" />
+              <StatCard label="বাগান" value={`${toBnDecimal(landT.garden)}`} accent="#16a34a" bg="#f0fdf4" border="#bbf7d0" />
+              <StatCard label="পুকুর" value={`${toBnDecimal(landT.pond)}`} accent="#0d9488" bg="#f0fdfa" border="#99f6e4" />
+              <StatCard label="অব্যবহৃত" value={`${toBnDecimal(landT.unused)}`} accent="#b45309" bg="#fffbeb" border="#fde68a" />
+              <StatCard label="অন্যান্য" value={`${toBnDecimal(landT.fallow)}`} accent="#475569" bg="#f8fafc" border="#cbd5e1" />
+              <StatCard label="মোট" value={`${toBnDecimal(landT.usageTotal)} শতাংশ`} accent="#065f46" bg="#dcfce7" border="#86efac" />
+            </div>
+          </div>
+
+          <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1', overflowX: 'auto' }}>
+            <h4 style={{ margin: '0 0 10px', color: '#065f46', fontSize: '14px' }}>🗺️ জমির মৌজা, খতিয়ান ও দলিলের তথ্য ({toBn((land.deeds || []).length)} টি)</h4>
+            <table style={{ ...tableStyle, marginBottom: '10px' }}>
+              <tbody>
+                <tr><th style={thStyle}>মৌজা ও জে.এল. নং</th><td style={tdStyle}>{land.mouza_name || '—'} (জে.এল: {land.jl_no || '—'})</td><th style={thStyle}>নামজারি ও খাজনা</th><td style={tdStyle}>{land.mutation_status || '—'} • {land.khajna_year || '—'}</td></tr>
+                <tr><th style={thStyle}>খতিয়ান নম্বর</th><td style={tdStyle}>{land.khatian_no || '—'}</td><th style={thStyle}>দাগ নম্বর</th><td style={tdStyle}>{land.dag_no || '—'}</td></tr>
+                <tr><th style={thStyle}>মালিকানা ও সীমানা প্রাচীর</th><td style={tdStyle} colSpan={3}>{land.ownership_type || '—'} • {land.boundary_wall || '—'}</td></tr>
+              </tbody>
+            </table>
             <table style={tableStyle}>
-              <thead>
-                <tr><th style={thStyle}>ক্রম</th><th style={thStyle}>খতিয়ান নং</th><th style={thStyle}>দাগ নং</th><th style={thStyle}>দলিল নং ও তারিখ</th><th style={thStyle}>পরিমাণ (শতক)</th><th style={thStyle}>ব্যবহারের ধরন</th><th style={thStyle}>দাতা / উৎস</th></tr>
-              </thead>
+              <thead><tr><th style={thStyle}>ক্রম</th><th style={thStyle}>খতিয়ান নং</th><th style={thStyle}>দাগ নং</th><th style={thStyle}>দলিল নং ও তারিখ</th><th style={thStyle}>পরিমাণ (শতাংশ)</th><th style={thStyle}>ব্যবহারের ধরন</th><th style={thStyle}>দাতা / উৎস</th></tr></thead>
               <tbody>
                 {(land.deeds || []).map((d, i) => (
                   <tr key={d.id || i}>
-                    <td style={tdStyle}>{toBn(i + 1)}</td>
-                    <td style={tdStyle}>{d.khatian_no}</td>
-                    <td style={tdStyle}>{d.dag_no}</td>
-                    <td style={tdStyle}>{d.deed_no} ({d.deed_date})</td>
-                    <td style={tdStyle}><b>{toBn(d.area_decimal)} শতক</b></td>
-                    <td style={tdStyle}>{d.usage_type}</td>
-                    <td style={tdStyle}>{d.donor_or_source}</td>
+                    <td style={tdStyle}>{toBn(i + 1)}</td><td style={tdStyle}>{d.khatian_no}</td><td style={tdStyle}>{d.dag_no}</td>
+                    <td style={tdStyle}>{d.deed_no} ({d.deed_date})</td><td style={tdStyle}><b>{toBnDecimal(d.area_decimal)}</b></td>
+                    <td style={tdStyle}>{d.usage_type}</td><td style={tdStyle}>{d.donor_or_source}</td>
                   </tr>
                 ))}
-                {!(land.deeds || []).length && <tr><td colSpan={7} style={{ ...tdStyle, textAlign: 'center', color: '#64748b' }}>কোনো দলিলের তথ্য যুক্ত নেই।</td></tr>}
               </tbody>
             </table>
           </div>
@@ -592,11 +841,9 @@ export function InfrastructurePublicView({ data }) {
       {tab === 'sanitation' && (
         <div style={{ display: 'grid', gap: '14px' }}>
           <div style={{ overflowX: 'auto', background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
-            <h4 style={{ margin: '0 0 10px', color: '#065f46', fontSize: '14.5px' }}>🚿 শৌচাগারের শ্রেণিভিত্তিক হিসাব (EMIS Sanitation)</h4>
+            <h4 style={{ margin: '0 0 10px', color: '#065f46', fontSize: '14px' }}>🚿 শৌচাগারের শ্রেণিভিত্তিক হিসাব</h4>
             <table style={tableStyle}>
-              <thead>
-                <tr><th style={thStyle}>ব্যবহারকারীর ধরন</th><th style={thStyle}>মোট শৌচাগার</th><th style={thStyle}>ব্যবহারযোগ্য (সচল)</th><th style={thStyle}>অকেজো / মেরামত প্রয়োজন</th></tr>
-              </thead>
+              <thead><tr><th style={thStyle}>ব্যবহারকারীর ধরন</th><th style={thStyle}>মোট শৌচাগার</th><th style={thStyle}>ব্যবহারযোগ্য (সচল)</th><th style={thStyle}>অকেজো / মেরামত প্রয়োজন</th></tr></thead>
               <tbody>
                 <tr><td style={tdStyle}><b>ছাত্রদের শৌচাগার</b></td><td style={tdStyle}>{toBn(san.student_boys_total)} টি</td><td style={tdStyle}>{toBn(san.student_boys_usable)} টি</td><td style={tdStyle}>{toBn(Math.max(0, toNum(san.student_boys_total) - toNum(san.student_boys_usable)))} টি</td></tr>
                 <tr><td style={tdStyle}><b>ছাত্রীদের পৃথক শৌচাগার</b></td><td style={tdStyle}>{toBn(san.student_girls_total)} টি</td><td style={tdStyle}>{toBn(san.student_girls_usable)} টি</td><td style={tdStyle}>{toBn(Math.max(0, toNum(san.student_girls_total) - toNum(san.student_girls_usable)))} টি</td></tr>
@@ -624,16 +871,13 @@ export function InfrastructurePublicView({ data }) {
           </div>
           <div style={{ overflowX: 'auto', background: '#ffffff', borderRadius: '10px', border: '1px solid #cbd5e1', padding: '12px' }}>
             <table style={tableStyle}>
-              <thead>
-                <tr><th style={thStyle}>ক্রম</th><th style={thStyle}>ওয়াশ ব্লকের নাম</th><th style={thStyle}>ক্যাটাগরি</th><th style={thStyle}>নির্মাণ সন ও সংস্থা</th><th style={thStyle}>তলা / টয়লেট / বেসিন-ট্যাপ</th><th style={thStyle}>প্রতিবন্ধী / MHM</th><th style={thStyle}>অবস্থা</th></tr>
-              </thead>
+              <thead><tr><th style={thStyle}>ক্রম</th><th style={thStyle}>ওয়াশ ব্লকের নাম</th><th style={thStyle}>ক্যাটাগরি</th><th style={thStyle}>নির্মাণ সন ও সংস্থা</th><th style={thStyle}>তলা / টয়লেট / বেসিন-ট্যাপ</th><th style={thStyle}>প্রতিবন্ধী / MHM</th><th style={thStyle}>অবস্থা</th></tr></thead>
               <tbody>
                 {blocks.map((b, i) => (
                   <tr key={b.id || i}>
                     <td style={tdStyle}>{toBn(i + 1)}</td>
                     <td style={tdStyle}><b>{b.name}</b>{b.remarks && <div style={{ fontSize: '11.5px', color: '#64748b' }}>{b.remarks}</div>}</td>
-                    <td style={tdStyle}>{b.category}</td>
-                    <td style={tdStyle}>{b.built_year} • {b.agency}</td>
+                    <td style={tdStyle}>{b.category}</td><td style={tdStyle}>{b.built_year} • {b.agency}</td>
                     <td style={tdStyle}>{toBn(b.floors)} তলা • টয়লেট {toBn(b.toilet_units)}টি • ট্যাপ {toBn(b.basin_taps)}টি</td>
                     <td style={tdStyle}>প্রতিবন্ধী: {b.disabled_friendly}<br />MHM: {b.mhm_facility}</td>
                     <td style={tdStyle}><span style={{ background: '#dcfce7', color: '#166534', padding: '2px 8px', borderRadius: '99px', fontSize: '11.5px', fontWeight: 700 }}>{b.condition}</span></td>
@@ -672,10 +916,72 @@ export function InfrastructurePublicView({ data }) {
 }
 
 // ===========================================================================
-// 1B. Public View: ভবনের বিস্তারিত তথ্য (EMIS BuildingDetail 7 Tabs)
+// Expanded Row Detail Panel (Shows ALL EMIS fields, Subtables & Photos)
+// ===========================================================================
+function RoomExpandedDetail({ tabKey, row }) {
+  const cfg = BUILDING_TAB_CONFIGS[tabKey];
+  if (!cfg || !row) return null;
+  return (
+    <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1', display: 'grid', gap: '10px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px', fontSize: '12px' }}>
+        {cfg.fields.filter(f => !['subtable', 'images'].includes(f.type)).map(f => {
+          const val = row[f.key];
+          const disp = f.type === 'multicheck'
+            ? (Array.isArray(val) && val.length ? val.join(', ') : '—')
+            : (f.type === 'number' ? toBn(val ?? 0) : (val || '—'));
+          return (
+            <div key={f.key} style={{ background: '#fff', padding: '6px 9px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+              <span style={{ color: '#64748b', fontWeight: 700, display: 'block', fontSize: '11px' }}>{f.label}</span>
+              <b style={{ color: '#0f172a' }}>{disp}</b>
+            </div>
+          );
+        })}
+      </div>
+      {cfg.fields.filter(f => f.type === 'subtable').map(f => {
+        const subRows = Array.isArray(row[f.key]) ? row[f.key] : [];
+        return (
+          <div key={f.key} style={{ background: '#fff', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
+            <div style={{ fontWeight: 800, fontSize: '12px', color: '#065f46', marginBottom: '6px' }}>{f.label} ({toBn(subRows.length)} টি)</div>
+            <table style={tableStyle}>
+              <thead>
+                <tr>
+                  <th style={{ ...thStyle, width: '36px' }}>#</th>
+                  {f.subColumns.map(sc => <th key={sc.key} style={thStyle}>{sc.label}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {subRows.map((sr, i) => (
+                  <tr key={sr.id || i}>
+                    <td style={tdStyle}>{toBn(i + 1)}</td>
+                    {f.subColumns.map(sc => <td key={sc.key} style={tdStyle}>{sc.type === 'number' ? toBn(sr[sc.key] ?? 0) : (sr[sc.key] || '—')}</td>)}
+                  </tr>
+                ))}
+                {!subRows.length && <tr><td colSpan={f.subColumns.length + 1} style={{ ...tdStyle, textAlign: 'center', color: '#64748b' }}>কোনো সারি যুক্ত নেই</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+      {Array.isArray(row.images) && row.images.length > 0 && (
+        <div>
+          <div style={{ fontWeight: 800, fontSize: '12px', color: '#065f46', marginBottom: '6px' }}>📷 বিল্ডিং ছবি ({toBn(row.images.length)} টি):</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            {row.images.map((img, i) => (
+              <img key={i} src={img.dataUrl || img} alt={img.name || `Building ${i + 1}`} style={{ width: '110px', height: '80px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ===========================================================================
+// 1B. Public View: ভবনের বিস্তারিত তথ্য (7 Tabs + Full Detail Expand)
 // ===========================================================================
 export function BuildingDetailsPublicView({ data }) {
   const [tab, setTab] = useState('buildings');
+  const [expandedId, setExpandedId] = useState(null);
   const bld = data || {};
   const cfg = BUILDING_TAB_CONFIGS[tab] || BUILDING_TAB_CONFIGS.buildings;
   const rows = Array.isArray(bld[cfg.listKey]) ? bld[cfg.listKey] : [];
@@ -685,7 +991,7 @@ export function BuildingDetailsPublicView({ data }) {
     const html = BUILDING_TABS.map((t, idx) => {
       const c = BUILDING_TAB_CONFIGS[t.key];
       const list = Array.isArray(bld[c.listKey]) ? bld[c.listKey] : [];
-      return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list)}`;
+      return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list, t.key)}`;
     }).join('');
     printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম ও অন্যান্য রুম', html, true);
   };
@@ -697,7 +1003,7 @@ export function BuildingDetailsPublicView({ data }) {
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           <button
             type="button"
-            onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows), true)}
+            onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), true)}
             style={{ background: '#ffffff', color: '#065f46', border: '1.5px solid #047857', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
           >
             🖨️ বর্তমান ট্যাব প্রিন্ট
@@ -712,7 +1018,7 @@ export function BuildingDetailsPublicView({ data }) {
         </div>
       </div>
 
-      <SubTabBar tabs={BUILDING_TABS} activeKey={tab} onSelect={setTab} />
+      <SubTabBar tabs={BUILDING_TABS} activeKey={tab} onSelect={(k) => { setTab(k); setExpandedId(null); }} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginBottom: '14px' }}>
         {sums.map((s, idx) => <StatCard key={idx} {...s} />)}
@@ -722,21 +1028,42 @@ export function BuildingDetailsPublicView({ data }) {
         <table style={tableStyle}>
           <thead>
             <tr>
-              <th style={{ ...thStyle, width: '42px', textAlign: 'center' }}>ক্রম</th>
+              <th style={{ ...thStyle, width: '38px', textAlign: 'center' }}>ক্রম</th>
               {cfg.columns.map(c => <th key={c.key} style={thStyle}>{c.label}</th>)}
+              <th style={{ ...thStyle, width: '82px', textAlign: 'center' }}>বিস্তারিত</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={r.id || i}>
-                <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700 }}>{toBn(i + 1)}</td>
-                {cfg.columns.map(c => (
-                  <td key={c.key} style={tdStyle}>{c.render ? c.render(r) : (r[c.key] || '—')}</td>
-                ))}
-              </tr>
-            ))}
+            {rows.map((r, i) => {
+              const rowKey = r.id || `${tab}-${i}`;
+              const isExp = expandedId === rowKey;
+              return (
+                <React.Fragment key={rowKey}>
+                  <tr>
+                    <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700 }}>{toBn(i + 1)}</td>
+                    {cfg.columns.map(c => <td key={c.key} style={tdStyle}>{c.render ? c.render(r) : (r[c.key] || '—')}</td>)}
+                    <td style={{ ...tdStyle, textAlign: 'center' }}>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedId(isExp ? null : rowKey)}
+                        style={{ background: isExp ? '#047857' : '#ecfdf5', color: isExp ? '#fff' : '#065f46', border: '1px solid #86efac', borderRadius: '5px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        {isExp ? '▲ বন্ধ' : '▼ দেখুন'}
+                      </button>
+                    </td>
+                  </tr>
+                  {isExp && (
+                    <tr>
+                      <td colSpan={cfg.columns.length + 2} style={{ ...tdStyle, background: '#f1f5f9', padding: '10px' }}>
+                        <RoomExpandedDetail tabKey={tab} row={r} />
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              );
+            })}
             {!rows.length && (
-              <tr><td colSpan={cfg.columns.length + 1} style={{ ...tdStyle, textAlign: 'center', color: '#64748b' }}>এই বিভাগে কোনো তথ্য যুক্ত নেই।</td></tr>
+              <tr><td colSpan={cfg.columns.length + 2} style={{ ...tdStyle, textAlign: 'center', color: '#64748b' }}>এই বিভাগে কোনো তথ্য যুক্ত নেই।</td></tr>
             )}
           </tbody>
         </table>
@@ -820,7 +1147,7 @@ export function InfrastructureAdminSection({ data, onChange, onSave, onReset, on
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
         <div>
           <h3 style={{ margin: 0, color: '#065f46', fontSize: '17px' }}>🏗️ বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা (EMIS স্ট্যান্ডার্ড)</h3>
-          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>ভূমি, স্যানিটেশন/শৌচাগার, ওয়াশ ব্লক ও অন্যান্য অবকাঠামোগত তথ্য এন্ট্রি ও হালনাগাদ</p>
+          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>ভূমি (১০.ক, ১০.খ, ১১), স্যানিটেশন/শৌচাগার, ওয়াশ ব্লক ও অন্যান্য অবকাঠামোগত তথ্য</p>
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
           <button type="button" className="btn mini" onClick={() => printEmisPadReport('বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা প্রতিবেদন', 'ভূমি, স্যানিটেশন, ওয়াশ ব্লক ও অন্যান্য সুযোগ-সুবিধা', buildInfrastructurePrintHtml(infra), false)} style={{ background: '#0f172a', color: '#fff' }}>🖨️ প্যাডে প্রিন্ট</button>
@@ -833,53 +1160,76 @@ export function InfrastructureAdminSection({ data, onChange, onSave, onReset, on
       <SubTabBar tabs={INFRA_TABS} activeKey={tab} onSelect={setTab} />
 
       {tab === 'land' && (
-        <div style={{ display: 'grid', gap: '14px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
-            <StatCard label="স্বয়ংক্রিয় মোট ভূমি (শতক)" value={`${toBn(landT.totalDecimal)} শতক`} />
-            <StatCard label="একর হিসাব" value={`${toBn(landT.totalAcres)} একর`} accent="#0284c7" bg="#f0f9ff" border="#bae6fd" />
-            <StatCard label="দলিল এন্ট্রি সংখ্যা" value={`${toBn((land.deeds || []).length)} টি`} accent="#7c3aed" bg="#f5f3ff" border="#ddd6fe" />
+        <div style={{ display: 'grid', gap: '16px' }}>
+          {/* ১০.(ক) প্রতিষ্ঠানটির জমির ধরন, পরিমাণ ও মালিকানা (শতাংশ) */}
+          <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={sectionHeadingStyle}>১০. (ক) প্রতিষ্ঠানটির জমির ধরন, পরিমাণ ও মালিকানা (শতাংশ)</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px' }}>
+              <div><label style={labelStyle}>ক্রয়সূত্রে:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.purchased_decimal ?? 0} onChange={e => updateSection('land', { purchased_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>সরকার থেকে প্রাপ্ত:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.govt_received_decimal ?? 0} onChange={e => updateSection('land', { govt_received_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>ওয়াকফ ও দানসূত্রে:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.waqf_donated_decimal ?? 0} onChange={e => updateSection('land', { waqf_donated_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>অন্যান্য:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.ownership_other_decimal ?? 0} onChange={e => updateSection('land', { ownership_other_decimal: Number(e.target.value) })} /></div>
+              <div><label style={{ ...labelStyle, color: '#065f46' }}>শিক্ষাপ্রতিষ্ঠানের মোট ভূমি:</label><input readOnly style={readonlyInputStyle} value={`${toBnDecimal(landT.ownershipTotal)}`} /></div>
+            </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
-            <div><label style={labelStyle}>মৌজার নাম:</label><input style={inputStyle} value={land.mouza_name || ''} onChange={e => updateSection('land', { mouza_name: e.target.value })} /></div>
-            <div><label style={labelStyle}>জে.এল. নম্বর:</label><input style={inputStyle} value={land.jl_no || ''} onChange={e => updateSection('land', { jl_no: e.target.value })} /></div>
-            <div><label style={labelStyle}>খতিয়ান নম্বর (সিএস/এসএ/আরএস):</label><input style={inputStyle} value={land.khatian_no || ''} onChange={e => updateSection('land', { khatian_no: e.target.value })} /></div>
-            <div><label style={labelStyle}>দাগ নম্বরসমূহ:</label><input style={inputStyle} value={land.dag_no || ''} onChange={e => updateSection('land', { dag_no: e.target.value })} /></div>
-            <div><label style={labelStyle}>জমির মালিকানা ধরন:</label><input style={inputStyle} value={land.ownership_type || ''} onChange={e => updateSection('land', { ownership_type: e.target.value })} /></div>
-            <div><label style={labelStyle}>নামজারি (Mutation) অবস্থা:</label><input style={inputStyle} value={land.mutation_status || ''} onChange={e => updateSection('land', { mutation_status: e.target.value })} /></div>
-            <div><label style={labelStyle}>খাজনা পরিশোধের সন:</label><input style={inputStyle} value={land.khajna_year || ''} onChange={e => updateSection('land', { khajna_year: e.target.value })} /></div>
-            <div><label style={labelStyle}>সীমানা প্রাচীরের অবস্থা:</label><input style={inputStyle} value={land.boundary_wall || ''} onChange={e => updateSection('land', { boundary_wall: e.target.value })} /></div>
+          {/* ১০.(খ) প্রতিষ্ঠানের জমির পরিমাণ (শতাংশ) */}
+          <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={sectionHeadingStyle}>১০. (খ) প্রতিষ্ঠানের জমির পরিমাণ (শতাংশ)</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+              <div><label style={labelStyle}>মূল ভবন সংলগ্ন (অখন্ড):</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.main_campus_akhanda_decimal ?? 0} onChange={e => updateSection('land', { main_campus_akhanda_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>মোট দখল:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.total_occupied_decimal ?? 0} onChange={e => updateSection('land', { total_occupied_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>মোট বেদখল:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.total_dispossessed_decimal ?? 0} onChange={e => updateSection('land', { total_dispossessed_decimal: Number(e.target.value) })} /></div>
+            </div>
           </div>
 
-          <h4 style={{ margin: '6px 0 2px', color: '#047857', fontSize: '13.5px' }}>জমির ব্যবহারভিত্তিক পরিমাণ (শতক অনুযায়ী লিখুন):</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
-            <div><label style={labelStyle}>মূল ভবন ও প্রাঙ্গণ (শতক):</label><input type="number" style={inputStyle} value={land.building_campus_decimal ?? 0} onChange={e => updateSection('land', { building_campus_decimal: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>খেলার মাঠ (শতক):</label><input type="number" style={inputStyle} value={land.playground_decimal ?? 0} onChange={e => updateSection('land', { playground_decimal: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>পুকুর / জলাশয় (শতক):</label><input type="number" style={inputStyle} value={land.pond_decimal ?? 0} onChange={e => updateSection('land', { pond_decimal: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>বাগান ও বৃক্ষরোপণ (শতক):</label><input type="number" style={inputStyle} value={land.garden_decimal ?? 0} onChange={e => updateSection('land', { garden_decimal: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>আবাসিক / ছাত্রাবাস (শতক):</label><input type="number" style={inputStyle} value={land.hostel_residential_decimal ?? 0} onChange={e => updateSection('land', { hostel_residential_decimal: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>পতিত / সম্প্রসারণযোগ্য (শতক):</label><input type="number" style={inputStyle} value={land.fallow_other_decimal ?? 0} onChange={e => updateSection('land', { fallow_other_decimal: Number(e.target.value) })} /></div>
+          {/* ১১. জমির ব্যবহার ও পরিমাণ (শতাংশ) */}
+          <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={sectionHeadingStyle}>১১. জমির ব্যবহার ও পরিমাণ (শতাংশ)</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '10px' }}>
+              <div><label style={labelStyle}>শিক্ষাপ্রতিষ্ঠানের ভবনসমূহ:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.building_campus_decimal ?? 0} onChange={e => updateSection('land', { building_campus_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>শিক্ষক আবাসিক ভবন:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.teacher_residential_decimal ?? 0} onChange={e => updateSection('land', { teacher_residential_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>ছাত্রাবাস:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.hostel_residential_decimal ?? 0} onChange={e => updateSection('land', { hostel_residential_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>খেলার মাঠ:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.playground_decimal ?? 0} onChange={e => updateSection('land', { playground_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>আবাদযোগ্য জমি:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.arable_land_decimal ?? 0} onChange={e => updateSection('land', { arable_land_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>বাগান:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.garden_decimal ?? 0} onChange={e => updateSection('land', { garden_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>পুকুর:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.pond_decimal ?? 0} onChange={e => updateSection('land', { pond_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>অব্যবহৃত:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.unused_decimal ?? 0} onChange={e => updateSection('land', { unused_decimal: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>অন্যান্য:</label><input type="number" step="0.01" placeholder="শতাংশে লিখুন" style={inputStyle} value={land.fallow_other_decimal ?? 0} onChange={e => updateSection('land', { fallow_other_decimal: Number(e.target.value) })} /></div>
+              <div><label style={{ ...labelStyle, color: '#065f46' }}>মোট (স্বয়ংক্রিয় যোগফল):</label><input readOnly style={readonlyInputStyle} value={`${toBnDecimal(landT.usageTotal)}`} /></div>
+            </div>
           </div>
 
-          <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
-            <h4 style={{ margin: '0 0 8px', color: '#065f46', fontSize: '13.5px' }}>📜 দলিল ও খতিয়ানের সারি যোগ/সম্পাদনা করুন:</h4>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px', marginBottom: '8px' }}>
+          {/* মৌজা, খতিয়ান ও দলিল */}
+          <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={{ margin: '0 0 10px', color: '#065f46', fontSize: '13.5px' }}>📜 মৌজা, খতিয়ান ও দলিলের তথ্য:</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(195px, 1fr))', gap: '10px', marginBottom: '12px' }}>
+              <div><label style={labelStyle}>মৌজার নাম:</label><input style={inputStyle} value={land.mouza_name || ''} onChange={e => updateSection('land', { mouza_name: e.target.value })} /></div>
+              <div><label style={labelStyle}>জে.এল. নম্বর:</label><input style={inputStyle} value={land.jl_no || ''} onChange={e => updateSection('land', { jl_no: e.target.value })} /></div>
+              <div><label style={labelStyle}>খতিয়ান নম্বর:</label><input style={inputStyle} value={land.khatian_no || ''} onChange={e => updateSection('land', { khatian_no: e.target.value })} /></div>
+              <div><label style={labelStyle}>দাগ নম্বর:</label><input style={inputStyle} value={land.dag_no || ''} onChange={e => updateSection('land', { dag_no: e.target.value })} /></div>
+              <div><label style={labelStyle}>নামজারি অবস্থা:</label><input style={inputStyle} value={land.mutation_status || ''} onChange={e => updateSection('land', { mutation_status: e.target.value })} /></div>
+              <div><label style={labelStyle}>খাজনা পরিশোধের সন:</label><input style={inputStyle} value={land.khajna_year || ''} onChange={e => updateSection('land', { khajna_year: e.target.value })} /></div>
+              <div><label style={labelStyle}>সীমানা প্রাচীর:</label><input style={inputStyle} value={land.boundary_wall || ''} onChange={e => updateSection('land', { boundary_wall: e.target.value })} /></div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '8px', marginBottom: '8px' }}>
               <input placeholder="খতিয়ান নং" style={inputStyle} value={deedDraft.khatian_no} onChange={e => setDeedDraft({ ...deedDraft, khatian_no: e.target.value })} />
               <input placeholder="দাগ নং" style={inputStyle} value={deedDraft.dag_no} onChange={e => setDeedDraft({ ...deedDraft, dag_no: e.target.value })} />
               <input placeholder="দলিল নং" style={inputStyle} value={deedDraft.deed_no} onChange={e => setDeedDraft({ ...deedDraft, deed_no: e.target.value })} />
               <input placeholder="তারিখ" style={inputStyle} value={deedDraft.deed_date} onChange={e => setDeedDraft({ ...deedDraft, deed_date: e.target.value })} />
-              <input type="number" placeholder="জমি (শতক)" style={inputStyle} value={deedDraft.area_decimal} onChange={e => setDeedDraft({ ...deedDraft, area_decimal: Number(e.target.value) })} />
+              <input type="number" step="0.01" placeholder="জমি (শতাংশ)" style={inputStyle} value={deedDraft.area_decimal} onChange={e => setDeedDraft({ ...deedDraft, area_decimal: Number(e.target.value) })} />
               <input placeholder="ব্যবহারের ধরন" style={inputStyle} value={deedDraft.usage_type} onChange={e => setDeedDraft({ ...deedDraft, usage_type: e.target.value })} />
               <input placeholder="দাতা / উৎস" style={inputStyle} value={deedDraft.donor_or_source} onChange={e => setDeedDraft({ ...deedDraft, donor_or_source: e.target.value })} />
               <button type="button" onClick={saveDeed} style={{ background: '#047857', color: '#fff', border: 'none', borderRadius: '6px', padding: '7px 12px', fontWeight: 700, cursor: 'pointer' }}>{editingDeedId ? '✓ আপডেট' : '+ দলিল যোগ'}</button>
             </div>
             <div style={{ overflowX: 'auto' }}>
               <table style={tableStyle}>
-                <thead><tr><th style={thStyle}>খতিয়ান</th><th style={thStyle}>দাগ</th><th style={thStyle}>দলিল ও তারিখ</th><th style={thStyle}>শতক</th><th style={thStyle}>ব্যবহার ও উৎস</th><th style={thStyle}>অ্যাকশন</th></tr></thead>
+                <thead><tr><th style={thStyle}>খতিয়ান</th><th style={thStyle}>দাগ</th><th style={thStyle}>দলিল ও তারিখ</th><th style={thStyle}>শতাংশ</th><th style={thStyle}>ব্যবহার ও উৎস</th><th style={thStyle}>অ্যাকশন</th></tr></thead>
                 <tbody>
                   {(land.deeds || []).map(d => (
                     <tr key={d.id}>
-                      <td style={tdStyle}>{d.khatian_no}</td><td style={tdStyle}>{d.dag_no}</td><td style={tdStyle}>{d.deed_no} ({d.deed_date})</td><td style={tdStyle}>{toBn(d.area_decimal)}</td><td style={tdStyle}>{d.usage_type} • {d.donor_or_source}</td>
+                      <td style={tdStyle}>{d.khatian_no}</td><td style={tdStyle}>{d.dag_no}</td><td style={tdStyle}>{d.deed_no} ({d.deed_date})</td><td style={tdStyle}>{toBnDecimal(d.area_decimal)}</td><td style={tdStyle}>{d.usage_type} • {d.donor_or_source}</td>
                       <td style={tdStyle}>
                         <button type="button" className="btn mini" onClick={() => { setDeedDraft({ ...d }); setEditingDeedId(d.id); }} style={{ marginRight: '4px' }}>✏️</button>
                         <button type="button" className="btn mini" onClick={() => updateSection('land', { deeds: (land.deeds || []).filter(x => x.id !== d.id) })} style={{ background: '#fee2e2', color: '#b91c1c' }}>🗑️</button>
@@ -935,10 +1285,8 @@ export function InfrastructureAdminSection({ data, onChange, onSave, onReset, on
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '8px', marginBottom: '8px' }}>
               <input placeholder="ওয়াশ ব্লকের নাম" style={inputStyle} value={wbDraft.name} onChange={e => setWbDraft({ ...wbDraft, name: e.target.value })} />
               <select style={inputStyle} value={wbDraft.category} onChange={e => setWbDraft({ ...wbDraft, category: e.target.value })}>
-                <option value="ছাত্রীদের জন্য">ছাত্রীদের জন্য</option>
-                <option value="ছাত্রদের জন্য">ছাত্রদের জন্য</option>
-                <option value="শিক্ষক-শিক্ষিকা">শিক্ষক-শিক্ষিকা</option>
-                <option value="সম্মিলিত">সম্মিলিত</option>
+                <option value="ছাত্রীদের জন্য">ছাত্রীদের জন্য</option><option value="ছাত্রদের জন্য">ছাত্রদের জন্য</option>
+                <option value="শিক্ষক-শিক্ষিকা">শিক্ষক-শিক্ষিকা</option><option value="সম্মিলিত">সম্মিলিত</option>
               </select>
               <input placeholder="নির্মাণ সন" style={inputStyle} value={wbDraft.built_year} onChange={e => setWbDraft({ ...wbDraft, built_year: e.target.value })} />
               <input placeholder="বাস্তবায়নকারী সংস্থা" style={inputStyle} value={wbDraft.agency} onChange={e => setWbDraft({ ...wbDraft, agency: e.target.value })} />
@@ -1009,7 +1357,81 @@ export function InfrastructureAdminSection({ data, onChange, onSave, onReset, on
 }
 
 // ===========================================================================
-// 2B. Admin Editor: ভবনের বিস্তারিত তথ্য (EMIS BuildingDetail 7 Tabs)
+// Reusable Nested Sub-table Editor (for floor_constructions, class_sections, benches, book_categories)
+// ===========================================================================
+function SubtableFieldEditor({ field, value = [], onChange }) {
+  const makeEmpty = () => {
+    const o = {};
+    field.subColumns.forEach(sc => { o[sc.key] = sc.type === 'number' ? '' : (sc.options ? sc.options[0] : ''); });
+    return o;
+  };
+  const [subDraft, setSubDraft] = useState(makeEmpty);
+  const rows = Array.isArray(value) ? value : [];
+
+  const addRow = () => {
+    const hasAny = field.subColumns.some(sc => subDraft[sc.key] !== '' && subDraft[sc.key] !== undefined);
+    if (!hasAny) return;
+    onChange([...rows, { ...subDraft, id: 'sub-' + Date.now() }]);
+    setSubDraft(makeEmpty());
+  };
+
+  return (
+    <div style={{ background: '#ffffff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', gridColumn: '1 / -1' }}>
+      <div style={{ fontWeight: 800, fontSize: '12.5px', color: '#b45309', borderBottom: '1.5px solid #e2e8f0', paddingBottom: '4px', marginBottom: '8px' }}>
+        {field.label}
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'flex-end', marginBottom: '8px' }}>
+        {field.subColumns.map(sc => (
+          <div key={sc.key} style={{ flex: '1 1 130px' }}>
+            <label style={labelStyle}>{sc.label}:</label>
+            {sc.type === 'select' ? (
+              <select style={inputStyle} value={subDraft[sc.key] || ''} onChange={e => setSubDraft({ ...subDraft, [sc.key]: e.target.value })}>
+                {sc.options.map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            ) : (
+              <input
+                type={sc.type === 'number' ? 'number' : 'text'}
+                placeholder={sc.placeholder || ''}
+                style={inputStyle}
+                value={subDraft[sc.key] ?? ''}
+                onChange={e => setSubDraft({ ...subDraft, [sc.key]: sc.type === 'number' ? Number(e.target.value) : e.target.value })}
+              />
+            )}
+          </div>
+        ))}
+        <button type="button" onClick={addRow} style={{ background: '#047857', color: '#fff', border: 'none', borderRadius: '6px', padding: '7px 12px', fontWeight: 700, fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+          {field.addBtnLabel || '+ সারি যোগ'}
+        </button>
+      </div>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={tableStyle}>
+          <thead>
+            <tr>
+              <th style={{ ...thStyle, width: '34px' }}>#</th>
+              {field.subColumns.map(sc => <th key={sc.key} style={thStyle}>{sc.label}</th>)}
+              <th style={{ ...thStyle, width: '54px', textAlign: 'center' }}>মুছুন</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.id || i}>
+                <td style={tdStyle}>{toBn(i + 1)}</td>
+                {field.subColumns.map(sc => <td key={sc.key} style={tdStyle}>{sc.type === 'number' ? toBn(r[sc.key] ?? 0) : (r[sc.key] || '—')}</td>)}
+                <td style={{ ...tdStyle, textAlign: 'center' }}>
+                  <button type="button" className="btn mini" onClick={() => onChange(rows.filter((_, idx) => idx !== i))} style={{ background: '#fee2e2', color: '#b91c1c' }}>🗑️</button>
+                </td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={field.subColumns.length + 2} style={{ ...tdStyle, textAlign: 'center', color: '#64748b' }}>এখনও কোনো সারি যুক্ত হয়নি</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ===========================================================================
+// 2B. Admin Editor: ভবনের বিস্তারিত তথ্য (EMIS 7 Tabs — 100% Screenshot Fields)
 // ===========================================================================
 export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, onPreview }) {
   const [tab, setTab] = useState('buildings');
@@ -1017,26 +1439,37 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
   const cfg = BUILDING_TAB_CONFIGS[tab] || BUILDING_TAB_CONFIGS.buildings;
   const rows = Array.isArray(bld[cfg.listKey]) ? bld[cfg.listKey] : [];
 
-  const [draft, setDraft] = useState(() => ({ ...BUILDING_TAB_CONFIGS.buildings.defaultItem }));
+  const [draft, setDraft] = useState(() => JSON.parse(JSON.stringify(BUILDING_TAB_CONFIGS.buildings.defaultItem)));
   const [editingId, setEditingId] = useState(null);
 
   const switchTab = (nextKey) => {
     setTab(nextKey);
     const nextCfg = BUILDING_TAB_CONFIGS[nextKey];
-    setDraft({ ...(nextCfg?.defaultItem || {}) });
+    setDraft(JSON.parse(JSON.stringify(nextCfg?.defaultItem || {})));
     setEditingId(null);
   };
 
   const handleAddOrUpdate = () => {
     const updatedList = [...rows];
+    const cleanDraft = { ...draft };
+    // Keep legacy summary mirrors synced smoothly
+    if (tab === 'classrooms') {
+      if (Array.isArray(cleanDraft.benches) && cleanDraft.benches.length) {
+        cleanDraft.bench_pairs = cleanDraft.benches.reduce((s, b) => s + toNum(b.pairs), 0);
+      }
+      if (Array.isArray(cleanDraft.class_sections) && cleanDraft.class_sections.length) {
+        cleanDraft.assigned_class = cleanDraft.class_sections.map(cs => `${cs.class_name}${cs.section_name ? ' (' + cs.section_name + ')' : ''}`).join(', ');
+      }
+      cleanDraft.fans_lights = `${toBn(cleanDraft.fan_count || 0)}টি ফ্যান, ${toBn(cleanDraft.light_count || 0)}টি লাইট`;
+    }
     if (editingId) {
       const idx = updatedList.findIndex(r => r.id === editingId);
-      if (idx >= 0) updatedList[idx] = { ...draft, id: editingId };
+      if (idx >= 0) updatedList[idx] = { ...cleanDraft, id: editingId };
     } else {
-      updatedList.push({ ...draft, id: `${tab}-${Date.now()}` });
+      updatedList.push({ ...cleanDraft, id: `${tab}-${Date.now()}` });
     }
     onChange({ ...bld, [cfg.listKey]: updatedList });
-    setDraft({ ...cfg.defaultItem });
+    setDraft(JSON.parse(JSON.stringify(cfg.defaultItem)));
     setEditingId(null);
   };
 
@@ -1044,16 +1477,39 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
     if (!confirm('আপনি কি এই তথ্যটি তালিকা থেকে মুছে ফেলতে চান?')) return;
     onChange({ ...bld, [cfg.listKey]: rows.filter(r => r.id !== id) });
     if (editingId === id) {
-      setDraft({ ...cfg.defaultItem });
+      setDraft(JSON.parse(JSON.stringify(cfg.defaultItem)));
       setEditingId(null);
     }
+  };
+
+  const handleBuildingImageUpload = (files, fieldKey) => {
+    const current = Array.isArray(draft[fieldKey]) ? [...draft[fieldKey]] : [];
+    const remaining = 5 - current.length;
+    if (remaining <= 0) {
+      alert('সর্বোচ্চ ৫টি ছবি আপলোড করা যাবে।');
+      return;
+    }
+    Array.from(files).slice(0, remaining).forEach(file => {
+      if (file.size > 300 * 1024) {
+        alert(`"${file.name}" ফাইলের সাইজ ৩০০ কিলোবাইট-এর কম হতে হবে!`);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        setDraft(prev => ({
+          ...prev,
+          [fieldKey]: [...(Array.isArray(prev[fieldKey]) ? prev[fieldKey] : []), { name: file.name, dataUrl: ev.target.result }].slice(0, 5)
+        }));
+      };
+      reader.readAsDataURL(file);
+    });
   };
 
   const printAllTabsHtml = () => {
     const html = BUILDING_TABS.map((t, idx) => {
       const c = BUILDING_TAB_CONFIGS[t.key];
       const list = Array.isArray(bld[c.listKey]) ? bld[c.listKey] : [];
-      return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list)}`;
+      return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list, t.key)}`;
     }).join('');
     printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম ও অন্যান্য রুম', html, true);
   };
@@ -1063,10 +1519,10 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
         <div>
           <h3 style={{ margin: 0, color: '#065f46', fontSize: '17px' }}>🏢 ভবনের বিস্তারিত তথ্য (EMIS স্ট্যান্ডার্ড — ৭টি উপ-বিভাগ)</h3>
-          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম ও অন্যান্য রুম ব্যবস্থাপনা</p>
+          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম ও অন্যান্য রুমের সম্পূর্ণ তথ্য এন্ট্রি</p>
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows), true)} style={{ background: '#0f172a', color: '#fff' }}>🖨️ বর্তমান ট্যাব প্রিন্ট</button>
+          <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), true)} style={{ background: '#0f172a', color: '#fff' }}>🖨️ বর্তমান ট্যাব প্রিন্ট</button>
           <button type="button" className="btn mini" onClick={printAllTabsHtml} style={{ background: '#1e3a8a', color: '#fff' }}>📥 ৭-ট্যাব পূর্ণাঙ্গ প্রিন্ট</button>
           <button type="button" className="btn mini" onClick={onPreview} style={{ background: '#0284c7', color: '#fff' }}>👁️ প্রিভিউ</button>
           <button type="button" className="btn mini" onClick={onReset} style={{ background: '#f1f5f9', color: '#475569' }}>🔄 রিসেট</button>
@@ -1084,40 +1540,104 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
           <h4 style={{ margin: 0, color: '#065f46', fontSize: '14px' }}>{editingId ? '✏️ নির্বাচিত তথ্য হালনাগাদ করুন' : cfg.addLabel}</h4>
           {editingId && (
-            <button type="button" className="btn mini" onClick={() => { setEditingId(null); setDraft({ ...cfg.defaultItem }); }} style={{ background: '#e2e8f0', color: '#334155' }}>✕ বাতিল</button>
+            <button type="button" className="btn mini" onClick={() => { setEditingId(null); setDraft(JSON.parse(JSON.stringify(cfg.defaultItem))); }} style={{ background: '#e2e8f0', color: '#334155' }}>✕ বাতিল</button>
           )}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '9px' }}>
-          {cfg.fields.map(f => (
-            <div key={f.key}>
-              <label style={labelStyle}>{f.label}:</label>
-              {f.type === 'select' ? (
-                <select style={inputStyle} value={draft[f.key] ?? ''} onChange={e => setDraft({ ...draft, [f.key]: e.target.value })}>
-                  {f.options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
-                </select>
-              ) : (
-                <input
-                  type={f.type === 'number' ? 'number' : 'text'}
-                  placeholder={f.placeholder || ''}
-                  style={inputStyle}
-                  value={draft[f.key] ?? ''}
-                  onChange={e => {
-                    const val = f.type === 'number' ? Number(e.target.value) : e.target.value;
-                    const next = { ...draft, [f.key]: val };
-                    if (tab === 'classrooms' && (f.key === 'length_ft' || f.key === 'width_ft')) {
-                      const len = f.key === 'length_ft' ? val : toNum(draft.length_ft);
-                      const wid = f.key === 'width_ft' ? val : toNum(draft.width_ft);
-                      if (len > 0 && wid > 0) next.area_sqft = Math.round(len * wid);
-                    }
-                    setDraft(next);
-                  }}
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+          {cfg.fields.map(f => {
+            if (f.type === 'subtable') {
+              return (
+                <SubtableFieldEditor
+                  key={f.key}
+                  field={f}
+                  value={draft[f.key] || []}
+                  onChange={nextVal => setDraft(prev => ({ ...prev, [f.key]: nextVal }))}
                 />
-              )}
-            </div>
-          ))}
+              );
+            }
+            if (f.type === 'images') {
+              const imgs = Array.isArray(draft[f.key]) ? draft[f.key] : [];
+              return (
+                <div key={f.key} style={{ gridColumn: '1 / -1', background: '#fff', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+                  <label style={labelStyle}>{f.label}:</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '4px' }}>
+                    <input type="file" accept="image/*" multiple onChange={e => handleBuildingImageUpload(e.target.files, f.key)} />
+                    <span style={{ color: '#dc2626', fontSize: '11.5px', fontWeight: 700 }}>ফাইলের সাইজ ৩০০ কিলোবাইট-এর কম হতে হবে! সর্বোচ্চ ৫টি ছবি! ({toBn(imgs.length)}/৫)</span>
+                  </div>
+                  {imgs.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px' }}>
+                      {imgs.map((img, i) => (
+                        <div key={i} style={{ position: 'relative' }}>
+                          <img src={img.dataUrl || img} alt={img.name || 'building'} style={{ width: '88px', height: '64px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
+                          <button type="button" onClick={() => setDraft(prev => ({ ...prev, [f.key]: imgs.filter((_, idx) => idx !== i) }))} style={{ position: 'absolute', top: '-6px', right: '-6px', background: '#dc2626', color: '#fff', border: 'none', borderRadius: '99px', width: '18px', height: '18px', fontSize: '11px', cursor: 'pointer' }}>×</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+            if (f.type === 'multicheck') {
+              const selected = Array.isArray(draft[f.key]) ? draft[f.key] : [];
+              return (
+                <div key={f.key} style={{ gridColumn: '1 / -1', background: '#fff', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
+                  <label style={labelStyle}>{f.label}:</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', marginTop: '4px' }}>
+                    {f.options.map(opt => {
+                      const checked = selected.includes(opt);
+                      return (
+                        <label key={opt} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 600, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={e => {
+                              const next = e.target.checked ? [...selected, opt] : selected.filter(x => x !== opt);
+                              setDraft({ ...draft, [f.key]: next });
+                            }}
+                          />
+                          <span>{opt}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <div key={f.key} style={f.fullWidth ? { gridColumn: '1 / -1' } : undefined}>
+                <label style={{ ...labelStyle, color: f.required ? '#991b1b' : '#334155' }}>
+                  {f.label}{f.required ? ' *' : ''}:
+                </label>
+                {f.type === 'select' ? (
+                  <select style={inputStyle} value={draft[f.key] ?? ''} onChange={e => setDraft({ ...draft, [f.key]: e.target.value })}>
+                    {f.options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                  </select>
+                ) : (
+                  <input
+                    type={f.type === 'number' ? 'number' : 'text'}
+                    placeholder={f.placeholder || ''}
+                    style={inputStyle}
+                    value={draft[f.key] ?? ''}
+                    onChange={e => {
+                      const val = f.type === 'number' ? Number(e.target.value) : e.target.value;
+                      const next = { ...draft, [f.key]: val };
+                      if (f.key === 'length_ft' || f.key === 'width_ft') {
+                        const len = f.key === 'length_ft' ? val : toNum(draft.length_ft);
+                        const wid = f.key === 'width_ft' ? val : toNum(draft.width_ft);
+                        if (len > 0 && wid > 0) next.area_sqft = Math.round(len * wid);
+                      }
+                      setDraft(next);
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
         </div>
-        <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-          <button type="button" onClick={handleAddOrUpdate} style={{ background: '#047857', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '8px 16px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>
+
+        <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <button type="button" onClick={handleAddOrUpdate} style={{ background: '#047857', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '8px 18px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>
             {editingId ? '✓ পরিবর্তন তালিকাভুক্ত করুন' : cfg.addLabel}
           </button>
         </div>
@@ -1127,7 +1647,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
         <table style={tableStyle}>
           <thead>
             <tr>
-              <th style={{ ...thStyle, width: '40px', textAlign: 'center' }}>ক্রম</th>
+              <th style={{ ...thStyle, width: '38px', textAlign: 'center' }}>ক্রম</th>
               {cfg.columns.map(c => <th key={c.key} style={thStyle}>{c.label}</th>)}
               <th style={{ ...thStyle, width: '88px', textAlign: 'center' }}>অ্যাকশন</th>
             </tr>
@@ -1138,7 +1658,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
                 <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700 }}>{toBn(i + 1)}</td>
                 {cfg.columns.map(c => <td key={c.key} style={tdStyle}>{c.render ? c.render(r) : (r[c.key] || '—')}</td>)}
                 <td style={{ ...tdStyle, textAlign: 'center', whiteSpace: 'nowrap' }}>
-                  <button type="button" className="btn mini" onClick={() => { setDraft({ ...cfg.defaultItem, ...r }); setEditingId(r.id); }} style={{ marginRight: '4px' }} title="সম্পাদনা">✏️</button>
+                  <button type="button" className="btn mini" onClick={() => { setDraft({ ...JSON.parse(JSON.stringify(cfg.defaultItem)), ...r }); setEditingId(r.id); }} style={{ marginRight: '4px' }} title="সম্পাদনা">✏️</button>
                   <button type="button" className="btn mini" onClick={() => handleDelete(r.id)} style={{ background: '#fee2e2', color: '#b91c1c' }} title="মুছুন">🗑️</button>
                 </td>
               </tr>
