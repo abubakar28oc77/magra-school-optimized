@@ -58,30 +58,38 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
   <meta charset="UTF-8" />
   <title>${escHtml(reportTitle)}</title>
   <style>
-    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: 11mm; }
-    body { font-family: 'SolaimanLipi', 'Kalpurush', 'Noto Sans Bengali', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 12px; }
+    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: ${landscape ? '6mm 7mm' : '10mm'}; }
+    body { font-family: 'SolaimanLipi', 'Kalpurush', 'Noto Sans Bengali', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 11px; }
     ${SCHOOL_PAD_STYLES}
-    .report-badge { text-align: center; margin: 9px 0 4px; }
-    .report-badge span { display: inline-block; background: #ecfdf5; border: 1.5px solid #047857; color: #065f46; padding: 4px 16px; border-radius: 20px; font-weight: 800; font-size: 13.5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .report-sub { text-align: center; color: #475569; font-size: 11.5px; margin-bottom: 10px; }
-    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
-    .kpi-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 9px; background: #f8fafc; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .kpi-box b { display: block; font-size: 13.5px; color: #065f46; }
-    .kpi-box small { font-size: 10.5px; color: #475569; font-weight: 700; }
-    .sec-title { font-size: 13px; font-weight: 800; color: #065f46; margin: 11px 0 5px; border-left: 4px solid #047857; padding-left: 8px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 10px; page-break-inside: auto; }
-    th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; vertical-align: top; font-size: 11px; }
-    th { background: #ecfdf5; color: #065f46; font-weight: 800; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    ${landscape ? `
+    .pad-logo-img { width: 64px !important; height: 64px !important; }
+    .pad-title-bn { font-size: 21px !important; line-height: 1.1 !important; }
+    .pad-location-bn, .pad-estd-bn { font-size: 11.5px !important; line-height: 1.15 !important; }
+    .pad-contact-email, .pad-contact-web, .pad-code-item { font-size: 10.5px !important; line-height: 1.15 !important; }
+    .pad-eiin-title { font-size: 12px !important; }
+    .pad-bottom-double-line { margin: 3px 0 4px !important; }
+    ` : ''}
+    .report-badge { text-align: center; margin: 4px 0 2px; }
+    .report-badge span { display: inline-block; background: #ecfdf5; border: 1.5px solid #047857; color: #065f46; padding: 2px 14px; border-radius: 20px; font-weight: 800; font-size: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .report-sub { text-align: center; color: #475569; font-size: 10px; margin-bottom: 5px; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 6px; }
+    .kpi-box { border: 1px solid #cbd5e1; border-radius: 5px; padding: 3px 7px; background: #f8fafc; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .kpi-box b { display: block; font-size: 12px; color: #065f46; }
+    .kpi-box small { font-size: 9.5px; color: #475569; font-weight: 700; }
+    .sec-title { font-size: 11.5px; font-weight: 800; color: #065f46; margin: 6px 0 3px; border-left: 4px solid #047857; padding-left: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 5px; page-break-inside: auto; }
+    th, td { border: 1px solid #cbd5e1; padding: 3px 5px; text-align: left; vertical-align: top; font-size: 10px; }
+    th { background: #ecfdf5; color: #065f46; font-weight: 800; font-size: 9.5px; line-height: 1.2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     tr { page-break-inside: avoid; }
     td.kv-cell { padding: 0 !important; }
     .cell-kv-list { display: flex; flex-direction: column; width: 100%; }
-    .cell-kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; padding: 3px 6px; border-bottom: 1px solid #cbd5e1; font-size: 10.5px; line-height: 1.35; }
+    .cell-kv-row { display: flex; justify-content: space-between; align-items: baseline; gap: 5px; padding: 1.5px 5px; border-bottom: 1px solid #cbd5e1; font-size: 9.5px; line-height: 1.2; }
     .cell-kv-row:last-child { border-bottom: none; }
     .cell-kv-k { color: #334155; font-weight: 700; white-space: nowrap; }
-    .cell-kv-v { color: #0f172a; font-weight: 700; text-align: right; }
-    .cell-kv-extra { padding: 4px 6px; border-top: 1px solid #cbd5e1; background: #f8fafc; font-size: 10.5px; }
-    .sign-footer { display: flex; justify-content: space-between; margin-top: 30px; padding: 0 18px; page-break-inside: avoid; }
-    .sign-col { text-align: center; min-width: 170px; border-top: 1px solid #334155; padding-top: 5px; font-weight: 700; font-size: 11.5px; }
+    .cell-kv-v { color: #0f172a; font-weight: 700; text-align: right; white-space: nowrap; }
+    .cell-kv-extra { padding: 2px 5px; border-top: 1px solid #cbd5e1; background: #f8fafc; font-size: 9px; line-height: 1.2; }
+    .sign-footer { display: flex; justify-content: space-between; margin-top: 14px; padding: 0 18px; page-break-inside: avoid; }
+    .sign-col { text-align: center; min-width: 170px; border-top: 1px solid #334155; padding-top: 4px; font-weight: 700; font-size: 10.5px; }
   </style>
 </head>
 <body>
@@ -278,8 +286,8 @@ const BUILDING_TAB_CONFIGS = {
       { key: 'furniture', label: 'টেবিল/চেয়ার/বোর্ড', render: (r) => `টে: ${toBn(r.table_count)}, চে: ${toBn(r.chair_count)}, বো: ${toBn(r.board_count)}`, printRows: (r) => [['টেবিল', toBn(r.table_count ?? 0)], ['চেয়ার', toBn(r.chair_count ?? 0)], ['বোর্ড', toBn(r.board_count ?? 0)]] },
       { key: 'fixtures', label: 'ফ্যান/লাইট/এসি', render: (r) => `ফ্যা: ${toBn(r.fan_count)}, লা: ${toBn(r.light_count)}, AC: ${toBn(r.ac_count)}`, printRows: (r) => [['ফ্যান', toBn(r.fan_count ?? 0)], ['লাইট', toBn(r.light_count ?? 0)], ['এসি', toBn(r.ac_count ?? 0)]] },
       { key: 'openings', label: 'জানালা/দরজা/ভেন্টিলেটর', render: (r) => `জা: ${toBn(r.window_count)}, দ: ${toBn(r.door_count)}, ভে: ${toBn(r.ventilator_count)}`, printRows: (r) => [['জানালা', toBn(r.window_count ?? 0)], ['দরজা', toBn(r.door_count ?? 0)], ['ভেন্টিলেটর', toBn(r.ventilator_count ?? 0)]] },
-      { key: 'facilities', label: 'CCTV / মাল্টি / বিদ্যুৎ / ঝুড়ি', render: (r) => `CCTV:${r.has_cctv || '—'} • ম:${r.multimedia || '—'} • বি:${r.has_electricity || '—'} • ঝু:${r.has_dustbin || '—'}`, printRows: (r) => [['CCTV', r.has_cctv || '—'], ['মাল্টিমিডিয়া', r.multimedia || '—'], ['বিদ্যুৎ', r.has_electricity || '—'], ['ঝুড়ি', r.has_dustbin || '—']] },
-      { key: 'benches', label: 'বেঞ্চ তথ্য', render: (r) => Array.isArray(r.benches) && r.benches.length ? r.benches.map(b => `${toBn(b.pairs)} জোড়া (${toBn(b.length_ft)} ফু.)`).join(', ') : `${toBn(r.bench_pairs)} জোড়া`, printRows: (r) => Array.isArray(r.benches) && r.benches.length ? r.benches.map((b, i) => [`বেঞ্চ (${toBn(i + 1)})`, `${toBn(b.pairs)} জোড়া (${toBn(b.length_ft)} ফু.)`]) : [['মোট বেঞ্চ', `${toBn(r.bench_pairs ?? 0)} জোড়া`]] }
+      { key: 'facilities', label: 'CCTV / মাল্টি / বিদ্যুৎ', render: (r) => `CCTV:${r.has_cctv || '—'} • ম:${r.multimedia || '—'} • বি:${r.has_electricity || '—'}`, printRows: (r) => [['CCTV', r.has_cctv || '—'], ['মাল্টিমিডিয়া', r.multimedia || '—'], ['বিদ্যুৎ', r.has_electricity || '—']] },
+      { key: 'benches', label: 'বেঞ্চ ও ঝুড়ি', render: (r) => `${Array.isArray(r.benches) && r.benches.length ? r.benches.map(b => `${toBn(b.pairs)} জোড়া (${toBn(b.length_ft)} ফু.)`).join(', ') : `${toBn(r.bench_pairs)} জোড়া`} • ঝুড়ি:${r.has_dustbin || '—'}`, printRows: (r) => [...(Array.isArray(r.benches) && r.benches.length ? r.benches.map((b, i) => [`বেঞ্চ (${toBn(i + 1)})`, `${toBn(b.pairs)} জোড়া (${toBn(b.length_ft)} ফু.)`]) : [['মোট বেঞ্চ', `${toBn(r.bench_pairs ?? 0)} জোড়া`]]), ['ময়লার ঝুড়ি', r.has_dustbin || '—']] }
     ],
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', placeholder: 'যেমন: ১০১', required: true },
@@ -645,7 +653,8 @@ function renderRowExtraDetailHtml(tabKey, r) {
   }
   if (tabKey === 'classrooms') {
     if (Array.isArray(r.board_types) && r.board_types.length) {
-      blocks.push(`<div style="font-size:10.5px;"><b>বোর্ডের ধরন:</b> ${escHtml(r.board_types.join(', '))} • <b>পার্টিশন:</b> ${escHtml(r.partition_type || '—')}</div>`);
+      const boards = r.board_types.map(b => String(b).includes(' - ') ? String(b).split(' - ').pop() : String(b)).join(', ');
+      blocks.push(`<div style="font-size:9.5px;line-height:1.25;"><b>বোর্ড:</b> ${escHtml(boards)} • <b>পার্টিশন:</b> ${escHtml(r.partition_type || '—')}</div>`);
     }
   }
   if (tabKey === 'library_rooms') {
