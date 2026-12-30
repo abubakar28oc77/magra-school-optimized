@@ -265,6 +265,7 @@ const BUILDING_TAB_CONFIGS = {
     addLabel: '+ নতুন শ্রেণিকক্ষ যুক্ত করুন',
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর' },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
       { key: 'room_name', label: 'শ্রেণিকক্ষের নাম ও শ্রেণি/শাখা', render: (r) => `${r.room_name || r.assigned_class || '—'}${Array.isArray(r.class_sections) && r.class_sections.length ? ' [' + r.class_sections.map(cs => `${cs.class_name}${cs.section_name ? '-' + cs.section_name : ''}`).join(', ') + ']' : ''}` },
       { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
       { key: 'furniture', label: 'টেবিল/চেয়ার/বোর্ড', render: (r) => `টে: ${toBn(r.table_count)}, চে: ${toBn(r.chair_count)}, বো: ${toBn(r.board_count)}` },
@@ -279,7 +280,7 @@ const BUILDING_TAB_CONFIGS = {
       { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'ক্ষেত্রফল (বর্গফুট)', type: 'number' },
       { key: 'room_name', label: 'শ্রেণিকক্ষের নাম', placeholder: 'যেমন: ৬ষ্ঠ শ্রেণির কক্ষ' },
-      { key: 'building_name', label: 'ভবনের নাম', placeholder: 'ভবন-০২' },
+      { key: 'building_name', label: 'ভবনের নাম', type: 'building_select' },
       { key: 'floor', label: 'তলা', type: 'combobox', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা', '৫ম তলা'] },
       { key: 'ac_count', label: 'এসি সংখ্যা', type: 'number' },
       { key: 'table_count', label: 'টেবিল সংখ্যা', type: 'number' },
@@ -322,7 +323,7 @@ const BUILDING_TAB_CONFIGS = {
       }
     ],
     defaultItem: {
-      room_no: '', length_ft: 28, width_ft: 22, area_sqft: 616, room_name: '', building_name: 'ভবন-০২', floor: 'নিচতলা',
+      room_no: '', length_ft: 28, width_ft: 22, area_sqft: 616, room_name: '', building_name: '', floor: 'নিচতলা',
       assigned_class: '', ac_count: 0, table_count: 1, chair_count: 1, board_count: 1, fan_count: 4, light_count: 4,
       window_count: 4, door_count: 2, ventilator_count: 4, has_cctv: 'হ্যাঁ', multimedia: 'না', has_electricity: 'হ্যাঁ',
       has_dustbin: 'হ্যাঁ', partition_type: 'পাকা ইটের দেয়াল', board_types: ['White board - হোয়াইট বোর্ড'],
@@ -342,6 +343,7 @@ const BUILDING_TAB_CONFIGS = {
     addLabel: '+ নতুন বিজ্ঞানাগার যুক্ত করুন',
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর' },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
       { key: 'lab_type', label: 'বিজ্ঞানাগারের ধরন' },
       { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
       { key: 'fixtures', label: 'ফ্যান ও লাইট সংখ্যা', render: (r) => `ফ্যান: ${toBn(r.fan_count)}, লাইট: ${toBn(r.light_count)}` },
@@ -354,7 +356,7 @@ const BUILDING_TAB_CONFIGS = {
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
       { key: 'lab_type', label: 'বিজ্ঞানাগারের ধরন', type: 'combobox', options: ['সমন্বিত বিজ্ঞানাগার (পদার্থ, রসায়ন ও জীববিজ্ঞান)', 'পদার্থবিজ্ঞান ল্যাব', 'রসায়ন ল্যাব', 'জীববিজ্ঞান ল্যাব', 'সাধারণ বিজ্ঞান ল্যাব'] },
       { key: 'name', label: 'ল্যাবের নাম', placeholder: 'যেমন: কেন্দ্রীয় সমন্বিত বিজ্ঞানাগার' },
-      { key: 'building_name', label: 'ভবনের নাম' },
+      { key: 'building_name', label: 'ভবনের নাম', type: 'building_select' },
       { key: 'floor', label: 'তলা', type: 'combobox', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
       { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
       { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
@@ -372,7 +374,7 @@ const BUILDING_TAB_CONFIGS = {
       { key: 'condition', label: 'বর্তমান অবস্থা', type: 'combobox', options: ['উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] }
     ],
     defaultItem: {
-      room_no: '', lab_type: 'সমন্বিত বিজ্ঞানাগার (পদার্থ, রসায়ন ও জীববিজ্ঞান)', name: '', building_name: 'ভবন-০৩', floor: 'নিচতলা',
+      room_no: '', lab_type: 'সমন্বিত বিজ্ঞানাগার (পদার্থ, রসায়ন ও জীববিজ্ঞান)', name: '', building_name: '', floor: 'নিচতলা',
       length_ft: 30, width_ft: 24, area_sqft: 720, fan_count: 6, light_count: 6, has_electricity: 'হ্যাঁ', has_equipment: 'হ্যাঁ (পর্যাপ্ত)',
       has_dustbin: 'হ্যাঁ', capacity: 40, subjects: 'পদার্থ, রসায়ন ও জীববিজ্ঞান', equipment_status: 'পর্যাপ্ত', water_gas: 'পানি ও বেসিন সংযুক্ত', incharge: '', condition: 'উত্তম'
     },
@@ -390,6 +392,7 @@ const BUILDING_TAB_CONFIGS = {
     addLabel: '+ গ্রন্থাগার কক্ষ যুক্ত করুন',
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর ও ধরন', render: (r) => `${r.room_no || '—'} (${r.room_type || '—'})` },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
       { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ (ফুট)', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
       { key: 'books', label: 'পাঠ্যবই ও সহায়ক বই', render: (r) => `পাঠ্য: ${toBn(r.textbooks_count)} • সহায়ক: ${toBn(r.reference_books_count)}` },
       { key: 'furniture', label: 'টেবিল/চেয়ার/তাক', render: (r) => `টে:${toBn(r.reading_tables)}, চে:${toBn(r.chair_count)}, তাক:${toBn(r.bookshelves_count)}` },
@@ -399,6 +402,8 @@ const BUILDING_TAB_CONFIGS = {
     ],
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
+      { key: 'building_name', label: 'ভবনের নাম', type: 'building_select' },
+      { key: 'floor', label: 'তলা', type: 'combobox', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
       { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
       { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
@@ -442,7 +447,7 @@ const BUILDING_TAB_CONFIGS = {
       }
     ],
     defaultItem: {
-      room_no: '', name: 'কেন্দ্রীয় গ্রন্থাগার কক্ষ', building_name: 'ভবন-০৩', floor: 'নিচতলা',
+      room_no: '', name: 'কেন্দ্রীয় গ্রন্থাগার কক্ষ', building_name: '', floor: 'নিচতলা',
       length_ft: 30, width_ft: 20, area_sqft: 600, textbooks_count: 1000, reference_books_count: 2000,
       light_count: 6, fan_count: 4, reading_tables: 6, chair_count: 30, bookshelves_count: 12,
       has_electricity: 'হ্যাঁ', room_type: 'স্বতন্ত্র পাকা গ্রন্থাগার কক্ষ', has_map: 'হ্যাঁ', has_globe: 'হ্যাঁ',
@@ -463,6 +468,7 @@ const BUILDING_TAB_CONFIGS = {
     addLabel: '+ নতুন কম্পিউটার ল্যাব যুক্ত করুন',
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}` },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
       { key: 'lab_type', label: 'কম্পিউটার ল্যাবের ধরন' },
       { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
       { key: 'pcs', label: 'কম্পিউটার/ল্যাপটপ ও সচল', render: (r) => `ডে: ${toBn(r.desktop_count)} + ল্যা: ${toBn(r.laptop_count)} (সচল: ${toBn(r.active_devices)})` },
@@ -473,6 +479,8 @@ const BUILDING_TAB_CONFIGS = {
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
       { key: 'name', label: 'কক্ষের নাম', placeholder: 'যেমন: শেখ রাসেল ডিজিটাল ল্যাব', required: true },
+      { key: 'building_name', label: 'ভবনের নাম', type: 'building_select' },
+      { key: 'floor', label: 'তলা', type: 'combobox', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
       { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
       { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
@@ -498,7 +506,7 @@ const BUILDING_TAB_CONFIGS = {
       { key: 'condition', label: 'বর্তমান অবস্থা', type: 'combobox', options: ['অতি উত্তম', 'উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] }
     ],
     defaultItem: {
-      room_no: '', name: 'আইসিটি ও কম্পিউটার ল্যাব', building_name: 'ভবন-০৩', floor: 'নিচতলা',
+      room_no: '', name: 'আইসিটি ও কম্পিউটার ল্যাব', building_name: '', floor: 'নিচতলা',
       length_ft: 30, width_ft: 20, area_sqft: 600, has_electricity: 'হ্যাঁ', has_board: 'হ্যাঁ',
       chair_count: 25, table_count: 12, desk_count: 10, shelf_count: 2, almirah_count: 2, cabinet_count: 1,
       desktop_count: 15, laptop_count: 5, active_devices: 20, nonfunctional_devices: 0,
@@ -519,6 +527,7 @@ const BUILDING_TAB_CONFIGS = {
     addLabel: '+ নতুন কমন রুম যুক্ত করুন',
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}` },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
       { key: 'room_type', label: 'কমন রুমের ধরন' },
       { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
       { key: 'furniture', label: 'ডেস্ক/টেবিল/চেয়ার/আলমারি/কেবিনেট/তাক', render: (r) => `ডে:${toBn(r.desk_count)}, টে:${toBn(r.table_count)}, চে:${toBn(r.chair_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}, তা:${toBn(r.shelf_count)}` },
@@ -528,6 +537,8 @@ const BUILDING_TAB_CONFIGS = {
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
       { key: 'name', label: 'কমন রুমের নাম', placeholder: 'যেমন: ছাত্রী কমন রুম' },
+      { key: 'building_name', label: 'ভবনের নাম', type: 'building_select' },
+      { key: 'floor', label: 'তলা', type: 'combobox', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
       { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
       { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
@@ -550,7 +561,7 @@ const BUILDING_TAB_CONFIGS = {
       { key: 'condition', label: 'বর্তমান অবস্থা', type: 'combobox', options: ['উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] }
     ],
     defaultItem: {
-      room_no: '', name: '', building_name: 'ভবন-০৪', floor: 'নিচতলা',
+      room_no: '', name: '', building_name: '', floor: 'নিচতলা',
       length_ft: 24, width_ft: 16, area_sqft: 384, has_electricity: 'হ্যাঁ', room_type: 'ছাত্রী কমন রুম',
       desk_count: 4, table_count: 2, cabinet_count: 1, almirah_count: 1,
       carrom_count: 1, tt_count: 0, chess_count: 2, ludo_count: 2,
@@ -571,6 +582,7 @@ const BUILDING_TAB_CONFIGS = {
     addLabel: '+ নতুন কক্ষ যুক্ত করুন',
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর' },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—') },
       { key: 'name', label: 'কক্ষের নাম' },
       { key: 'category', label: 'রুমের ধরন' },
       { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)` },
@@ -581,6 +593,8 @@ const BUILDING_TAB_CONFIGS = {
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
       { key: 'name', label: 'কক্ষের নাম', placeholder: 'যেমন: প্রধান শিক্ষকের কক্ষ / অফিস কক্ষ', required: true },
+      { key: 'building_name', label: 'ভবনের নাম', type: 'building_select' },
+      { key: 'floor', label: 'তলা', type: 'combobox', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
       { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
       { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
       { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
@@ -601,7 +615,7 @@ const BUILDING_TAB_CONFIGS = {
     ],
     defaultItem: {
       room_no: '', name: '', length_ft: 20, width_ft: 15, area_sqft: 300, category: 'প্রশাসনিক কক্ষ',
-      building_name: 'ভবন-০১', floor: 'নিচতলা', desk_count: 1, table_count: 1, shelf_count: 1, chair_count: 5,
+      building_name: '', floor: 'নিচতলা', desk_count: 1, table_count: 1, shelf_count: 1, chair_count: 5,
       almirah_count: 2, cabinet_count: 1, printer_count: 0, light_count: 3, fan_count: 2, computer_count: 0,
       has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', condition: 'ভালো'
     },
@@ -1804,7 +1818,26 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
                   <select style={inputStyle} value={draft[f.key] ?? ''} onChange={e => setDraft({ ...draft, [f.key]: e.target.value })}>
                     {f.options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
                   </select>
-                ) : f.type === 'combobox' ? (
+                ) : f.type === 'building_select' ? (() => {
+                  const bldOpts = [...new Set(
+                    (Array.isArray(bld.buildings) ? bld.buildings : [])
+                      .map(b => {
+                        const code = String(b?.code || '').trim();
+                        const name = String(b?.name || '').trim();
+                        if (code && name && code !== name) return `${code} — ${name}`;
+                        return name || code;
+                      })
+                      .filter(Boolean)
+                  )];
+                  const curVal = String(draft[f.key] ?? '').trim();
+                  const opts = curVal && !bldOpts.includes(curVal) ? [curVal, ...bldOpts] : bldOpts;
+                  return (
+                    <select style={inputStyle} value={draft[f.key] ?? ''} onChange={e => setDraft({ ...draft, [f.key]: e.target.value })}>
+                      <option value="">{bldOpts.length ? '-- ভবন নির্বাচন করুন --' : '-- আগে ১নং ট্যাবে ভবন যুক্ত করুন --'}</option>
+                      {opts.map(opt => <option key={opt} value={opt}>{opt}</option>)}
+                    </select>
+                  );
+                })() : f.type === 'combobox' ? (
                   <>
                     <input
                       type="text"
