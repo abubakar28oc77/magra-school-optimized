@@ -105,14 +105,28 @@ export const DEFAULT_INSTITUTION_DATA = {
   about: {
     name_bn: 'মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়',
     name_en: 'Magra Pals Union High School',
-    eiin: '114290',
-    mpo: '4206071302',
-    board_code: '4621',
+    institution_type: 'স্কুল',
+    eiin: '১১৪২৯০',
+    mpo: '৪২০৬০৭১৩০২',
+    board_code: '৪৮৭৭',
+    stipend_code: '১০৮৬৪০১',
     established: '১৯৪৬',
+    region: 'MYMENSINGH - ময়মনসিংহ',
+    district: 'TANGAIL - টাঙ্গাইল',
+    upazila: 'KALIHATI - কালিহাতী',
+    constituency: 'Tangail-৪ (১৩৩)',
+    village_road: 'MAGRA',
+    mouza_name: 'MAGRA',
+    dag_no: '২০৫১',
+    union_name: 'DASSOKIA',
+    post_office: 'MAGRA',
+    post_code: '১৯৭৪',
+    head_name: 'MUHAMMAD SHAFIQUL ISLAM',
+    head_mobile: '০১৭৫৩৫৩৯৬৮০',
     address: 'গ্রাম ও ডাকঘর: মগড়া, উপজেলা: কালিহাতি, জেলা: টাঙ্গাইল',
-    phone: '01712-345678',
+    phone: '১৩০৯১১৪২৯০',
     email: 'magrapuhs.46@gmail.com',
-    website: 'https://abubakar28oc77.github.io/magra-school-management/',
+    website: 'magrapalshs.edu.bd',
     profile_text: 'টাঙ্গাইল জেলার কালিহাতি উপজেলার ঐতিহ্যবাহী বিদ্যাপীঠ মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় ১৯৪৬ খ্রিষ্টাব্দে প্রতিষ্ঠিত হয়ে দীর্ঘ আট দশক ধরে এই জনপদে শিক্ষার আলো ছড়িয়ে আসছে। মানসম্মত শিক্ষা, সুশৃঙ্খল পরিবেশ, আধুনিক তথ্যপ্রযুক্তির ব্যবহার এবং সহশিক্ষা কার্যক্রমে অত্র বিদ্যালয়টি একটি শীর্ষস্থানীয় আদর্শ প্রতিষ্ঠান।',
     stats: {
       students: '১২৫০+',
@@ -718,6 +732,22 @@ export function getStoredInstitutionData() {
     if (raw) {
       const parsed = JSON.parse(raw);
       const merged = { ...DEFAULT_INSTITUTION_DATA, ...parsed };
+
+      // Ensure about fields include all official metadata while preserving manual user edits
+      const savedAbout = (parsed.about && typeof parsed.about === 'object') ? { ...parsed.about } : {};
+      if (!savedAbout.board_code || savedAbout.board_code === '4621') savedAbout.board_code = DEFAULT_INSTITUTION_DATA.about.board_code;
+      if (!savedAbout.phone || savedAbout.phone === '01712-345678') savedAbout.phone = DEFAULT_INSTITUTION_DATA.about.phone;
+      if (!savedAbout.website || String(savedAbout.website).includes('github.io')) savedAbout.website = DEFAULT_INSTITUTION_DATA.about.website;
+      if (!savedAbout.eiin || savedAbout.eiin === '114290') savedAbout.eiin = DEFAULT_INSTITUTION_DATA.about.eiin;
+      if (!savedAbout.mpo || savedAbout.mpo === '4206071302') savedAbout.mpo = DEFAULT_INSTITUTION_DATA.about.mpo;
+      merged.about = {
+        ...DEFAULT_INSTITUTION_DATA.about,
+        ...savedAbout,
+        stats: {
+          ...DEFAULT_INSTITUTION_DATA.about.stats,
+          ...(savedAbout.stats || {})
+        }
+      };
 
       // Normalize committee structure to guarantee both ad-hoc and regular divisions exist
       if (merged.committee) {

@@ -2324,6 +2324,29 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
       const ab = instData.about || {};
       const stats = ab.stats || {};
       const livePersonCounts = getLiveInstitutionPersonCounts();
+      const infoRows = [
+        ['প্রতিষ্ঠানের নাম (বাংলায়)', ab.name_bn || 'মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়'],
+        ['ইআইআইএন (EIIN)', ab.eiin || '১১৪২৯০'],
+        ['প্রতিষ্ঠানের ধরন', ab.institution_type || 'স্কুল'],
+        ['শিক্ষা বোর্ড কর্তৃক প্রতিষ্ঠানের কোড', ab.board_code || '৪৮৭৭'],
+        ['এমপিও কোড', ab.mpo || '৪২০৬০৭১৩০২'],
+        ['উপবৃত্তি কোড', ab.stipend_code || '১০৮৬৪০১'],
+        ['অঞ্চল', ab.region || 'MYMENSINGH - ময়মনসিংহ'],
+        ['জেলা', ab.district || 'TANGAIL - টাঙ্গাইল'],
+        ['উপজেলা/থানা', ab.upazila || 'KALIHATI - কালিহাতী'],
+        ['সংসদীয় আসন (নির্বাচনক্ষেত্র)', ab.constituency || 'Tangail-৪ (১৩৩)'],
+        ['গ্রাম/হোল্ডিং নম্বর/রোড', ab.village_road || 'MAGRA'],
+        ['মূলভবনের মৌজার নাম', ab.mouza_name || 'MAGRA'],
+        ['মূল ভবনের দাগ নম্বর', ab.dag_no || '২০৫১'],
+        ['ইউনিয়ন', ab.union_name || 'DASSOKIA'],
+        ['ডাকঘর', ab.post_office || 'MAGRA'],
+        ['পোস্ট কোড', ab.post_code || '১৯৭৪'],
+        ['প্রতিষ্ঠানের মোবাইল', ab.phone || '১৩০৯১১৪২৯০'],
+        ['প্রতিষ্ঠান প্রধানের নাম', ab.head_name || 'MUHAMMAD SHAFIQUL ISLAM'],
+        ['মোবাইল (প্রতিষ্ঠান প্রধান)', ab.head_mobile || '০১৭৫৩৫৩৯৬৮০'],
+        ['প্রতিষ্ঠানের ই-মেইল', ab.email || 'magrapuhs.46@gmail.com'],
+        ['ওয়েব এড্রেস', ab.website || 'magrapalshs.edu.bd']
+      ];
       return (
         <div className="submenu-content">
           <div className="modal-hero-badge">🏛️ বিদ্যালয় পরিচিতি</div>
@@ -2333,7 +2356,9 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
           </p>
           <div className="info-stats-grid">
             <div className="info-stat-card"><b>{ab.eiin || '১১৪২৯০'}</b><span>EIIN নম্বর</span></div>
+            <div className="info-stat-card"><b>{ab.board_code || '৪৮৭৭'}</b><span>বোর্ড কোড</span></div>
             <div className="info-stat-card"><b>{ab.mpo || '৪২০৬০৭১৩০২'}</b><span>MPO কোড</span></div>
+            <div className="info-stat-card"><b>{ab.stipend_code || '১০৮৬৪০১'}</b><span>উপবৃত্তি কোড</span></div>
             <div className="info-stat-card"><b>{ab.established || '১৯৪৬'}</b><span>প্রতিষ্ঠার সন</span></div>
             <div className="info-stat-card"><b>{toBn(livePersonCounts.students)} জন</b><span>মোট শিক্ষার্থী</span></div>
             <div className="info-stat-card"><b>{toBn(livePersonCounts.teachers)} জন</b><span>শিক্ষক সংখ্যা</span></div>
@@ -2343,10 +2368,27 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
             <div className="info-stat-card"><b>{stats.classrooms || '২৪টি'}</b><span>শ্রেণিকক্ষ</span></div>
             <div className="info-stat-card"><b>{stats.pass_rate || '৯৮.৫%'}</b><span>গড় পাসের হার</span></div>
           </div>
-          <div style={{ marginTop: '16px', background: '#f8fafc', padding: '14px 18px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+
+          <div style={{ marginTop: '16px', background: '#ffffff', padding: '14px 16px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={{ margin: '0 0 10px', color: '#065f46', fontSize: '15px', borderBottom: '2px solid #d1fae5', paddingBottom: '6px' }}>
+              📋 প্রাতিষ্ঠানিক ও দাপ্তরিক তথ্যাবলি
+            </h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: '8px' }}>
+              {infoRows.map(([lbl, val]) => (
+                <div key={lbl} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', background: '#f8fafc', padding: '7px 11px', borderRadius: '6px', border: '1px solid #e2e8f0', fontSize: '12.5px' }}>
+                  <span style={{ color: '#475569', fontWeight: 700 }}>{lbl}:</span>
+                  <b style={{ color: '#0f172a', textAlign: 'right' }}>{val}</b>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ marginTop: '14px', background: '#f8fafc', padding: '14px 18px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
             <h4 style={{ margin: '0 0 6px', color: '#047857' }}>📍 ক্যাম্পাস যোগাযোগ ও অবস্থান:</h4>
             <p style={{ margin: '2px 0', fontSize: '13.5px', color: '#334155' }}><b>ঠিকানা:</b> {ab.address || 'গ্রাম ও ডাকঘর: মগড়া, উপজেলা: কালিহাতি, জেলা: টাঙ্গাইল'}</p>
-            <p style={{ margin: '2px 0', fontSize: '13.5px', color: '#334155' }}><b>মোবাইল/ফোন:</b> {ab.phone || '01712-345678'} • <b>ইমেইল:</b> {ab.email || 'magrapuhs.46@gmail.com'}</p>
+            <p style={{ margin: '2px 0', fontSize: '13.5px', color: '#334155' }}>
+              <b>প্রতিষ্ঠানের মোবাইল:</b> {ab.phone || '১৩০৯১১৪২৯০'} • <b>ই-মেইল:</b> {ab.email || 'magrapuhs.46@gmail.com'} • <b>ওয়েবসাইট:</b> {ab.website || 'magrapalshs.edu.bd'}
+            </p>
           </div>
         </div>
       );

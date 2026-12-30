@@ -597,9 +597,9 @@ function SectionAbout({ data, onChange, onSave, onReset, onPreview }) {
         example="টাঙ্গাইল জেলার কালিহাতি উপজেলার ঐতিহ্যবাহী বিদ্যাপীঠ মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় ১৯৪৬ খ্রিষ্টাব্দে প্রতিষ্ঠিত..."
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px', marginBottom: '14px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px', marginBottom: '14px' }}>
         <div>
-          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>প্রতিষ্ঠানের নাম (বাংলা):</label>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>প্রতিষ্ঠানের নাম (বাংলায়):</label>
           <input
             style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
             value={data.name_bn || ''}
@@ -615,7 +615,16 @@ function SectionAbout({ data, onChange, onSave, onReset, onPreview }) {
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>EIIN নম্বর:</label>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>প্রতিষ্ঠানের ধরন:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.institution_type || ''}
+            onChange={(e) => updateField('institution_type', e.target.value)}
+            placeholder="যেমন: স্কুল"
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>ইআইআইএন (EIIN):</label>
           <input
             style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
             value={data.eiin || ''}
@@ -623,11 +632,27 @@ function SectionAbout({ data, onChange, onSave, onReset, onPreview }) {
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>MPO কোড:</label>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>শিক্ষা বোর্ড কর্তৃক প্রতিষ্ঠানের কোড:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.board_code || ''}
+            onChange={(e) => updateField('board_code', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>এমপিও কোড (MPO কোড):</label>
           <input
             style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
             value={data.mpo || ''}
             onChange={(e) => updateField('mpo', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>উপবৃত্তি কোড:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.stipend_code || ''}
+            onChange={(e) => updateField('stipend_code', e.target.value)}
           />
         </div>
         <div>
@@ -639,15 +664,23 @@ function SectionAbout({ data, onChange, onSave, onReset, onPreview }) {
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>বোর্ড কোড:</label>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>প্রতিষ্ঠান প্রধানের নাম:</label>
           <input
             style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-            value={data.board_code || ''}
-            onChange={(e) => updateField('board_code', e.target.value)}
+            value={data.head_name || ''}
+            onChange={(e) => updateField('head_name', e.target.value)}
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>অফিসিয়াল মোবাইল / ফোন:</label>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>মোবাইল (প্রতিষ্ঠান প্রধান):</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.head_mobile || ''}
+            onChange={(e) => updateField('head_mobile', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>প্রতিষ্ঠানের মোবাইল:</label>
           <input
             style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
             value={data.phone || ''}
@@ -655,11 +688,103 @@ function SectionAbout({ data, onChange, onSave, onReset, onPreview }) {
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>অফিসিয়াল ইমেইল:</label>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>প্রতিষ্ঠানের ই-মেইল:</label>
           <input
             style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
             value={data.email || ''}
             onChange={(e) => updateField('email', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>ওয়েব এড্রেস:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.website || ''}
+            onChange={(e) => updateField('website', e.target.value)}
+          />
+        </div>
+      </div>
+
+      <h4 style={{ color: '#047857', margin: '12px 0 8px', fontSize: '14px' }}>🗺️ ভৌগোলিক অবস্থান, মৌজা ও প্রশাসনিক তথ্য:</h4>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px', marginBottom: '14px', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>অঞ্চল:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.region || ''}
+            onChange={(e) => updateField('region', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>জেলা:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.district || ''}
+            onChange={(e) => updateField('district', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>উপজেলা/থানা:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.upazila || ''}
+            onChange={(e) => updateField('upazila', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>সংসদীয় আসন (নির্বাচনক্ষেত্র):</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.constituency || ''}
+            onChange={(e) => updateField('constituency', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>ইউনিয়ন:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.union_name || ''}
+            onChange={(e) => updateField('union_name', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>ডাকঘর:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.post_office || ''}
+            onChange={(e) => updateField('post_office', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>পোস্ট কোড:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.post_code || ''}
+            onChange={(e) => updateField('post_code', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>গ্রাম/হোল্ডিং নম্বর/রোড:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.village_road || ''}
+            onChange={(e) => updateField('village_road', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>মূলভবনের মৌজার নাম:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.mouza_name || ''}
+            onChange={(e) => updateField('mouza_name', e.target.value)}
+          />
+        </div>
+        <div>
+          <label style={{ display: 'block', fontWeight: 700, fontSize: '12.5px', marginBottom: '4px' }}>মূল ভবনের দাগ নম্বর:</label>
+          <input
+            style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+            value={data.dag_no || ''}
+            onChange={(e) => updateField('dag_no', e.target.value)}
           />
         </div>
       </div>
