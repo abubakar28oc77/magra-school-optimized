@@ -64,17 +64,70 @@ const CATEGORY_TAG_PREFIX = {
   'নেটওয়ার্ক ইকুইপমেন্ট': 'NET'
 };
 
-const CATEGORY_DEFAULT_SPECS = {
-  'ল্যাপটপ': { model: 'ল্যাব ল্যাপটপ', cpu: 'Intel Core i5 / i3', ram: '8 GB DDR4', storage: '256/512 GB SSD' },
-  'ডেস্কটপ': { model: 'ল্যাব ডেস্কটপ পিসি', cpu: 'Intel Core i3 / i5', ram: '8 GB DDR4', storage: '256 GB SSD' },
-  'প্রিন্টার': { model: 'নেটওয়ার্ক লেজার প্রিন্টার', cpu: 'Mono Laser', ram: '', storage: '' },
-  'স্ক্যানার': { model: 'ফ্ল্যাটবেড স্ক্যানার', cpu: '2400 dpi CIS', ram: '', storage: '' },
-  'স্মার্ট টিভি': { model: 'ইন্টারেক্টিভ স্মার্ট টেলিভিশন', cpu: '4K UHD Android TV', ram: '', storage: '' },
-  'প্রজেক্টর': { model: 'মাল্টিমিডিয়া প্রজেক্টর', cpu: 'High-Lumen Projection', ram: '', storage: '' },
-  'আইপিএস / ইউপিএস': { model: 'অনলাইন ইউপিএস / আইপিএস', cpu: 'পাওয়ার ব্যাকআপ', ram: '', storage: '' },
-  'মনিটর': { model: 'এলইডি / আইপিএস মনিটর', cpu: 'Full HD Display', ram: '', storage: '' },
-  'নেটওয়ার্ক ইকুইপমেন্ট': { model: 'মডেম / রাউটার ও নেটওয়ার্ক সুইচ', cpu: 'হাই-স্পিড ব্রডব্যান্ড', ram: '', storage: '' }
-};
+const KNOWN_LEGACY_MOCK_SPEC_MODELS = new Set([
+  'HP ProDesk 400 G7 Microtower',
+  'Dell OptiPlex 3080 Micro',
+  'Acer TravelMate P214 Core i5',
+  'HP ProBook 450 G8',
+  'Dell Vostro 3510',
+  'Lenovo ThinkPad E14 Gen 2',
+  'HP 22f 21.5" Full HD IPS Display',
+  'Walton 65" 4K UHD Smart Google TV',
+  'Epson EB-685Wi Ultra Short Throw',
+  'Canon imageCLASS LBP2900B',
+  'HP LaserJet Pro MFP M126nw (Print/Scan/Copy)',
+  'Canon CanoScan LiDE 300 2400x2400 dpi',
+  'Santak Castle Online 5KVA UPS',
+  'MikroTik Cloud Router Switch 24-Port 1Gbps',
+  'ল্যাব ল্যাপটপ',
+  'ল্যাব ডেস্কটপ পিসি',
+  'নেটওয়ার্ক লেজার প্রিন্টার',
+  'ফ্ল্যাটবেড স্ক্যানার',
+  'ইন্টারেক্টিভ স্মার্ট টেলিভিশন',
+  'মাল্টিমিডিয়া প্রজেক্টর',
+  'অনলাইন ইউপিএস / আইপিএস',
+  'এলইডি / আইপিএস মনিটর',
+  'মডেম / রাউটার ও নেটওয়ার্ক সুইচ'
+]);
+
+const KNOWN_LEGACY_MOCK_ID_RE = /^(pc|lp|mon|tv|prj|prn|scn|ups|net|rep|scr)-\d{2}$/;
+
+/**
+ * Strip fake prefilled demo specs (Acer/HP/Dell/Intel/IP/mock source) from devices once,
+ * keeping clean room/category slots ready for real school hardware entry.
+ */
+export function stripFakeLabDefaults(devices = [], computerLabs = []) {
+  const list = Array.isArray(devices) ? devices : [];
+  const cleanSlots = list.filter((d) => {
+    if (!d || typeof d !== 'object') return false;
+    // Remove legacy mock repair/scrap sample items
+    if (/^(rep|scr)-\d{2}$/.test(String(d.id || ''))) return false;
+    return true;
+  }).map((d) => {
+    const isMockId = KNOWN_LEGACY_MOCK_ID_RE.test(String(d.id || ''));
+    const isAutoPlaceholder =
+      Boolean(d.autoSyncedFromLab) &&
+      (KNOWN_LEGACY_MOCK_SPEC_MODELS.has(String(d.model || '')) ||
+        String(d.source || '') === 'বিদ্যালয় কম্পিউটার ল্যাব (১ম স্টক রেজিস্টার)');
+    const isFakeDemoSpec = KNOWN_LEGACY_MOCK_SPEC_MODELS.has(String(d.model || ''));
+    if (!isMockId && !isAutoPlaceholder && !isFakeDemoSpec) {
+      return d;
+    }
+    return {
+      ...d,
+      model: '',
+      cpu: '',
+      ram: '',
+      storage: '',
+      ip: '',
+      source: '',
+      procurementYear: '',
+      condition: (d.registerType || 'active') === 'active' ? 'সক্রিয়' : d.condition,
+      autoSyncedFromLab: true
+    };
+  });
+  return reconcileLabDevicesFromRooms(computerLabs, cleanSlots).devices;
+}
 
 /**
  * Extract desired per-category active equipment slots from Building Details `computer_labs`.
@@ -166,28 +219,30 @@ export function reconcileLabDevicesFromRooms(computerLabs, currentDevices = []) 
 
     for (let i = 0; i < want.length; i++) {
       const slot = want[i];
+      const numStr = String(i + 1).padStart(2, '0');
+      const prefix = CATEGORY_TAG_PREFIX[cat] || 'EQP';
       if (i < curList.length) {
         const prev = curList[i];
         const nextDesk = prev.autoSyncedFromLab ? slot.labLabel : (prev.desk || slot.labLabel);
-        if (nextDesk !== prev.desk) changed = true;
-        nextActiveItems.push({ ...prev, desk: nextDesk });
+        const isCleanPlaceholder = prev.autoSyncedFromLab && !prev.model && !prev.cpu && !prev.ram && !prev.storage && !prev.source;
+        const nextTag = isCleanPlaceholder ? `MP-LAB${slot.labNo}-${prefix}-${numStr}` : prev.assetTag;
+        const nextName = isCleanPlaceholder ? `${slot.displayName} #${toBnCount(numStr)}` : prev.name;
+        if (nextDesk !== prev.desk || nextTag !== prev.assetTag || nextName !== prev.name) changed = true;
+        nextActiveItems.push({ ...prev, assetTag: nextTag, name: nextName, desk: nextDesk });
       } else {
-        const prefix = CATEGORY_TAG_PREFIX[cat] || 'EQP';
-        const numStr = String(i + 1).padStart(2, '0');
-        const specs = CATEGORY_DEFAULT_SPECS[cat] || { model: slot.displayName, cpu: '', ram: '', storage: '' };
         nextActiveItems.push({
           id: `sync-${prefix.toLowerCase()}-${slot.labNo}-${i + 1}-${Date.now().toString(36)}`,
           assetTag: `MP-LAB${slot.labNo}-${prefix}-${numStr}`,
           name: `${slot.displayName} #${toBnCount(numStr)}`,
           category: cat,
-          model: specs.model,
-          cpu: specs.cpu,
-          ram: specs.ram,
-          storage: specs.storage,
-          source: 'বিদ্যালয় কম্পিউটার ল্যাব (১ম স্টক রেজিস্টার)',
-          procurementYear: '২০২৬',
+          model: '',
+          cpu: '',
+          ram: '',
+          storage: '',
+          source: '',
+          procurementYear: '',
           condition: 'সক্রিয়',
-          ip: 'N/A',
+          ip: '',
           desk: slot.labLabel,
           registerType: 'active',
           autoSyncedFromLab: true
@@ -224,13 +279,16 @@ export function syncComputerLabsToStockStorage(computerLabs) {
       return null;
     }
 
-    const { devices: nextDevices } = reconcileLabDevicesFromRooms(computerLabs, existingDevices || []);
+    const nextDevices = !currentYearData.lab?.cleanedFakeSpecsV2
+      ? stripFakeLabDefaults(existingDevices || [], computerLabs)
+      : reconcileLabDevicesFromRooms(computerLabs, existingDevices || []).devices;
     const updatedYearData = {
       ...currentYearData,
       lab: {
         ...(currentYearData.lab || {}),
         devices: nextDevices,
-        syncedWithComputerLabs: true
+        syncedWithComputerLabs: true,
+        cleanedFakeSpecsV2: true
       }
     };
 
@@ -295,7 +353,7 @@ export function buildUpdatedComputerLabsFromDevices(computerLabs, allDevices) {
     const cnt = countCat(mapped);
     handledExtraCats.add(mapped);
     if (cnt > 0) {
-      nextExtras.push({ ...ef, value: String(cnt).padStart(2, '0') });
+      nextExtras.push(cnt === prevNum ? ef : { ...ef, value: String(cnt).padStart(2, '0') });
     }
   });
   extraCats.forEach((cat) => {

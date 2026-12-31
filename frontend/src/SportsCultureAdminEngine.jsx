@@ -5,7 +5,7 @@ import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr, resolveStudent
 import { pushKeyToCloud } from './supabaseClient';
 import { getStoredInstitutionData, saveStoredInstitutionData } from './defaultInstitutionData';
 import { SyncedComputerLabAdminSection } from './InstitutionInfrastructureViews';
-import { reconcileLabDevicesFromRooms, buildUpdatedComputerLabsFromDevices, getAllEquipmentCategories } from './labStockSync';
+import { reconcileLabDevicesFromRooms, buildUpdatedComputerLabsFromDevices, getAllEquipmentCategories, stripFakeLabDefaults } from './labStockSync';
 
 const STORAGE_KEY = 'magra_sports_culture_admin_v2';
 const STORAGE_BY_YEAR_KEY = 'magra_sports_culture_by_year';
@@ -234,39 +234,10 @@ const INITIAL_DATA = {
     }
   ],
   lab: {
-    inCharge: 'মুহাম্মদ আবুবকর সিদ্দিক (সহকারী শিক্ষক, আইসিটি ও ল্যাব ইনচার্জ)',
-    assistant: 'মোঃ মামুন মিয়া (ল্যাব সহকারী ও টেকনিশিয়ান)',
-    room: 'দ্বিতীয় তলা, পূর্ব ভবন (কক্ষ নং ২০৪)',
-    devices: [
-      // 1. সচল স্টক রেজিস্টার বুক (Active Stock Register)
-      { id: 'pc-01', assetTag: 'MP-SRDL-PC-01', name: 'মাস্টার কন্ট্রোল ওয়ার্কস্টেশন (শিক্ষক ও ইনচার্জ)', category: 'ডেস্কটপ', model: 'HP ProDesk 400 G7 Microtower', cpu: 'Intel Core i5 10th Gen 3.10GHz', ram: '16 GB DDR4', storage: '512 GB NVMe SSD + 1TB HDD', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি অনুদান)', procurementYear: '২০২১', condition: 'সক্রিয় ও চমৎকার', ip: '192.168.1.10', desk: 'মঞ্চ শিক্ষক ডেস্ক-০১', registerType: 'active' },
-      { id: 'pc-02', assetTag: 'MP-SRDL-PC-02', name: 'শিক্ষার্থী ওয়ার্কস্টেশন ০২', category: 'ডেস্কটপ', model: 'Dell OptiPlex 3080 Micro', cpu: 'Intel Core i3 10th Gen', ram: '8 GB DDR4', storage: '256 GB SSD', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি অনুদান)', procurementYear: '২০২১', condition: 'সক্রিয়', ip: '192.168.1.11', desk: 'সারি-১, ডেস্ক-০২', registerType: 'active' },
-      { id: 'pc-03', assetTag: 'MP-SRDL-PC-03', name: 'শিক্ষার্থী ওয়ার্কস্টেশন ০৩', category: 'ডেস্কটপ', model: 'Dell OptiPlex 3080 Micro', cpu: 'Intel Core i3 10th Gen', ram: '8 GB DDR4', storage: '256 GB SSD', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি অনুদান)', procurementYear: '২০২১', condition: 'সক্রিয়', ip: '192.168.1.12', desk: 'সারি-১, ডেস্ক-০৩', registerType: 'active' },
-      { id: 'pc-04', assetTag: 'MP-SRDL-PC-04', name: 'শিক্ষার্থী ওয়ার্কস্টেশন ০৪', category: 'ডেস্কটপ', model: 'Dell OptiPlex 3080 Micro', cpu: 'Intel Core i3 10th Gen', ram: '8 GB DDR4', storage: '256 GB SSD', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি অনুদান)', procurementYear: '২০২১', condition: 'সক্রিয়', ip: '192.168.1.13', desk: 'সারি-২, ডেস্ক-০৪', registerType: 'active' },
-      { id: 'pc-05', assetTag: 'MP-SRDL-PC-05', name: 'শিক্ষার্থী ওয়ার্কস্টেশন ০৫', category: 'ডেস্কটপ', model: 'Dell OptiPlex 3080 Micro', cpu: 'Intel Core i3 10th Gen', ram: '8 GB DDR4', storage: '256 GB SSD', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি অনুদান)', procurementYear: '২০২১', condition: 'সক্রিয়', ip: '192.168.1.14', desk: 'সারি-২, ডেস্ক-০৫', registerType: 'active' },
-      { id: 'pc-06', assetTag: 'MP-SRDL-PC-06', name: 'শিক্ষার্থী ওয়ার্কস্টেশন ০৬', category: 'ডেস্কটপ', model: 'Dell OptiPlex 3080 Micro', cpu: 'Intel Core i3 10th Gen', ram: '8 GB DDR4', storage: '256 GB SSD', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি অনুদান)', procurementYear: '২০২১', condition: 'সক্রিয়', ip: '192.168.1.15', desk: 'সারি-২, ডেস্ক-০৬', registerType: 'active' },
-      { id: 'lp-01', assetTag: 'MP-ICT-LP-01', name: 'আইসিটি ইনচার্জ প্রফেশনাল ল্যাপটপ', category: 'ল্যাপটপ', model: 'Acer TravelMate P214 Core i5', cpu: 'Intel Core i5 11th Gen', ram: '16 GB DDR4', storage: '512 GB PCIe NVMe SSD', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি)', procurementYear: '২০২২', condition: 'সক্রিয় ও নিখুঁত', ip: '192.168.1.30', desk: 'ল্যাব ইনচার্জ ডেস্ক', registerType: 'active' },
-      { id: 'lp-02', assetTag: 'MP-ICT-LP-02', name: 'মাল্টিমিডিয়া প্রেজেন্টেশন ল্যাপটপ', category: 'ল্যাপটপ', model: 'HP ProBook 450 G8', cpu: 'Intel Core i5 11th Gen', ram: '8 GB DDR4', storage: '512 GB SSD', source: 'বিদ্যালয় নিজস্ব উন্নয়ন তহবিল', procurementYear: '২০২৩', condition: 'সক্রিয়', ip: '192.168.1.31', desk: 'প্রেজেন্টেশন কর্নার', registerType: 'active' },
-      { id: 'lp-03', assetTag: 'MP-ICT-LP-03', name: 'ল্যাব প্র্যাকটিক্যাল কোডিং ল্যাপটপ', category: 'ল্যাপটপ', model: 'Dell Vostro 3510', cpu: 'Intel Core i3 11th Gen', ram: '8 GB DDR4', storage: '256 GB SSD + 1TB HDD', source: 'মাউশি আইসিটি অনুদান', procurementYear: '২০২৩', condition: 'সক্রিয়', ip: '192.168.1.32', desk: 'কোডিং কর্নার', registerType: 'active' },
-      { id: 'mon-01', assetTag: 'MP-ICT-MON-01', name: 'ইনচার্জ ২১.৫" আইপিএস মনিটর', category: 'মনিটর', model: 'HP 22f 21.5" Full HD IPS Display', cpu: '1080p, 75Hz Ultra Slim', ram: 'HDMI & VGA', storage: 'Anti-Glare Panel', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি)', procurementYear: '২০২১', condition: 'সক্রিয়', ip: 'N/A', desk: 'শিক্ষক ডেস্ক', registerType: 'active' },
-      { id: 'tv-01', assetTag: 'MP-ICT-TV-01', name: '৬৫" ইন্টারেক্টিভ স্মার্ট অ্যান্ড্রয়েড টিভি', category: 'স্মার্ট টিভি', model: 'Walton 65" 4K UHD Smart Google TV', cpu: 'Quad Core Processor, 4K HDR', ram: '2 GB RAM', storage: '16 GB ROM + Wi-Fi Display', source: 'বিদ্যালয় নিজস্ব উন্নয়ন তহবিল', procurementYear: '২০২৪', condition: 'সক্রিয় ও নিখুঁত', ip: '192.168.1.40', desk: 'ল্যাব ফ্রন্ট ডিসপ্লে ওয়াল', registerType: 'active' },
-      { id: 'prj-01', assetTag: 'MP-ICT-PRJ-01', name: 'ইন্টারেক্টিভ আল্ট্রা শর্ট-থ্রো লেজার প্রজেক্টর', category: 'প্রজেক্টর', model: 'Epson EB-685Wi Ultra Short Throw', cpu: 'Laser 3500 Lumens WXGA', ram: 'Dual Pen & Touch Interactive', storage: 'Wall Mount Kit + HDMI Hub', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি)', procurementYear: '২০২১', condition: 'সক্রিয়', ip: '192.168.1.20', desk: 'স্মার্ট হোয়াইট বোর্ড ওয়াল', registerType: 'active' },
-      { id: 'prn-01', assetTag: 'MP-ICT-PRN-01', name: 'হাই-স্পিড নেটওয়ার্ক লেজার প্রিন্টার', category: 'প্রিন্টার', model: 'Canon imageCLASS LBP2900B', cpu: 'Laser Mono Printing 12ppm', ram: '64 MB USB', storage: 'Cartridge 303 Supported', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি)', procurementYear: '২০২১', condition: 'সক্রিয়', ip: '192.168.1.25', desk: 'আইসিটি প্রিন্ট ও স্ক্যান কর্নার', registerType: 'active' },
-      { id: 'prn-02', assetTag: 'MP-ICT-PRN-02', name: 'অল-ইন-ওয়ান মাল্টিফাংশন নেটওয়ার্ক প্রিন্টার', category: 'প্রিন্টার', model: 'HP LaserJet Pro MFP M126nw (Print/Scan/Copy)', cpu: 'Fast Ethernet & Wi-Fi Direct', ram: '128 MB', storage: 'Flatbed Scanner + Duplex Copy', source: 'বিদ্যালয় নিজস্ব তহবিল', procurementYear: '২০২৩', condition: 'সক্রিয়', ip: '192.168.1.26', desk: 'প্রিন্টিং কর্নার ডেস্ক', registerType: 'active' },
-      { id: 'scn-01', assetTag: 'MP-ICT-SCN-01', name: 'হাই-রেজোলিউশন ফ্ল্যাটবেড স্ক্যানার', category: 'স্ক্যানার', model: 'Canon CanoScan LiDE 300 2400x2400 dpi', cpu: 'CIS Sensor, 4 EZ Buttons', ram: 'USB Bus-Powered', storage: 'Auto Scan & PDF Generation', source: 'বিদ্যালয় নিজস্ব উন্নয়ন তহবিল', procurementYear: '২০২৩', condition: 'সক্রিয়', ip: 'USB Direct', desk: 'ইনচার্জ কর্নার', registerType: 'active' },
-      { id: 'ups-01', assetTag: 'MP-ICT-UPS-01', name: 'সেন্ট্রাল ট্রু অনলাইন ইউপিএস (৫ কেভিএ)', category: 'আইপিএস / ইউপিএস', model: 'Santak Castle Online 5KVA UPS', cpu: 'Pure Sine Wave 4000W Output', ram: '8x 12V 100Ah Battery Bank', storage: 'স্বয়ংক্রিয় ২.৫ ঘণ্টা ব্যাকআপ', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি)', procurementYear: '২০২১', condition: 'সক্রিয়', ip: 'N/A', desk: 'ল্যাব পাওয়ার ও ব্যাটারি হাব', registerType: 'active' },
-      { id: 'net-01', assetTag: 'MP-ICT-NET-01', name: 'ক্লাউড কোর গিগাবিট রাউটার ও সুইচ', category: 'নেটওয়ার্ক ইকুইপমেন্ট', model: 'MikroTik Cloud Router Switch 24-Port 1Gbps', cpu: 'Dual-Band Wi-Fi 6 Router Attached', ram: '1 GB RouterOS v7', storage: '৫০ Mbps অপটিক্যাল ফাইবার লাইন', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি)', procurementYear: '২০২১', condition: 'সক্রিয়', ip: '192.168.1.1', desk: 'নেটওয়ার্ক সার্ভার রেক ক্যাবিনেট', registerType: 'active' },
-
-      // 2. মেরামতযোগ্য যন্ত্রপাতির স্টক রেজিস্টার বুক (Repairable Stock Register)
-      { id: 'rep-01', assetTag: 'MP-SRDL-PC-13', name: 'শিক্ষার্থী ওয়ার্কস্টেশন ১৩ (মেরামত প্রক্রিয়াধীন)', category: 'ডেস্কটপ', model: 'Dell OptiPlex 3080 Micro', cpu: 'Intel Core i3 10th Gen', ram: '8 GB DDR4', storage: '256 GB SSD', source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি)', procurementYear: '২০২১', condition: 'মেরামত প্রক্রিয়াধীন', ip: '192.168.1.18', desk: 'সারি-৩, ডেস্ক-১৩', registerType: 'repairable', defectDetails: 'পাওয়ার সাপ্লাই ইউনিট (SMPS) ভোল্টেজ ড্রপ এবং হঠাৎ রিস্টার্ট সমস্যা', sentForRepairDate: '১২ অক্টোবর ২০২৬', serviceCenter: 'জেলা আইসিটি সেল ও টেকনিক্যাল সার্ভিস, টাঙ্গাইল', technicianPhone: '০১৭১২-XXXXXX (ইঞ্জিঃ সাকিল)', estimatedCost: '৳ ১,৮০০' },
-      { id: 'rep-02', assetTag: 'MP-ICT-LP-04', name: 'আইসিটি ল্যাপটপ ০৪ (ব্যাটারি ও কীবোর্ড মেরামত)', category: 'ল্যাপটপ', model: 'Lenovo ThinkPad E14 Gen 2', cpu: 'Intel Core i3 11th Gen', ram: '8 GB DDR4', storage: '256 GB SSD', source: 'মাউশি আইসিটি উন্নয়ন বরাদ্দ', procurementYear: '২০২২', condition: 'মেরামত প্রক্রিয়াধীন', ip: '192.168.1.35', desk: 'ল্যাব সার্ভিস টেবিল', registerType: 'repairable', defectDetails: 'কীবোর্ডের স্পেসবার ও ব্যাকস্পেস কি কাজ করছে না এবং ব্যাটারি ব্যাকআপ কমে ২০ মিনিট হয়েছে', sentForRepairDate: '১৮ অক্টোবর ২০২৬', serviceCenter: 'তানভীর কম্পিউটার্স অ্যান্ড ল্যাপটপ রিপেয়ার, টাঙ্গাইল সদর', technicianPhone: '০১৭২৫-XXXXXX', estimatedCost: '৳ ৩,২০০' },
-      { id: 'rep-03', assetTag: 'MP-ICT-PRN-03', name: 'অফিস সহায়ক লেজার প্রিন্টার', category: 'প্রিন্টার', model: 'Canon imageCLASS LBP6030', cpu: 'Monochrome Laser 18ppm', ram: '32 MB', storage: 'USB 2.0', source: 'বিদ্যালয় নিজস্ব তহবিল', procurementYear: '২০২২', condition: 'মেরামতযোগ্য', ip: 'N/A', desk: 'সার্ভিস শেলফ', registerType: 'repairable', defectDetails: 'পেপার ফিডার রোলার ক্ষয়প্রাপ্ত হয়ে একাধিক কাগজ একসঙ্গে টেনে জ্যাম তৈরি করছে', sentForRepairDate: '২০ অক্টোবর ২০২৬', serviceCenter: 'আইটি ভিশন প্রিন্টার কেয়ার, টাঙ্গাইল', technicianPhone: '০১৯১২-XXXXXX', estimatedCost: '৳ ১,২০০' },
-
-      // 3. অচল / অমেরামতযোগ্য যন্ত্রপাতির স্টক রেজিস্টার (Condemned / Scrap Register)
-      { id: 'scr-01', assetTag: 'MP-OLD-PC-01', name: 'এনালগ কোর ২ ডুও ডেস্কটপ (অচল)', category: 'ডেস্কটপ', model: 'HP Compaq dc5800 Small Form Factor', cpu: 'Intel Core 2 Duo E7400 2.80GHz', ram: '2 GB DDR2', storage: '160 GB SATA HDD', source: 'তৎকালীন সরকারি মাধ্যমিক আইসিটি অনুদান', procurementYear: '২০১০', condition: 'অচল ও বাতিলযোগ্য', ip: 'N/A', desk: 'ল্যাব স্টোররুম - স্ক্র্যাপ র‍্যাক', registerType: 'scrap', condemnReason: 'মাদারবোর্ড ও চিপসেট স্থায়ীভাবে নষ্ট (Burned) এবং প্রযুক্তিগতভাবে সম্পূর্ণ অপ্রচলিত ও মেরামত অযোগ্য।', condemnDate: '১৫ জানুয়ারি ২০২৫', disposalStatus: 'সরকারি অডিট ও নিলাম কমিটির অনুমোদনের অপেক্ষায় সংরক্ষিত' },
-      { id: 'scr-02', assetTag: 'MP-OLD-CRT-01', name: '১৫ ইঞ্চি সিআরটি মনিটর (অচল)', category: 'মনিটর', model: 'Samsung SyncMaster 591s 15" CRT Color Monitor', cpu: 'CRT Display Unit', ram: 'VGA Cable Attached', storage: 'Heavy Shell Enclosure', source: 'বিদ্যালয় পুরাতন তহবিল', procurementYear: '২০০৯', condition: 'অচল ও অমেরামতযোগ্য', ip: 'N/A', desk: 'ল্যাব স্টোররুম স্ক্র্যাপ বক্স', registerType: 'scrap', condemnReason: 'ক্যাথোড রে টিউব (Picture Tube) নিভে গেছে এবং উচ্চ বিদ্যুৎ অপচয়কারী অপ্রচলিত প্রযুক্তি।', condemnDate: '১০ মার্চ ২০২৪', disposalStatus: 'নিলামের জন্য তালিকাভুক্ত' },
-      { id: 'scr-03', assetTag: 'MP-OLD-UPS-01', name: 'পুরাতন ৬৫০ ভিএ অফলাইন ইউপিএস', category: 'আইপিএস / ইউপিএস', model: 'PowerGuard 650VA Offline UPS', cpu: 'Microprocessor Controlled', ram: '12V 7.2Ah Lead-acid', storage: 'Transformer Coil Dead', source: 'বিদ্যালয় নিজস্ব তহবিল', procurementYear: '২০১৮', condition: 'অচল', ip: 'N/A', desk: 'ল্যাব স্টোররুম', registerType: 'scrap', condemnReason: 'অভ্যন্তরীণ ট্রান্সফরমার কয়েল শর্ট-সার্কিটে সম্পূর্ণ পুড়ে গেছে এবং ব্যাটারি ফুটো হয়ে অ্যাসিড লিক করেছে। মেরামত ব্যয় নতুন ক্রয়ের চেয়ে বেশি।', condemnDate: '১২ নভেম্বর ২০২৪', disposalStatus: 'স্ক্র্যাপ হিসেবে সংরক্ষিত' }
-    ],
+    inCharge: 'সিনিয়র শিক্ষক (আইসিটি)',
+    assistant: '',
+    room: '',
+    devices: [],
     schedule: [
       { id: 'ls-01', day: 'রবিবার', period: '৩য় পিরিয়ড (১১:০০-১১:৪৫)', class_name: '১০ম শ্রেণি', subject: 'তথ্য ও যোগাযোগ প্রযুক্তি (ব্যবহারিক)', teacher: 'মুহাম্মদ আবুবকর সিদ্দিক', topic: 'HTML ওয়েব ডিজাইন ও বেসিক কোডিং' },
       { id: 'ls-02', day: 'সোমবার', period: '৪র্থ পিরিয়ড (১১:৪৫-১২:৩০)', class_name: '৯ম শ্রেণি', subject: 'তথ্য ও যোগাযোগ প্রযুক্তি (ব্যবহারিক)', teacher: 'মুহাম্মদ আবুবকর সিদ্দিক', topic: 'স্প্রেডশিট বিশ্লেষণ ও হিসাব নিকাশ (Excel)' },
@@ -542,15 +513,18 @@ export function loadSportsCultureDataForYear(year) {
       const instLabs = pendingRaw
         ? JSON.parse(pendingRaw)
         : getStoredInstitutionData()?.building_details?.computer_labs;
-      if ((yr === activeYr || yr === '2026') && Array.isArray(instLabs) && (!target.lab?.syncedWithComputerLabs || pendingRaw)) {
-        const { devices: nextDevices } = reconcileLabDevicesFromRooms(instLabs, target.lab?.devices || []);
+      if ((yr === activeYr || yr === '2026') && Array.isArray(instLabs) && (!target.lab?.cleanedFakeSpecsV2 || !target.lab?.syncedWithComputerLabs || pendingRaw)) {
+        const nextDevices = !target.lab?.cleanedFakeSpecsV2
+          ? stripFakeLabDefaults(target.lab?.devices || [], instLabs)
+          : reconcileLabDevicesFromRooms(instLabs, target.lab?.devices || []).devices;
         if (pendingRaw) localStorage.removeItem('magra_lab_pending_infra_sync');
         return {
           ...target,
           lab: {
             ...(target.lab || {}),
             devices: nextDevices,
-            syncedWithComputerLabs: true
+            syncedWithComputerLabs: true,
+            cleanedFakeSpecsV2: true
           }
         };
       }
@@ -667,20 +641,22 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     id: '',
     assetTag: '',
     name: '',
-    category: 'ডেস্কটপ',
+    category: 'ল্যাপটপ',
     model: '',
     cpu: '',
     ram: '',
     storage: '',
-    source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি অনুদান)',
-    procurementYear: '২০২১',
+    source: '',
+    procurementYear: '',
     condition: 'সক্রিয়',
     ip: '',
     desk: '',
-    registerType: 'active'
+    registerType: 'active',
+    applyToBlankSameCategory: false
   });
   const [labRegisterBook, setLabRegisterBook] = useState('active'); // 'active' | 'repairable' | 'scrap'
   const [labSectionView, setLabSectionView] = useState('all'); // 'all' | 'infra' | 'stock' | 'schedule'
+  const [labViewMode, setLabViewMode] = useState('cards'); // 'cards' | 'table'
   const [syncedInstData, setSyncedInstData] = useState(getStoredInstitutionData);
   const [labCategoryFilter, setLabCategoryFilter] = useState('all');
   const [labSearchQuery, setLabSearchQuery] = useState('');
@@ -1248,19 +1224,68 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                       cat === 'মনিটর' ? 'MON' :
                       cat === 'নেটওয়ার্ক ইকুইপমেন্ট' ? 'NET' : 'EQP';
     const targetReg = labDeviceForm.registerType || labRegisterBook || 'active';
+    const { applyToBlankSameCategory, ...formFields } = labDeviceForm;
     const newDev = {
-      ...labDeviceForm,
+      ...formFields,
       id: labDeviceForm.id || `dev-${Date.now().toString().slice(-4)}`,
       assetTag: labDeviceForm.assetTag?.trim() || `MP-ICT-${tagPrefix}-${Date.now().toString().slice(-3)}`,
       category: cat,
       registerType: targetReg,
-      condition: labDeviceForm.condition || (targetReg === 'repairable' ? 'মেরামত প্রক্রিয়াধীন' : targetReg === 'scrap' ? 'অচল ও বাতিল' : 'সক্রিয়')
+      condition: labDeviceForm.condition || (targetReg === 'repairable' ? 'মেরামত প্রক্রিয়াধীন' : targetReg === 'scrap' ? 'অচল ও বাতিল' : 'সক্রিয়'),
+      autoSyncedFromLab: false
     };
     const currentDevices = data.lab?.devices || [];
-    const updated = isEdit ? currentDevices.map(d => d.id === newDev.id ? newDev : d) : [...currentDevices, newDev];
+    let updated = isEdit ? currentDevices.map(d => d.id === newDev.id ? newDev : d) : [...currentDevices, newDev];
+    if (applyToBlankSameCategory) {
+      updated = updated.map((d) => {
+        if (d.id === newDev.id || d.category !== cat || (d.registerType || 'active') !== targetReg) return d;
+        const isBlank = !d.model && !d.cpu && !d.ram && !d.storage && !d.source;
+        if (!isBlank) return d;
+        return {
+          ...d,
+          model: newDev.model || d.model,
+          cpu: newDev.cpu || d.cpu,
+          ram: newDev.ram || d.ram,
+          storage: newDev.storage || d.storage,
+          source: newDev.source || d.source,
+          procurementYear: newDev.procurementYear || d.procurementYear,
+          condition: newDev.condition || d.condition
+        };
+      });
+    }
     persistLabDevicesAndSyncRoom(updated);
     setShowLabDeviceModal(false);
     showNotification(isEdit ? '✓ যন্ত্রপাতির তথ্য সফলভাবে হালনাগাদ করা হয়েছে!' : '✓ নতুন যন্ত্রপাতি সংশ্লিষ্ট রেজিস্টার বুকে নথিভুক্ত হয়েছে!');
+  };
+
+  const handleInlineLabFieldUpdate = (devId, field, value) => {
+    const currentDevices = data.lab?.devices || [];
+    const updated = currentDevices.map(d => d.id === devId ? { ...d, [field]: value, autoSyncedFromLab: false } : d);
+    persistLabDevicesAndSyncRoom(updated);
+  };
+
+  const handleCopyFirstRowSpecsToCategory = (bookDevices) => {
+    if (!Array.isArray(bookDevices) || bookDevices.length < 2) return;
+    const src = bookDevices[0];
+    if (!src.model && !src.cpu && !src.ram && !src.storage && !src.source) {
+      showNotification('⚠️ প্রথম যন্ত্রপাতিতে আগে মডেল, প্রসেসর, মেমরি বা উৎস লিখুন।');
+      return;
+    }
+    const updated = (data.lab?.devices || []).map(d => {
+      if (d.id === src.id || d.category !== src.category || (d.registerType || 'active') !== (src.registerType || 'active')) return d;
+      return {
+        ...d,
+        model: src.model || d.model,
+        cpu: src.cpu || d.cpu,
+        ram: src.ram || d.ram,
+        storage: src.storage || d.storage,
+        source: src.source || d.source,
+        procurementYear: src.procurementYear || d.procurementYear,
+        autoSyncedFromLab: false
+      };
+    });
+    persistLabDevicesAndSyncRoom(updated);
+    showNotification(`✓ '${src.category}' ক্যাটাগরির সকল যন্ত্রপাতিতে একই স্পেসিফিকেশন ও উৎস যুক্ত করা হয়েছে!`);
   };
 
   const handleDeleteLabDevice = (id) => {
@@ -3245,17 +3270,18 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                       id: '',
                       assetTag: '',
                       name: '',
-                      category: 'ডেস্কটপ',
+                      category: 'ল্যাপটপ',
                       model: '',
                       cpu: '',
                       ram: '',
                       storage: '',
-                      source: 'শেখ রাসেল ডিজিটাল ল্যাব (সরকারি অনুদান)',
-                      procurementYear: '২০২১',
+                      source: '',
+                      procurementYear: '',
                       condition: 'সক্রিয়',
                       ip: '',
-                      desk: '',
-                      registerType: 'active'
+                      desk: syncedRoomText || '',
+                      registerType: 'active',
+                      applyToBlankSameCategory: false
                     });
                     setShowLabDeviceModal(true);
                   }}
@@ -3583,7 +3609,39 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                 )}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'inline-flex', border: '1px solid #cbd5e1', borderRadius: '7px', overflow: 'hidden', background: '#ffffff' }}>
+                  <button
+                    type="button"
+                    onClick={() => setLabViewMode('cards')}
+                    style={{
+                      padding: '5px 10px',
+                      border: 'none',
+                      background: labViewMode === 'cards' ? '#0f766e' : '#ffffff',
+                      color: labViewMode === 'cards' ? '#ffffff' : '#334155',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    🗂️ কার্ড ভিউ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLabViewMode('table')}
+                    style={{
+                      padding: '5px 10px',
+                      border: 'none',
+                      background: labViewMode === 'table' ? '#0f766e' : '#ffffff',
+                      color: labViewMode === 'table' ? '#ffffff' : '#334155',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    📝 সরাসরি টেবিল ইনপুট
+                  </button>
+                </div>
                 <span style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
                   মোট ফলাফল: <b>{filteredDevs.length}</b> টি যন্ত্রপাতি
                 </span>
@@ -3609,7 +3667,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
               </div>
             </div>
 
-            {/* Devices Cards Grid according to active Register Book */}
+            {/* Devices Grid or Inline Bulk Table Entry according to labViewMode */}
             <div style={{ marginBottom: '24px' }}>
               {filteredDevs.length === 0 ? (
                 <div style={{ background: '#f8fafc', border: '2px dashed #cbd5e1', borderRadius: '12px', padding: '36px', textAlign: 'center', color: '#64748b' }}>
@@ -3618,10 +3676,61 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                     এই রেজিস্টার বুকে কোনো যন্ত্রপাতি পাওয়া যায়নি
                   </div>
                   <div style={{ fontSize: '12px' }}>
-                    {labRegisterBook === 'active' ? 'উপরে "➕ নতুন সচল যন্ত্রপাতি যোগ" বোতামে ক্লিক করে নতুন যন্ত্রপাতি অন্তর্ভুক্ত করুন।' :
+                    {labRegisterBook === 'active' ? 'উপরের কক্ষের বিবরণ ফরম অথবা "➕ নতুন সচল যন্ত্রপাতি যোগ" বোতাম ব্যবহার করে যন্ত্রপাতি অন্তর্ভুক্ত করুন।' :
                      labRegisterBook === 'repairable' ? '১ম (সচল স্টক) বুক থেকে যেকোনো ডিভাইসে "🛠️ মেরামত প্রয়োজন" বোতামে ক্লিক করলে সেটি এখানে স্থানান্তরিত হবে।' :
                      '১ম বা ২য় বুক থেকে যেকোনো ডিভাইসে "❌ অচল ঘোষণা" বোতামে ক্লিক করলে সেটি এই স্থায়ী কন্ডেমনেশন রেজিস্টারে নথিভুক্ত হবে।'}
                   </div>
+                </div>
+              ) : labViewMode === 'table' ? (
+                <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '12px', padding: '12px', overflowX: 'auto' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#065f46' }}>
+                      📝 প্রতিটি যন্ত্রপাতির ঘর সরাসরি লিখে পরিবর্তন করুন (স্বয়ংক্রিয়ভাবে সংরক্ষিত হবে):
+                    </span>
+                    {labCategoryFilter !== 'all' && filteredDevs.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopyFirstRowSpecsToCategory(filteredDevs)}
+                        style={{ padding: '5px 12px', background: '#ecfdf5', border: '1px solid #10b981', color: '#065f46', borderRadius: '6px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        ✨ ১ম সারির স্পেসিফিকেশন ও উৎস '{labCategoryFilter}' এর সবগুলোতে বসান
+                      </button>
+                    )}
+                  </div>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '980px' }}>
+                    <thead>
+                      <tr style={{ background: '#ecfdf5', color: '#065f46', borderBottom: '1.5px solid #cbd5e1' }}>
+                        <th style={{ padding: '7px 6px', textAlign: 'center', width: '36px' }}>ক্রম</th>
+                        <th style={{ padding: '7px 6px', textAlign: 'left', width: '125px' }}>Asset Tag ID</th>
+                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>যন্ত্রপাতির নাম</th>
+                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>মডেল ও ব্র্যান্ড</th>
+                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>প্রসেসর / ক্যাপাসিটি</th>
+                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>RAM</th>
+                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>স্টোরেজ</th>
+                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>অবস্থান / ডেস্ক</th>
+                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>প্রাপ্তির উৎস</th>
+                        <th style={{ padding: '7px 6px', textAlign: 'left', width: '68px' }}>সাল</th>
+                        <th style={{ padding: '7px 6px', textAlign: 'left', width: '105px' }}>IP</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredDevs.map((dev, i) => (
+                        <tr key={dev.id} style={{ borderBottom: '1px solid #e2e8f0', background: i % 2 === 0 ? '#ffffff' : '#f8fafc' }}>
+                          <td style={{ padding: '5px', textAlign: 'center', fontWeight: 700 }}>{i + 1}</td>
+                          <td style={{ padding: '4px' }}><input type="text" value={dev.assetTag || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'assetTag', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px', fontFamily: 'monospace' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" value={dev.name || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'name', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="মডেল লিখুন" value={dev.model || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'model', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="প্রসেসর" value={dev.cpu || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'cpu', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="RAM" value={dev.ram || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'ram', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="SSD/HDD" value={dev.storage || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'storage', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="অবস্থান/ডেস্ক" value={dev.desk || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'desk', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="উৎস" value={dev.source || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'source', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="সাল" value={dev.procurementYear || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'procurementYear', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="IP" value={dev.ip || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'ip', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '14px' }}>
@@ -3670,21 +3779,26 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                         <div style={{ fontWeight: 900, fontSize: '14.5px', color: '#0f172a', marginBottom: '3px' }}>
                           {dev.name}
                         </div>
-                        <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '8px' }}>
-                          {dev.model || 'মডেল স্পেসিফিকেশন'}
+                        <div style={{ fontSize: '12px', color: dev.model ? '#475569' : '#b45309', fontWeight: dev.model ? 600 : 700, marginBottom: '8px' }}>
+                          {dev.model || 'মডেল এন্ট্রি করা হয়নি'}
                         </div>
 
                         {/* Hardware Specifications */}
                         <div style={{ fontSize: '11.5px', color: '#334155', background: '#f8fafc', padding: '8px 10px', borderRadius: '8px', lineHeight: '1.5', marginBottom: '10px' }}>
                           {dev.cpu && <div><b>প্রসেসর/ক্যাপাসিটি:</b> {dev.cpu}</div>}
-                          {(dev.ram || dev.storage) && <div><b>মেমরি ও স্টোরেজ:</b> {dev.ram || '—'} • {dev.storage || '—'}</div>}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', color: '#475569' }}>
+                          {(dev.ram || dev.storage) && <div><b>মেমরি ও স্টোরেজ:</b> {dev.ram || '—'}{dev.storage ? ` • ${dev.storage}` : ''}</div>}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', color: '#475569', flexWrap: 'wrap', gap: '4px' }}>
                             <span><b>অবস্থান:</b> {dev.desk || 'ল্যাব'}</span>
                             {dev.ip && dev.ip !== 'N/A' && <span>IP: <code style={{ color: '#0284c7' }}>{dev.ip}</code></span>}
                           </div>
-                          {dev.source && (
+                          {(dev.source || dev.procurementYear) && (
                             <div style={{ fontSize: '10.5px', color: '#64748b', marginTop: '4px', borderTop: '1px dashed #e2e8f0', paddingTop: '4px' }}>
-                              <b>উৎস:</b> {dev.source} {dev.procurementYear ? `(${dev.procurementYear})` : ''}
+                              <b>উৎস:</b> {dev.source || '—'} {dev.procurementYear ? `(${dev.procurementYear})` : ''}
+                            </div>
+                          )}
+                          {!dev.model && !dev.cpu && !dev.ram && !dev.storage && !dev.source && (
+                            <div style={{ fontSize: '10.5px', color: '#0f766e', marginTop: '4px', borderTop: '1px dashed #cbd5e1', paddingTop: '4px', fontWeight: 700 }}>
+                              📝 বাস্তব তথ্য যোগ করতে "✏️ তথ্য এন্ট্রি / এডিট" অথবা উপরে "📝 সরাসরি টেবিল ইনপুট" ব্যবহার করুন
                             </div>
                           )}
                         </div>
@@ -3764,10 +3878,10 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                             <div style={{ display: 'flex', gap: '4px' }}>
                               <button
                                 type="button"
-                                onClick={() => { setLabDeviceForm(dev); setShowLabDeviceModal(true); }}
-                                style={{ padding: '4px 8px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}
+                                onClick={() => { setLabDeviceForm({ ...dev, applyToBlankSameCategory: false }); setShowLabDeviceModal(true); }}
+                                style={{ padding: '4px 9px', background: '#ecfdf5', border: '1px solid #86efac', color: '#065f46', fontWeight: 700, borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}
                               >
-                                ✏️ এডিট
+                                ✏️ তথ্য এন্ট্রি / এডিট
                               </button>
                               <button
                                 type="button"
@@ -3870,10 +3984,10 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                             <div style={{ display: 'flex', gap: '4px' }}>
                               <button
                                 type="button"
-                                onClick={() => { setLabDeviceForm(dev); setShowLabDeviceModal(true); }}
-                                style={{ padding: '4px 8px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}
+                                onClick={() => { setLabDeviceForm({ ...dev, applyToBlankSameCategory: false }); setShowLabDeviceModal(true); }}
+                                style={{ padding: '4px 9px', background: '#ecfdf5', border: '1px solid #86efac', color: '#065f46', fontWeight: 700, borderRadius: '5px', fontSize: '11px', cursor: 'pointer' }}
                               >
-                                ✏️ এডিট
+                                ✏️ তথ্য এন্ট্রি / এডিট
                               </button>
                               <button
                                 type="button"
@@ -5688,36 +5802,52 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>প্রসেসর / ক্যাপাসিটি</label>
-                  <input type="text" value={labDeviceForm.cpu || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, cpu: e.target.value })} placeholder="যেমন: Intel Core i5 10th Gen" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>RAM</label>
+                  <input type="text" value={labDeviceForm.ram || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, ram: e.target.value })} placeholder="যেমন: 8 GB DDR4" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>RAM ও Storage</label>
-                  <input type="text" value={labDeviceForm.ram || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, ram: e.target.value })} placeholder="যেমন: 8 GB DDR4 • 256 GB SSD" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>Storage (SSD/HDD)</label>
+                  <input type="text" value={labDeviceForm.storage || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, storage: e.target.value })} placeholder="যেমন: 256 GB SSD" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>প্রসেসর / ক্যাপাসিটি</label>
+                  <input type="text" value={labDeviceForm.cpu || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, cpu: e.target.value })} placeholder="যেমন: Core i5 / 4K Display" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+                </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>অর্থায়ন / প্রাপ্তির উৎস</label>
-                  <input type="text" value={labDeviceForm.source || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, source: e.target.value })} placeholder="যেমন: শেখ রাসেল ডিজিটাল ল্যাব (সরকারি)" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>প্রাপ্তির সাল</label>
-                  <input type="text" value={labDeviceForm.procurementYear || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, procurementYear: e.target.value })} placeholder="যেমন: ২০২১" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+                  <input type="text" value={labDeviceForm.source || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, source: e.target.value })} placeholder="যেমন: সরকারি অনুদান / নিজস্ব তহবিল" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>IP অ্যাড্রেস (প্রযোজ্য হলে)</label>
-                  <input type="text" value={labDeviceForm.ip || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, ip: e.target.value })} placeholder="যেমন: 192.168.1.18" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>প্রাপ্তির সাল</label>
+                  <input type="text" value={labDeviceForm.procurementYear || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, procurementYear: e.target.value })} placeholder="যেমন: ২০২৩" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>বর্তমান অবস্থা / স্ট্যাটাস</label>
-                  <input type="text" value={labDeviceForm.condition || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, condition: e.target.value })} placeholder="যেমন: সক্রিয় ও নিখুঁত" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>IP অ্যাড্রেস (প্রযোজ্য হলে)</label>
+                  <input type="text" value={labDeviceForm.ip || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, ip: e.target.value })} placeholder="প্রযোজ্য না হলে খালি রাখুন" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
                 </div>
               </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>বর্তমান অবস্থা / স্ট্যাটাস</label>
+                  <input type="text" value={labDeviceForm.condition || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, condition: e.target.value })} placeholder="যেমন: সক্রিয়" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+                </div>
+              </div>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#ecfdf5', padding: '8px 10px', borderRadius: '6px', border: '1px solid #a7f3d0', fontSize: '12px', fontWeight: 700, color: '#065f46', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={!!labDeviceForm.applyToBlankSameCategory}
+                  onChange={e => setLabDeviceForm({ ...labDeviceForm, applyToBlankSameCategory: e.target.checked })}
+                />
+                <span>একই ক্যাটাগরির ({labDeviceForm.category || 'নির্বাচিত'}) অন্যান্য তথ্যবিহীন যন্ত্রপাতিতেও এই মডেল, স্পেসিফিকেশন ও উৎস বসান</span>
+              </label>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
                 <button type="button" onClick={() => setShowLabDeviceModal(false)} style={{ padding: '8px 16px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', fontSize: '13px', cursor: 'pointer' }}>বাতিল</button>
