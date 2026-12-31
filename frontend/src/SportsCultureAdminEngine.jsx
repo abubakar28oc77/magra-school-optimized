@@ -3,6 +3,8 @@ import { MOCK_TEACHERS, MOCK_STUDENTS } from './mockData';
 import { requestApi } from './apiClient';
 import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr, resolveStudentsForYear } from './academicYearUtils';
 import { pushKeyToCloud } from './supabaseClient';
+import { getStoredInstitutionData, saveStoredInstitutionData } from './defaultInstitutionData';
+import { SyncedComputerLabAdminSection } from './InstitutionInfrastructureViews';
 
 const STORAGE_KEY = 'magra_sports_culture_admin_v2';
 const STORAGE_BY_YEAR_KEY = 'magra_sports_culture_by_year';
@@ -584,7 +586,7 @@ export function saveSportsCultureDataForYear(year, updatedData) {
   } catch (_) {}
 }
 
-export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYear = null }) {
+export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYear = null, onPreview = null, onToast = null, hideDomainHeader = false }) {
   const activeYear = getActiveAcademicYear();
   const effectiveYear = normalizeYearStr(selectedYear, activeYear);
   const [activeTab, setActiveTab] = useState(
@@ -646,6 +648,8 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     registerType: 'active'
   });
   const [labRegisterBook, setLabRegisterBook] = useState('active'); // 'active' | 'repairable' | 'scrap'
+  const [labSectionView, setLabSectionView] = useState('all'); // 'all' | 'infra' | 'stock' | 'schedule'
+  const [syncedInstData, setSyncedInstData] = useState(getStoredInstitutionData);
   const [labCategoryFilter, setLabCategoryFilter] = useState('all');
   const [labSearchQuery, setLabSearchQuery] = useState('');
   const [showMoveToRepairModal, setShowMoveToRepairModal] = useState(false);
@@ -762,6 +766,18 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     setData(loadSportsCultureDataForYear(effectiveYear));
   }, [effectiveYear]);
 
+  useEffect(() => {
+    const onSync = (e) => {
+      if (e?.detail && typeof e.detail === 'object') {
+        setSyncedInstData(e.detail);
+      } else {
+        setSyncedInstData(getStoredInstitutionData());
+      }
+    };
+    window.addEventListener('magra_institution_change', onSync);
+    return () => window.removeEventListener('magra_institution_change', onSync);
+  }, []);
+
   // Save changes for effectiveYear and sync with public site if active year
   const persistData = (updatedData) => {
     setData(updatedData);
@@ -771,6 +787,55 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
   const showNotification = (text) => {
     setMsg(text);
     setTimeout(() => setMsg(''), 4000);
+    if (typeof onToast === 'function') onToast(text);
+  };
+
+  const syncStockCountsToLabRoom = () => {
+    const freshInst = getStoredInstitutionData();
+    const bld = freshInst.building_details || {};
+    const labs = Array.isArray(bld.computer_labs) ? [...bld.computer_labs] : [];
+    if (!labs.length) {
+      showNotification('⚠️ কোনো কম্পিউটার ল্যাব কক্ষ পাওয়া যায়নি।');
+      return;
+    }
+    const allDevs = data.lab?.devices || [];
+    const activeOnly = allDevs.filter(d => (d.registerType || 'active') === 'active');
+    const desktopCnt = allDevs.filter(d => d.category === 'ডেস্কটপ').length;
+    const laptopCnt = allDevs.filter(d => d.category === 'ল্যাপটপ').length;
+    const activePcCnt = activeOnly.filter(d => d.category === 'ডেস্কটপ' || d.category === 'ল্যাপটপ').length;
+    const printerCnt = activeOnly.filter(d => d.category === 'প্রিন্টার').length;
+    const ipsCnt = activeOnly.filter(d => d.category === 'আইপিএস / ইউপিএস').length;
+    const modemCnt = activeOnly.filter(d => d.category === 'নেটওয়ার্ক ইকুইপমেন্ট').length;
+
+    const target = { ...labs[0] };
+    target.desktop_count = desktopCnt;
+    target.laptop_count = laptopCnt;
+    target.active_devices = activePcCnt;
+    target.printers_count = printerCnt;
+    target.ips_count = ipsCnt;
+    target.modem_count = modemCnt;
+
+    const smartTvCnt = activeOnly.filter(d => d.category === 'স্মার্ট টিভি').length;
+    const scannerCnt = activeOnly.filter(d => d.category === 'স্ক্যানার').length;
+    const projCnt = activeOnly.filter(d => d.category === 'প্রজেক্টর').length;
+    const extraList = Array.isArray(target.extra_features) ? [...target.extra_features] : [];
+    const upsertExtra = (labelMatch, labelDefault, cnt) => {
+      if (cnt <= 0) return;
+      const idx = extraList.findIndex(ef => String(ef.label || '').includes(labelMatch));
+      const bnVal = String(cnt).padStart(2, '0');
+      if (idx >= 0) extraList[idx] = { ...extraList[idx], value: bnVal };
+      else extraList.push({ id: `ef-${Date.now()}-${labelMatch}`, label: labelDefault, value: bnVal });
+    };
+    upsertExtra('টেলিভিশন', 'স্মার্ট টেলিভিশন', smartTvCnt);
+    upsertExtra('স্ক্যানার', 'স্ক্যানার', scannerCnt);
+    upsertExtra('প্রজেক্টর', 'প্রজেক্টর', projCnt);
+    target.extra_features = extraList;
+
+    labs[0] = target;
+    const updatedInst = { ...freshInst, building_details: { ...bld, computer_labs: labs } };
+    setSyncedInstData(updatedInst);
+    saveStoredInstitutionData(updatedInst);
+    showNotification('✓ স্টক রেজিস্টারের যন্ত্রপাতির সংখ্যা ল্যাব কক্ষের বিবরণে সফলভাবে সমন্বয় হয়েছে!');
   };
 
   // Helper for House points tally with robust normalization
@@ -1271,6 +1336,11 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
       }
     };
 
+    const syncedLab0 = syncedInstData?.building_details?.computer_labs?.[0];
+    const syncedLocation = syncedLab0
+      ? `কক্ষ ${syncedLab0.room_no || '১২'} — ${syncedLab0.name || 'কম্পিউটার ল্যাব'}${syncedLab0.building_name ? ` (${syncedLab0.building_name}${syncedLab0.floor ? ', ' + syncedLab0.floor : ''})` : ''}`
+      : (data.lab?.room || 'পূর্ব ভবন (কক্ষ নং ২০৪)');
+    const syncedIncharge = syncedLab0?.incharge || data.lab?.inCharge || 'মুহাম্মদ আবুবকর সিদ্দিক (সহকারী শিক্ষক)';
     const currentMeta = bookTitles[targetRegister] || bookTitles.active;
     const memoNum = `মপাউবি/আইসিটি-ল্যাব/${targetRegister.toUpperCase()}/২০২৬/${Math.floor(100 + Math.random() * 900)}`;
     const todayBn = new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -1471,7 +1541,8 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
           <div class="school-gov">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার অনুমোদিত • শিক্ষা ও তথ্য মন্ত্রণালয়</div>
           <h1 class="school-title">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</h1>
           <div class="school-sub">পোস্ট: মগড়া, উপজেলা: কালিহাতী / টাঙ্গাইল সদর, জেলা: টাঙ্গাইল • স্থাপিত: ১৯৫৮ • EIIN: 114290 • স্কুল কোড: 4501</div>
-          <div style="font-weight: 800; font-size: 13.5px; color: #0f766e; margin-top: 3px;">💻 শেখ রাসেল ডিজিটাল ল্যাব ও কম্পিউটার সেন্টার</div>
+          <div style="font-weight: 800; font-size: 13.5px; color: #0f766e; margin-top: 3px;">💻 শেখ রাসেল ডিজিটাল ল্যাব ও কম্পিউটার সেন্টার (${syncedLocation})</div>
+          <div style="font-size: 11.5px; color: #334155; margin-top: 2px;">দায়িত্বপ্রাপ্ত: ${syncedIncharge}</div>
           <div class="lab-title-badge">${currentMeta.title}</div>
         </div>
 
@@ -2448,57 +2519,59 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
       )}
 
       {/* Header Banner */}
-      <div style={{
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)',
-        color: '#ffffff',
-        padding: '18px 24px',
-        borderRadius: '12px',
-        marginBottom: '20px',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: '12px',
-        boxShadow: '0 4px 12px rgba(15,23,42,0.15)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <span style={{ fontSize: '34px' }}>🏅</span>
-          <div>
-            <h2 style={{ margin: 0, fontSize: '19px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <span>ক্রীড়া, সংস্কৃতি, অর্জন ও শিক্ষা সফর অ্যাডমিন ইঞ্জিন</span>
-              <span style={{ background: 'rgba(16,185,129,0.22)', border: '1px solid rgba(110,231,183,0.5)', color: '#a7f3d0', fontSize: '11.5px', padding: '2px 9px', borderRadius: '999px', fontWeight: 700 }}>
-                📅 {toBnDigitsYear(effectiveYear)} শিক্ষাবর্ষ
-              </span>
-            </h2>
-            <p style={{ margin: '3px 0 0', fontSize: '13px', opacity: 0.85 }}>
-              ইভেন্ট তৈরি, খেলোয়াড়/শিল্পী মনোনয়ন, শিক্ষক দায়িত্ব বণ্টন, ফলাফল ইনপুট ও লাইভ ওয়েবসাইট সিঙ্ক
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={handlePrint}
-          style={{
-            padding: '8px 16px',
-            background: 'rgba(255,255,255,0.15)',
+      {!hideDomainHeader && (
+        <>
+          <div style={{
+            background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)',
             color: '#ffffff',
-            border: '1px solid rgba(255,255,255,0.3)',
-            borderRadius: '8px',
-            fontWeight: 700,
-            fontSize: '13px',
-            cursor: 'pointer',
+            padding: '18px 24px',
+            borderRadius: '12px',
+            marginBottom: '20px',
             display: 'flex',
+            justifyContent: 'space-between',
             alignItems: 'center',
-            gap: '6px'
-          }}
-        >
-          <span>🖨️</span> অফিশিয়াল রিপোর্ট প্রিন্ট
-        </button>
-      </div>
+            flexWrap: 'wrap',
+            gap: '12px',
+            boxShadow: '0 4px 12px rgba(15,23,42,0.15)'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              <span style={{ fontSize: '34px' }}>🏅</span>
+              <div>
+                <h2 style={{ margin: 0, fontSize: '19px', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span>ক্রীড়া, সংস্কৃতি, অর্জন ও শিক্ষা সফর অ্যাডমিন ইঞ্জিন</span>
+                  <span style={{ background: 'rgba(16,185,129,0.22)', border: '1px solid rgba(110,231,183,0.5)', color: '#a7f3d0', fontSize: '11.5px', padding: '2px 9px', borderRadius: '999px', fontWeight: 700 }}>
+                    📅 {toBnDigitsYear(effectiveYear)} শিক্ষাবর্ষ
+                  </span>
+                </h2>
+                <p style={{ margin: '3px 0 0', fontSize: '13px', opacity: 0.85 }}>
+                  ইভেন্ট তৈরি, খেলোয়াড়/শিল্পী মনোনয়ন, শিক্ষক দায়িত্ব বণ্টন, ফলাফল ইনপুট ও লাইভ ওয়েবসাইট সিঙ্ক
+                </p>
+              </div>
+            </div>
 
-      {/* Domain Navigation Tabs */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '18px' }} className="no-print">
+            <button
+              type="button"
+              onClick={handlePrint}
+              style={{
+                padding: '8px 16px',
+                background: 'rgba(255,255,255,0.15)',
+                color: '#ffffff',
+                border: '1px solid rgba(255,255,255,0.3)',
+                borderRadius: '8px',
+                fontWeight: 700,
+                fontSize: '13px',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px'
+              }}
+            >
+              <span>🖨️</span> অফিশিয়াল রিপোর্ট প্রিন্ট
+            </button>
+          </div>
+
+          {/* Domain Navigation Tabs */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '18px' }} className="no-print">
         <button
           type="button"
           onClick={() => setActiveTab('sports')}
@@ -2642,7 +2715,9 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
         >
           ⚽ আন্তঃবিদ্যালয় ক্রীড়া ({data.inter_sports?.teams?.length || 0} টি দল)
         </button>
-      </div>
+          </div>
+        </>
+      )}
 
       {/* ========================================================================= */}
       {/* 1. SPORTS TAB (বার্ষিক ক্রীড়া) */}
@@ -3052,36 +3127,41 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
           };
         }).filter(c => c.total > 0);
 
+        const syncedLab0 = syncedInstData?.building_details?.computer_labs?.[0];
+        const syncedRoomText = syncedLab0
+          ? `কক্ষ ${syncedLab0.room_no || '১২'} — ${syncedLab0.name || 'কম্পিউটার ল্যাব'}${syncedLab0.building_name ? ` (${syncedLab0.building_name}${syncedLab0.floor ? ', ' + syncedLab0.floor : ''})` : ''}`
+          : (data.lab?.room || 'পূর্ব ভবন (কক্ষ নং ২০৪)');
+        const syncedInchargeText = syncedLab0?.incharge || data.lab?.inCharge || 'মুহাম্মদ আবুবকর সিদ্দিক (সহকারী শিক্ষক)';
+
         return (
-          <div>
-            {/* Lab Overview & Quick Action Header */}
+          <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '14px', padding: '16px', boxShadow: '0 4px 14px rgba(15, 118, 110, 0.06)' }}>
+            {/* Unified Lab Overview & Quick Action Header */}
             <div style={{
-              background: 'linear-gradient(135deg, #042f2e 0%, #0f766e 70%, #115e59 100%)',
+              background: 'linear-gradient(135deg, #064e3b 0%, #0f766e 70%, #115e59 100%)',
               color: '#ffffff',
-              borderRadius: '14px',
-              padding: '20px 22px',
-              marginBottom: '18px',
-              boxShadow: '0 8px 24px rgba(15, 118, 110, 0.15)',
+              borderRadius: '12px',
+              padding: '16px 20px',
+              marginBottom: '14px',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
               flexWrap: 'wrap',
-              gap: '16px'
+              gap: '14px'
             }}>
               <div>
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.15)', padding: '3px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>
-                  <span>🏛️</span> শেখ রাসেল ডিজিটাল ল্যাব ও আইসিটি ইনোভেশন সেন্টার
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.16)', padding: '3px 11px', borderRadius: '20px', fontSize: '11.5px', fontWeight: 700, marginBottom: '6px' }}>
+                  <span>🏛️</span> শেখ রাসেল ডিজিটাল ল্যাব • একীভূত কক্ষ বিবরণ, স্টক রেজিস্টার ও ব্যবহারিক রুটিন
                 </div>
-                <h3 style={{ margin: '0 0 6px', fontSize: '19px', fontWeight: 900, letterSpacing: '0.2px' }}>
-                  💻 কম্পিউটার ল্যাব ইকুইপমেন্ট ও ডিজিটাল স্টক রেজিস্টার
+                <h3 style={{ margin: '0 0 5px', fontSize: '18px', fontWeight: 900, letterSpacing: '0.2px' }}>
+                  💻 কম্পিউটার ল্যাব ব্যবস্থাপনা ও ডিজিটাল স্টক রেজিস্টার
                 </h3>
-                <div style={{ fontSize: '13px', opacity: 0.95, display: 'flex', flexWrap: 'wrap', gap: '16px', lineHeight: '1.4' }}>
-                  <span>👤 <b>আইসিটি শিক্ষক ও ইনচার্জ:</b> {data.lab?.inCharge || 'মুহাম্মদ আবুবকর সিদ্দিক (সহকারী শিক্ষক)'}</span>
+                <div style={{ fontSize: '12.5px', opacity: 0.95, display: 'flex', flexWrap: 'wrap', gap: '14px', lineHeight: '1.4' }}>
+                  <span>📍 <b>অবস্থান:</b> {syncedRoomText}</span>
+                  <span>👤 <b>দায়িত্বপ্রাপ্ত শিক্ষক:</b> {syncedInchargeText}</span>
                   <span>🛠️ <b>ল্যাব সহকারী:</b> {data.lab?.assistant || 'মোঃ মামুন মিয়া'}</span>
-                  <span>📍 <b>অবস্থান:</b> {data.lab?.room || 'পূর্ব ভবন (কক্ষ নং ২০৪)'}</span>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   onClick={() => {
@@ -3104,18 +3184,18 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                     setShowLabDeviceModal(true);
                   }}
                   style={{
-                    padding: '9px 16px',
+                    padding: '8px 14px',
                     background: '#ffffff',
-                    color: '#0f766e',
+                    color: '#065f46',
                     border: 'none',
                     borderRadius: '8px',
                     fontWeight: 800,
-                    fontSize: '13px',
+                    fontSize: '12.5px',
                     cursor: 'pointer',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.12)',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '6px'
+                    gap: '5px'
                   }}
                 >
                   <span>➕</span> নতুন সচল যন্ত্রপাতি যোগ
@@ -3124,18 +3204,18 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                   type="button"
                   onClick={() => handlePrintLabOfficialReport(labRegisterBook)}
                   style={{
-                    padding: '9px 16px',
+                    padding: '8px 14px',
                     background: '#fef08a',
                     color: '#854d0e',
                     border: 'none',
                     borderRadius: '8px',
                     fontWeight: 800,
-                    fontSize: '13px',
+                    fontSize: '12.5px',
                     cursor: 'pointer',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+                    boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '6px'
+                    gap: '5px'
                   }}
                 >
                   <span>🖨️</span> প্রধান শিক্ষকের অফিশিয়াল রিপোর্ট প্রিন্ট (PDF)
@@ -3155,7 +3235,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                     setShowLabScheduleModal(true);
                   }}
                   style={{
-                    padding: '9px 14px',
+                    padding: '8px 13px',
                     background: 'rgba(255,255,255,0.2)',
                     color: '#ffffff',
                     border: '1px solid rgba(255,255,255,0.4)',
@@ -3173,16 +3253,79 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
               </div>
             </div>
 
-            {/* Category Summary Matrix Tally Cards */}
-            <div style={{ marginBottom: '18px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 800, color: '#0f766e', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <span>📊</span> ক্যাটাগরিভিত্তিক লাইভ স্টক সামারি ম্যাট্রিক্স (Category Equipment Tally)
-                </span>
-                <span style={{ fontSize: '11.5px', color: '#64748b' }}>
-                  যেকোনো ক্যাটাগরিতে ক্লিক করে দ্রুত ফিল্টার করুন
-                </span>
+            {/* Unified Sub-section Switcher */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px', padding: '8px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+              {[
+                { key: 'all', label: '📋 সব একসাথে (একীভূত ভিউ)' },
+                { key: 'infra', label: '🏛️ ১. কক্ষ, অবকাঠামো ও ফিচার বিবরণ' },
+                { key: 'stock', label: `💻 ২. ডিজিটাল স্টক রেজিস্টার (${allDevs.length} টি যন্ত্রপাতি)` },
+                { key: 'schedule', label: `🗓️ ৩. সাপ্তাহিক ব্যবহারিক রুটিন (${(data.lab?.schedule || []).length})` }
+              ].map(t => {
+                const active = labSectionView === t.key;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    onClick={() => setLabSectionView(t.key)}
+                    style={{
+                      padding: '6px 13px',
+                      borderRadius: '7px',
+                      border: active ? '1.5px solid #047857' : '1px solid #cbd5e1',
+                      background: active ? '#047857' : '#ffffff',
+                      color: active ? '#ffffff' : '#334155',
+                      fontWeight: 700,
+                      fontSize: '12.5px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Section 1: Synced Room Infrastructure, Equipment Totals & Custom Features */}
+            {(labSectionView === 'all' || labSectionView === 'infra') && (
+              <div style={{ marginBottom: labSectionView === 'all' ? '22px' : 0, paddingBottom: labSectionView === 'all' ? '18px' : 0, borderBottom: labSectionView === 'all' ? '2px dashed #cbd5e1' : 'none' }}>
+                <SyncedComputerLabAdminSection
+                  embedded={true}
+                  onPreview={onPreview}
+                  onToast={onToast || showNotification}
+                />
               </div>
+            )}
+
+            {/* Section 2: Category Summary Matrix & 3 Register Books */}
+            {(labSectionView === 'all' || labSectionView === 'stock') && (
+              <div>
+                <div style={{ marginBottom: '18px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
+                    <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#0f766e', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <span>📊</span> ক্যাটাগরিভিত্তিক লাইভ স্টক সামারি ম্যাট্রিক্স (Category Equipment Tally)
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '11.5px', color: '#64748b' }}>
+                        যেকোনো ক্যাটাগরিতে ক্লিক করে দ্রুত ফিল্টার করুন
+                      </span>
+                      <button
+                        type="button"
+                        onClick={syncStockCountsToLabRoom}
+                        style={{
+                          padding: '4px 10px',
+                          background: '#ecfdf5',
+                          border: '1px solid #10b981',
+                          color: '#065f46',
+                          borderRadius: '6px',
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                        title="৩টি স্টক রেজিস্টার বুকের সক্রিয় সংখ্যা ল্যাব কক্ষের বিবরণ ও ফরমে আপডেট করুন"
+                      >
+                        🔄 স্টক সংখ্যা কক্ষের বিবরণে সমন্বয় করুন
+                      </button>
+                    </div>
+                  </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
                 {catStats.map(c => {
                   const isSelected = labCategoryFilter === c.category;
@@ -3678,12 +3821,35 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                 </div>
               )}
             </div>
+              </div>
+            )}
 
-            {/* Practical Timetable */}
-            <div style={{ marginBottom: '20px' }}>
-              <h4 style={{ margin: '0 0 10px', fontSize: '14.5px', color: '#1e293b', fontWeight: 800 }}>
-                🗓️ সাপ্তাহিক ল্যাব ব্যবহারিক ক্লাসের সময়সূচি
-              </h4>
+            {/* Section 3: Practical Timetable */}
+            {(labSectionView === 'all' || labSectionView === 'schedule') && (
+            <div style={{ marginBottom: '6px', marginTop: labSectionView === 'all' ? '18px' : 0, paddingTop: labSectionView === 'all' ? '16px' : 0, borderTop: labSectionView === 'all' ? '2px dashed #cbd5e1' : 'none' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                <h4 style={{ margin: 0, fontSize: '14.5px', color: '#1e293b', fontWeight: 800 }}>
+                  🗓️ সাপ্তাহিক ল্যাব ব্যবহারিক ক্লাসের সময়সূচি
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLabScheduleForm({
+                      id: '',
+                      day: 'রবিবার',
+                      period: '৩য় পিরিয়ড (১১:০০-১১:৪৫)',
+                      class_name: '১০ম শ্রেণি',
+                      subject: 'তথ্য ও যোগাযোগ প্রযুক্তি (ব্যবহারিক)',
+                      teacher: 'মুহাম্মদ আবুবকর সিদ্দিক (সহকারী শিক্ষক, আইসিটি)',
+                      topic: ''
+                    });
+                    setShowLabScheduleModal(true);
+                  }}
+                  style={{ padding: '5px 12px', background: '#047857', color: '#ffffff', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  + ব্যবহারিক রুটিন যোগ করুন
+                </button>
+              </div>
               <div style={{ overflowX: 'auto', background: '#ffffff', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', textAlign: 'left' }}>
                   <thead>
@@ -3714,6 +3880,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                 </table>
               </div>
             </div>
+            )}
           </div>
         );
       })()}

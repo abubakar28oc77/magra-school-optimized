@@ -2586,7 +2586,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
 // ===========================================================================
 // 3. Synced Standalone Computer Lab Admin & Public Views (for Sports & Culture)
 // ===========================================================================
-export function SyncedComputerLabAdminSection({ onPreview, onToast }) {
+export function SyncedComputerLabAdminSection({ onPreview, onToast, embedded = false }) {
   const [instData, setInstData] = useState(getStoredInstitutionData);
   const [resetVersion, setResetVersion] = useState(0);
 
@@ -2637,17 +2637,23 @@ export function SyncedComputerLabAdminSection({ onPreview, onToast }) {
     }
   };
 
+  const inner = (
+    <BuildingDetailsAdminSection
+      key={resetVersion}
+      lockedTab="computer_labs"
+      data={instData.building_details}
+      onChange={handleChange}
+      onSave={handleSave}
+      onReset={handleReset}
+      onPreview={onPreview}
+    />
+  );
+
+  if (embedded) return inner;
+
   return (
     <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '14px', padding: '16px', marginBottom: '20px', boxShadow: '0 4px 14px rgba(15, 118, 110, 0.06)' }}>
-      <BuildingDetailsAdminSection
-        key={resetVersion}
-        lockedTab="computer_labs"
-        data={instData.building_details}
-        onChange={handleChange}
-        onSave={handleSave}
-        onReset={handleReset}
-        onPreview={onPreview}
-      />
+      {inner}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { requestApi } from './apiClient';
 import { SyncedComputerLabPublicView } from './InstitutionInfrastructureViews';
+import { getStoredInstitutionData } from './defaultInstitutionData';
 
 // Preloaded Institutional Data for Magra Pals Union High School
 const MOCK_SPORTS_WINNERS = [
@@ -318,6 +319,7 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
   const [labCatFilter, setLabCatFilter] = useState('all');
   const [dynamicContent, setDynamicContent] = useState([]);
   const [adminStorage, setAdminStorage] = useState(null);
+  const [instStorage, setInstStorage] = useState(getStoredInstitutionData);
 
   useEffect(() => {
     try {
@@ -327,6 +329,11 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
         if (parsed) setAdminStorage(parsed);
       }
     } catch (_) {}
+    const onInstSync = (e) => {
+      setInstStorage(e?.detail && typeof e.detail === 'object' ? e.detail : getStoredInstitutionData());
+    };
+    window.addEventListener('magra_institution_change', onInstSync);
+    return () => window.removeEventListener('magra_institution_change', onInstSync);
   }, []);
 
   // Fetch live published items from API or localStorage
@@ -1355,6 +1362,11 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
       {activeCategory === 'lab' && (() => {
         const allDevs = adminStorage?.lab?.devices?.length ? adminStorage.lab.devices : MOCK_LAB_DEVICES;
         const labSchedule = adminStorage?.lab?.schedule?.length ? adminStorage.lab.schedule : MOCK_LAB_SCHEDULE;
+        const syncedLab0 = instStorage?.building_details?.computer_labs?.[0];
+        const syncedIncharge = syncedLab0?.incharge || 'মুহাম্মদ আবুবকর সিদ্দিক';
+        const syncedRoomSub = syncedLab0
+          ? `কক্ষ ${syncedLab0.room_no || '১২'} — ${syncedLab0.name || 'কম্পিউটার ল্যাব'}`
+          : 'সহকারী শিক্ষক (আইসিটি ও ল্যাব ইনচার্জ)';
 
         const activeDevs = allDevs.filter(d => (d.registerType || 'active') === 'active');
         const repairDevs = allDevs.filter(d => d.registerType === 'repairable');
@@ -1550,9 +1562,9 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
                 <div style={{ fontSize: '11.5px', color: '#854d0e' }}>স্বয়ংক্রিয় সোলার ও ব্যাটারি ব্যাকআপ</div>
               </div>
               <div style={{ background: '#fdf2f8', border: '1px solid #fbcfe8', borderRadius: '10px', padding: '14px' }}>
-                <div style={{ fontSize: '12px', color: '#be185d', fontWeight: 600 }}>ল্যাব ইনচার্জ ও প্রশিক্ষক</div>
-                <div style={{ fontSize: '14px', fontWeight: 800, color: '#831843', margin: '4px 0' }}>মুহাম্মদ আবুবকর সিদ্দিক</div>
-                <div style={{ fontSize: '11.5px', color: '#9d174d' }}>সহকারী শিক্ষক (আইসিটি ও ল্যাব ইনচার্জ)</div>
+                <div style={{ fontSize: '12px', color: '#be185d', fontWeight: 600 }}>ল্যাব ইনচার্জ ও অবস্থান</div>
+                <div style={{ fontSize: '14px', fontWeight: 800, color: '#831843', margin: '4px 0' }}>{syncedIncharge}</div>
+                <div style={{ fontSize: '11.5px', color: '#9d174d' }}>{syncedRoomSub}</div>
               </div>
             </div>
 

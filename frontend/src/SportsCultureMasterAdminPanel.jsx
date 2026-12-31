@@ -14,7 +14,6 @@ import { LanguageLiteratureClubSection } from './LanguageLiteratureClubSection';
 import { SubmenuDetailModal } from './SubmenuDetailModal';
 import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
 import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr } from './academicYearUtils';
-import { SyncedComputerLabAdminSection } from './InstitutionInfrastructureViews';
 
 export function SportsCultureMasterAdminPanel({ sub, setSub }) {
   const activeCurrentYear = getActiveAcademicYear();
@@ -351,16 +350,18 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
               title="শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব"
               steps={[
                 '১. ল্যাব কক্ষ, কম্পিউটার/ল্যাপটপ, যন্ত্রপাতি, আসবাবপত্র ও নতুন ফিচার এন্ট্রি ও হালনাগাদ করুন।',
-                '২. ল্যাবের ৩টি স্টক রেজিস্টার বুক (সচল, মেরামতযোগ্য, অচল) ও ব্যবহারিক ক্লাসের সময়সূচি পরিচালনা করুন।',
-                '৩. এখান থেকে করা পরিবর্তন সরাসরি প্রাতিষ্ঠানিক তথ্যের ভবনের বিস্তারিত ও ভিউ পেজে যুক্ত থাকে।'
+                '২. ক্যাটাগরিভিত্তিক লাইভ স্টক ম্যাট্রিক্স ও ৩টি ডিজিটাল স্টক রেজিস্টার বুক (সচল, মেরামতযোগ্য, অচল) পরিচালনা করুন।',
+                '৩. সাপ্তাহিক ব্যবহারিক ক্লাসের সময়সূচি, অফিশিয়াল প্রিন্ট ও প্রাতিষ্ঠানিক তথ্যের ভবনের বিস্তারিত সিঙ্ক একই জায়গা থেকে করুন।'
               ]}
-              tips="কম্পিউটার ল্যাবের অবকাঠামো, সরঞ্জাম ও ডিজিটাল স্টক রেজিস্টার একসাথে এখান থেকেই পরিচালনা করা যায়।"
+              tips="কক্ষ বিবরণ, ডিজিটাল স্টক রেজিস্টার (৩টি বুক) এবং ব্যবহারিক রুটিন একীভূতভাবে এখান থেকেই পরিচালিত হয়।"
             />
-            <SyncedComputerLabAdminSection
+            <SportsCultureAdminEngine
+              initialSection="lab"
+              selectedYear={selectedYear}
               onPreview={() => openPreview('lab')}
               onToast={showToast}
+              hideDomainHeader={true}
             />
-            <SportsCultureAdminEngine initialSection="lab" selectedYear={selectedYear} />
           </div>
         )}
 
