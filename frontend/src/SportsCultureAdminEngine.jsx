@@ -646,6 +646,14 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     cpu: '',
     ram: '',
     storage: '',
+    deviceName: '',
+    deviceId: '',
+    productId: '',
+    systemType: '',
+    osEdition: '',
+    osVersion: '',
+    osInstalledOn: '',
+    osBuild: '',
     source: '',
     procurementYear: '',
     condition: 'সক্রিয়',
@@ -1239,7 +1247,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     if (applyToBlankSameCategory) {
       updated = updated.map((d) => {
         if (d.id === newDev.id || d.category !== cat || (d.registerType || 'active') !== targetReg) return d;
-        const isBlank = !d.model && !d.cpu && !d.ram && !d.storage && !d.source;
+        const isBlank = !d.model && !d.cpu && !d.ram && !d.storage && !d.source && !d.deviceName && !d.osEdition;
         if (!isBlank) return d;
         return {
           ...d,
@@ -1247,6 +1255,11 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
           cpu: newDev.cpu || d.cpu,
           ram: newDev.ram || d.ram,
           storage: newDev.storage || d.storage,
+          systemType: newDev.systemType || d.systemType,
+          osEdition: newDev.osEdition || d.osEdition,
+          osVersion: newDev.osVersion || d.osVersion,
+          osInstalledOn: newDev.osInstalledOn || d.osInstalledOn,
+          osBuild: newDev.osBuild || d.osBuild,
           source: newDev.source || d.source,
           procurementYear: newDev.procurementYear || d.procurementYear,
           condition: newDev.condition || d.condition
@@ -1267,8 +1280,8 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
   const handleCopyFirstRowSpecsToCategory = (bookDevices) => {
     if (!Array.isArray(bookDevices) || bookDevices.length < 2) return;
     const src = bookDevices[0];
-    if (!src.model && !src.cpu && !src.ram && !src.storage && !src.source) {
-      showNotification('⚠️ প্রথম যন্ত্রপাতিতে আগে মডেল, প্রসেসর, মেমরি বা উৎস লিখুন।');
+    if (!src.model && !src.cpu && !src.ram && !src.storage && !src.source && !src.systemType && !src.osEdition) {
+      showNotification('⚠️ প্রথম যন্ত্রপাতিতে আগে মডেল, প্রসেসর, মেমরি, OS বা উৎস লিখুন।');
       return;
     }
     const updated = (data.lab?.devices || []).map(d => {
@@ -1279,6 +1292,11 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
         cpu: src.cpu || d.cpu,
         ram: src.ram || d.ram,
         storage: src.storage || d.storage,
+        systemType: src.systemType || d.systemType,
+        osEdition: src.osEdition || d.osEdition,
+        osVersion: src.osVersion || d.osVersion,
+        osInstalledOn: src.osInstalledOn || d.osInstalledOn,
+        osBuild: src.osBuild || d.osBuild,
         source: src.source || d.source,
         procurementYear: src.procurementYear || d.procurementYear,
         autoSyncedFromLab: false
@@ -1462,13 +1480,18 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
         </td>
         <td style="padding: 7px 8px; font-weight: 700; color: #0369a1; font-size: 11px;">${d.category || 'অন্যান্য'}</td>
         <td style="padding: 7px 8px; font-size: 10.5px; color: #334155; line-height: 1.4;">
-          ${d.cpu ? `<div><b>CPU:</b> ${d.cpu}</div>` : ''}
-          ${d.ram || d.storage ? `<div><b>RAM/Drive:</b> ${d.ram || '—'} • ${d.storage || '—'}</div>` : ''}
+          ${d.deviceName ? `<div><b>Device name:</b> ${d.deviceName}</div>` : ''}
+          ${d.cpu ? `<div><b>Processor:</b> ${d.cpu}</div>` : ''}
+          ${d.ram || d.storage ? `<div><b>RAM / Storage:</b> ${d.ram || '—'}${d.storage ? ` • ${d.storage}` : ''}</div>` : ''}
+          ${d.systemType ? `<div><b>System type:</b> ${d.systemType}</div>` : ''}
+          ${d.deviceId ? `<div><b>Device ID:</b> ${d.deviceId}</div>` : ''}
+          ${d.productId ? `<div><b>Product ID:</b> ${d.productId}</div>` : ''}
+          ${(d.osEdition || d.osVersion || d.osBuild || d.osInstalledOn) ? `<div><b>Windows:</b> ${[d.osEdition, d.osVersion ? `v${d.osVersion}` : '', d.osBuild ? `Build ${d.osBuild}` : '', d.osInstalledOn ? `Installed ${d.osInstalledOn}` : ''].filter(Boolean).join(' • ')}</div>` : ''}
           ${d.ip && d.ip !== 'N/A' ? `<div><b>IP:</b> ${d.ip}</div>` : ''}
         </td>
         <td style="padding: 7px 8px; font-size: 10.5px; color: #475569;">
-          <div>${d.source || 'শেখ রাসেল ডিজিটাল ল্যাব'}</div>
-          <div style="font-size: 9.5px; color: #94a3b8;">সাল: ${d.procurementYear || '২০২১'}</div>
+          <div>${d.source || '—'}</div>
+          ${d.procurementYear ? `<div style="font-size: 9.5px; color: #94a3b8;">সাল: ${d.procurementYear}</div>` : ''}
         </td>
         <td style="padding: 7px 8px; font-size: 11px; font-weight: 600; color: #334155;">${d.desk || 'ল্যাব রুম'}</td>
         <td style="padding: 7px 8px; font-size: 10.5px;">
@@ -3275,6 +3298,14 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                       cpu: '',
                       ram: '',
                       storage: '',
+                      deviceName: '',
+                      deviceId: '',
+                      productId: '',
+                      systemType: '',
+                      osEdition: '',
+                      osVersion: '',
+                      osInstalledOn: '',
+                      osBuild: '',
                       source: '',
                       procurementYear: '',
                       condition: 'সক্রিয়',
@@ -3697,36 +3728,52 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                       </button>
                     )}
                   </div>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', minWidth: '980px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '11.5px', minWidth: '1750px' }}>
                     <thead>
                       <tr style={{ background: '#ecfdf5', color: '#065f46', borderBottom: '1.5px solid #cbd5e1' }}>
-                        <th style={{ padding: '7px 6px', textAlign: 'center', width: '36px' }}>ক্রম</th>
-                        <th style={{ padding: '7px 6px', textAlign: 'left', width: '125px' }}>Asset Tag ID</th>
-                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>যন্ত্রপাতির নাম</th>
-                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>মডেল ও ব্র্যান্ড</th>
-                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>প্রসেসর / ক্যাপাসিটি</th>
-                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>RAM</th>
-                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>স্টোরেজ</th>
-                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>অবস্থান / ডেস্ক</th>
-                        <th style={{ padding: '7px 6px', textAlign: 'left' }}>প্রাপ্তির উৎস</th>
-                        <th style={{ padding: '7px 6px', textAlign: 'left', width: '68px' }}>সাল</th>
-                        <th style={{ padding: '7px 6px', textAlign: 'left', width: '105px' }}>IP</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'center', width: '36px' }}>ক্রম</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', width: '125px' }}>Asset Tag ID</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '140px' }}>যন্ত্রপাতির নাম</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '130px' }}>মডেল ও ব্র্যান্ড</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '125px' }}>Device name</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '170px' }}>Processor</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '125px' }}>Installed RAM</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '105px' }}>Storage</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '190px' }}>Device ID</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '165px' }}>Product ID</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '170px' }}>System type</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '115px' }}>Edition</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', width: '75px' }}>Version</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', width: '92px' }}>Installed on</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', width: '95px' }}>OS build</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '130px' }}>অবস্থান / ডেস্ক</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', minWidth: '125px' }}>প্রাপ্তির উৎস</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', width: '64px' }}>সাল</th>
+                        <th style={{ padding: '7px 5px', textAlign: 'left', width: '100px' }}>IP</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredDevs.map((dev, i) => (
                         <tr key={dev.id} style={{ borderBottom: '1px solid #e2e8f0', background: i % 2 === 0 ? '#ffffff' : '#f8fafc' }}>
                           <td style={{ padding: '5px', textAlign: 'center', fontWeight: 700 }}>{i + 1}</td>
-                          <td style={{ padding: '4px' }}><input type="text" value={dev.assetTag || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'assetTag', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px', fontFamily: 'monospace' }} /></td>
-                          <td style={{ padding: '4px' }}><input type="text" value={dev.name || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'name', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
-                          <td style={{ padding: '4px' }}><input type="text" placeholder="মডেল লিখুন" value={dev.model || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'model', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
-                          <td style={{ padding: '4px' }}><input type="text" placeholder="প্রসেসর" value={dev.cpu || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'cpu', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
-                          <td style={{ padding: '4px' }}><input type="text" placeholder="RAM" value={dev.ram || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'ram', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
-                          <td style={{ padding: '4px' }}><input type="text" placeholder="SSD/HDD" value={dev.storage || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'storage', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
-                          <td style={{ padding: '4px' }}><input type="text" placeholder="অবস্থান/ডেস্ক" value={dev.desk || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'desk', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
-                          <td style={{ padding: '4px' }}><input type="text" placeholder="উৎস" value={dev.source || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'source', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
-                          <td style={{ padding: '4px' }}><input type="text" placeholder="সাল" value={dev.procurementYear || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'procurementYear', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
-                          <td style={{ padding: '4px' }}><input type="text" placeholder="IP" value={dev.ip || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'ip', e.target.value)} style={{ width: '100%', padding: '4px 6px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" value={dev.assetTag || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'assetTag', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px', fontFamily: 'monospace' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" value={dev.name || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'name', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="মডেল" value={dev.model || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'model', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="DESKTOP-..." value={dev.deviceName || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'deviceName', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px', fontFamily: 'monospace' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="Intel/AMD CPU" value={dev.cpu || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'cpu', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="12.0 GB..." value={dev.ram || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'ram', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="SSD/HDD" value={dev.storage || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'storage', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="Device ID" value={dev.deviceId || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'deviceId', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px', fontFamily: 'monospace' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="Product ID" value={dev.productId || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'productId', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px', fontFamily: 'monospace' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="64-bit operating system..." value={dev.systemType || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'systemType', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="Windows 11 Pro" value={dev.osEdition || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'osEdition', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="26H2" value={dev.osVersion || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'osVersion', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="6/22/2026" value={dev.osInstalledOn || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'osInstalledOn', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="26300.10251" value={dev.osBuild || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'osBuild', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px', fontFamily: 'monospace' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="অবস্থান/ডেস্ক" value={dev.desk || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'desk', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="উৎস" value={dev.source || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'source', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="সাল" value={dev.procurementYear || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'procurementYear', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
+                          <td style={{ padding: '4px' }}><input type="text" placeholder="IP" value={dev.ip || ''} onChange={e => handleInlineLabFieldUpdate(dev.id, 'ip', e.target.value)} style={{ width: '100%', padding: '4px 5px', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11px' }} /></td>
                         </tr>
                       ))}
                     </tbody>
@@ -3783,11 +3830,23 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                           {dev.model || 'মডেল এন্ট্রি করা হয়নি'}
                         </div>
 
-                        {/* Hardware Specifications */}
+                        {/* Hardware & Windows Specifications */}
                         <div style={{ fontSize: '11.5px', color: '#334155', background: '#f8fafc', padding: '8px 10px', borderRadius: '8px', lineHeight: '1.5', marginBottom: '10px' }}>
-                          {dev.cpu && <div><b>প্রসেসর/ক্যাপাসিটি:</b> {dev.cpu}</div>}
-                          {(dev.ram || dev.storage) && <div><b>মেমরি ও স্টোরেজ:</b> {dev.ram || '—'}{dev.storage ? ` • ${dev.storage}` : ''}</div>}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', color: '#475569', flexWrap: 'wrap', gap: '4px' }}>
+                          {dev.deviceName && <div><b>Device name:</b> <code style={{ color: '#0f172a', fontWeight: 700 }}>{dev.deviceName}</code></div>}
+                          {dev.cpu && <div><b>Processor:</b> {dev.cpu}</div>}
+                          {(dev.ram || dev.storage) && <div><b>Installed RAM / Storage:</b> {dev.ram || '—'}{dev.storage ? ` • ${dev.storage}` : ''}</div>}
+                          {dev.systemType && <div><b>System type:</b> {dev.systemType}</div>}
+                          {dev.deviceId && <div><b>Device ID:</b> <code style={{ fontSize: '10.5px', wordBreak: 'break-all' }}>{dev.deviceId}</code></div>}
+                          {dev.productId && <div><b>Product ID:</b> <code style={{ fontSize: '10.5px' }}>{dev.productId}</code></div>}
+                          {(dev.osEdition || dev.osVersion || dev.osInstalledOn || dev.osBuild) && (
+                            <div style={{ marginTop: '5px', paddingTop: '5px', borderTop: '1px dashed #cbd5e1' }}>
+                              <div style={{ fontWeight: 800, color: '#0369a1', fontSize: '11px' }}>🪟 Windows specifications:</div>
+                              {dev.osEdition && <div><b>Edition:</b> {dev.osEdition}{dev.osVersion ? ` • Version: ${dev.osVersion}` : ''}</div>}
+                              {!dev.osEdition && dev.osVersion && <div><b>Version:</b> {dev.osVersion}</div>}
+                              {(dev.osInstalledOn || dev.osBuild) && <div>{dev.osInstalledOn ? <><b>Installed on:</b> {dev.osInstalledOn} </> : null}{dev.osBuild ? <><b>OS build:</b> <code>{dev.osBuild}</code></> : null}</div>}
+                            </div>
+                          )}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px', color: '#475569', flexWrap: 'wrap', gap: '4px' }}>
                             <span><b>অবস্থান:</b> {dev.desk || 'ল্যাব'}</span>
                             {dev.ip && dev.ip !== 'N/A' && <span>IP: <code style={{ color: '#0284c7' }}>{dev.ip}</code></span>}
                           </div>
@@ -3796,9 +3855,9 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                               <b>উৎস:</b> {dev.source || '—'} {dev.procurementYear ? `(${dev.procurementYear})` : ''}
                             </div>
                           )}
-                          {!dev.model && !dev.cpu && !dev.ram && !dev.storage && !dev.source && (
+                          {!dev.model && !dev.cpu && !dev.ram && !dev.storage && !dev.source && !dev.deviceName && !dev.deviceId && !dev.productId && !dev.systemType && !dev.osEdition && (
                             <div style={{ fontSize: '10.5px', color: '#0f766e', marginTop: '4px', borderTop: '1px dashed #cbd5e1', paddingTop: '4px', fontWeight: 700 }}>
-                              📝 বাস্তব তথ্য যোগ করতে "✏️ তথ্য এন্ট্রি / এডিট" অথবা উপরে "📝 সরাসরি টেবিল ইনপুট" ব্যবহার করুন
+                              📝 বাস্তব তথ্য ও Device/Windows কনফিগারেশন যোগ করতে "✏️ তথ্য এন্ট্রি / এডিট" অথবা "📝 সরাসরি টেবিল ইনপুট" ব্যবহার করুন
                             </div>
                           )}
                         </div>
@@ -5744,7 +5803,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
       {/* ========================================================================= */}
       {showLabDeviceModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }} onClick={() => setShowLabDeviceModal(false)}>
-          <div style={{ background: '#ffffff', borderRadius: '14px', width: '100%', maxWidth: '560px', padding: '24px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.3)' }} onClick={e => e.stopPropagation()}>
+          <div style={{ background: '#ffffff', borderRadius: '14px', width: '100%', maxWidth: '680px', padding: '22px', maxHeight: '92vh', overflowY: 'auto', boxShadow: '0 20px 40px rgba(0,0,0,0.3)' }} onClick={e => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px' }}>
               <h3 style={{ margin: 0, fontSize: '17px', color: '#0f766e', fontWeight: 800 }}>
                 💻 {labDeviceForm.id ? 'যন্ত্রপাতির তথ্য সম্পাদনা' : 'নতুন যন্ত্রপাতি রেজিস্টারভুক্তি'}
@@ -5800,40 +5859,102 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>RAM</label>
-                  <input type="text" value={labDeviceForm.ram || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, ram: e.target.value })} placeholder="যেমন: 8 GB DDR4" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+              {/* Device specifications Section (Matches Windows Settings -> About) */}
+              <div style={{ background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '10px', padding: '12px' }}>
+                <div style={{ fontWeight: 800, fontSize: '12.5px', color: '#0f766e', marginBottom: '8px' }}>
+                  ℹ️ Device specifications (ডিভাইস স্পেসিফিকেশন)
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '8px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>Device name</label>
+                    <input type="text" value={labDeviceForm.deviceName || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, deviceName: e.target.value })} placeholder="যেমন: DESKTOP-S8VFTAG" style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', fontFamily: 'monospace' }} />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>Processor (প্রসেসর)</label>
+                    <input type="text" value={labDeviceForm.cpu || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, cpu: e.target.value })} placeholder="যেমন: Intel(R) Core(TM) i7-10510U CPU @ 1.80GHz" style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }} />
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '8px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>Installed RAM (মেমরি)</label>
+                    <input type="text" value={labDeviceForm.ram || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, ram: e.target.value })} placeholder="যেমন: 12.0 GB (11.8 GB usable)" style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }} />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>Storage (SSD/HDD)</label>
+                    <input type="text" value={labDeviceForm.storage || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, storage: e.target.value })} placeholder="যেমন: 256 GB SSD / 1 TB HDD" style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }} />
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '8px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>Device ID</label>
+                    <input type="text" value={labDeviceForm.deviceId || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, deviceId: e.target.value })} placeholder="যেমন: 7532AFFC-23E0-4A53-9494-..." style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', fontFamily: 'monospace' }} />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>Product ID</label>
+                    <input type="text" value={labDeviceForm.productId || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, productId: e.target.value })} placeholder="যেমন: 00331-10000-00001-AA317" style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', fontFamily: 'monospace' }} />
+                  </div>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>Storage (SSD/HDD)</label>
-                  <input type="text" value={labDeviceForm.storage || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, storage: e.target.value })} placeholder="যেমন: 256 GB SSD" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
+                  <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>System type</label>
+                  <input type="text" list="dl-system-types" value={labDeviceForm.systemType || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, systemType: e.target.value })} placeholder="যেমন: 64-bit operating system, x64-based processor" style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }} />
+                  <datalist id="dl-system-types">
+                    <option value="64-bit operating system, x64-based processor" />
+                    <option value="64-bit operating system, ARM-based processor" />
+                    <option value="32-bit operating system, x64-based processor" />
+                  </datalist>
+                </div>
+              </div>
+
+              {/* Windows specifications Section */}
+              <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '10px', padding: '12px' }}>
+                <div style={{ fontWeight: 800, fontSize: '12.5px', color: '#0369a1', marginBottom: '8px' }}>
+                  🪟 Windows specifications (অপারেটিং সিস্টেম তথ্য)
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '8px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>Edition</label>
+                    <input type="text" list="dl-os-editions" value={labDeviceForm.osEdition || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, osEdition: e.target.value })} placeholder="যেমন: Windows 11 Pro" style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }} />
+                    <datalist id="dl-os-editions">
+                      <option value="Windows 11 Pro" />
+                      <option value="Windows 11 Home" />
+                      <option value="Windows 10 Pro" />
+                      <option value="Windows 10 Home" />
+                      <option value="Ubuntu Linux" />
+                    </datalist>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>Version</label>
+                    <input type="text" value={labDeviceForm.osVersion || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, osVersion: e.target.value })} placeholder="যেমন: 26H2 / 24H2 / 23H2" style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }} />
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>Installed on</label>
+                    <input type="text" value={labDeviceForm.osInstalledOn || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, osInstalledOn: e.target.value })} placeholder="যেমন: 6/22/2026" style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px' }} />
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11.5px', fontWeight: 700, marginBottom: '3px' }}>OS build</label>
+                    <input type="text" value={labDeviceForm.osBuild || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, osBuild: e.target.value })} placeholder="যেমন: 26300.10251" style={{ width: '100%', padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12px', fontFamily: 'monospace' }} />
+                  </div>
                 </div>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>প্রসেসর / ক্যাপাসিটি</label>
-                  <input type="text" value={labDeviceForm.cpu || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, cpu: e.target.value })} placeholder="যেমন: Core i5 / 4K Display" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
-                </div>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>অর্থায়ন / প্রাপ্তির উৎস</label>
                   <input type="text" value={labDeviceForm.source || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, source: e.target.value })} placeholder="যেমন: সরকারি অনুদান / নিজস্ব তহবিল" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
                 </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>প্রাপ্তির সাল</label>
                   <input type="text" value={labDeviceForm.procurementYear || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, procurementYear: e.target.value })} placeholder="যেমন: ২০২৩" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
                 </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>IP অ্যাড্রেস (প্রযোজ্য হলে)</label>
                   <input type="text" value={labDeviceForm.ip || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, ip: e.target.value })} placeholder="প্রযোজ্য না হলে খালি রাখুন" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
                 </div>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '10px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>বর্তমান অবস্থা / স্ট্যাটাস</label>
                   <input type="text" value={labDeviceForm.condition || ''} onChange={e => setLabDeviceForm({ ...labDeviceForm, condition: e.target.value })} placeholder="যেমন: সক্রিয়" style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />

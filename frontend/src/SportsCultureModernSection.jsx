@@ -1417,13 +1417,18 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
               </td>
               <td style="padding: 7px 8px; font-weight: 700; color: #0369a1; font-size: 11px;">${d.category || 'অন্যান্য'}</td>
               <td style="padding: 7px 8px; font-size: 10.5px; color: #334155; line-height: 1.4;">
-                ${d.cpu ? `<div><b>CPU:</b> ${d.cpu}</div>` : ''}
-                ${d.ram || d.storage ? `<div><b>RAM/Drive:</b> ${d.ram || '—'} • ${d.storage || '—'}</div>` : ''}
+                ${d.deviceName ? `<div><b>Device name:</b> ${d.deviceName}</div>` : ''}
+                ${d.cpu ? `<div><b>Processor:</b> ${d.cpu}</div>` : ''}
+                ${d.ram || d.storage ? `<div><b>Installed RAM / Storage:</b> ${d.ram || '—'}${d.storage ? ` • ${d.storage}` : ''}</div>` : ''}
+                ${d.systemType ? `<div><b>System type:</b> ${d.systemType}</div>` : ''}
+                ${d.deviceId ? `<div><b>Device ID:</b> ${d.deviceId}</div>` : ''}
+                ${d.productId ? `<div><b>Product ID:</b> ${d.productId}</div>` : ''}
+                ${(d.osEdition || d.osVersion || d.osBuild || d.osInstalledOn) ? `<div><b>Windows:</b> ${[d.osEdition, d.osVersion ? `v${d.osVersion}` : '', d.osBuild ? `Build ${d.osBuild}` : '', d.osInstalledOn ? `Installed ${d.osInstalledOn}` : ''].filter(Boolean).join(' • ')}</div>` : ''}
                 ${d.ip && d.ip !== 'N/A' ? `<div><b>IP:</b> ${d.ip}</div>` : ''}
               </td>
               <td style="padding: 7px 8px; font-size: 10.5px; color: #475569;">
-                <div>${d.source || 'শেখ রাসেল ডিজিটাল ল্যাব'}</div>
-                <div style="font-size: 9.5px; color: #94a3b8;">সাল: ${d.procurementYear || '২০২১'}</div>
+                <div>${d.source || '—'}</div>
+                ${d.procurementYear ? `<div style="font-size: 9.5px; color: #94a3b8;">সাল: ${d.procurementYear}</div>` : ''}
               </td>
               <td style="padding: 7px 8px; font-size: 11px; font-weight: 600; color: #334155;">${d.desk || 'ল্যাব রুম'}</td>
               <td style="padding: 7px 8px; font-size: 10.5px;">
@@ -1809,10 +1814,19 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
                         <h4 style={{ margin: '0 0 3px', fontSize: '14px', color: '#0f172a', fontWeight: 800 }}>{d.name}</h4>
                         <div style={{ fontSize: '11.5px', color: '#0369a1', fontWeight: 600, marginBottom: '6px' }}>{d.category}{d.model ? ` • ${d.model}` : ''}</div>
 
-                        {(d.cpu || d.ram || d.storage || d.source || d.procurementYear) ? (
+                        {(d.cpu || d.ram || d.storage || d.source || d.procurementYear || d.deviceName || d.deviceId || d.productId || d.systemType || d.osEdition || d.osBuild) ? (
                           <div style={{ background: '#f8fafc', padding: '6px 8px', borderRadius: '6px', fontSize: '11px', color: '#334155', lineHeight: '1.4', marginBottom: '8px' }}>
-                            {d.cpu && <div><b>প্রসেসর:</b> {d.cpu}</div>}
-                            {(d.ram || d.storage) && <div><b>মেমরি/স্টোরেজ:</b> {d.ram || '—'}{d.storage ? ` • ${d.storage}` : ''}</div>}
+                            {d.deviceName && <div><b>Device name:</b> <code>{d.deviceName}</code></div>}
+                            {d.cpu && <div><b>Processor:</b> {d.cpu}</div>}
+                            {(d.ram || d.storage) && <div><b>Installed RAM / Storage:</b> {d.ram || '—'}{d.storage ? ` • ${d.storage}` : ''}</div>}
+                            {d.systemType && <div><b>System type:</b> {d.systemType}</div>}
+                            {d.deviceId && <div><b>Device ID:</b> <code style={{ fontSize: '10px', wordBreak: 'break-all' }}>{d.deviceId}</code></div>}
+                            {d.productId && <div><b>Product ID:</b> <code style={{ fontSize: '10px' }}>{d.productId}</code></div>}
+                            {(d.osEdition || d.osVersion || d.osBuild || d.osInstalledOn) && (
+                              <div style={{ marginTop: '3px', paddingTop: '3px', borderTop: '1px dashed #cbd5e1' }}>
+                                <b>Windows:</b> {[d.osEdition, d.osVersion, d.osBuild ? `Build ${d.osBuild}` : '', d.osInstalledOn].filter(Boolean).join(' • ')}
+                              </div>
+                            )}
                             {(d.source || d.procurementYear) && <div><b>উৎস:</b> {d.source || '—'} {d.procurementYear ? `(${d.procurementYear})` : ''}</div>}
                           </div>
                         ) : (

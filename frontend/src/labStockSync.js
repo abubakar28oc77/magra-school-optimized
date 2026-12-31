@@ -119,6 +119,14 @@ export function stripFakeLabDefaults(devices = [], computerLabs = []) {
       cpu: '',
       ram: '',
       storage: '',
+      deviceName: '',
+      deviceId: '',
+      productId: '',
+      systemType: '',
+      osEdition: '',
+      osVersion: '',
+      osInstalledOn: '',
+      osBuild: '',
       ip: '',
       source: '',
       procurementYear: '',
@@ -224,7 +232,11 @@ export function reconcileLabDevicesFromRooms(computerLabs, currentDevices = []) 
       if (i < curList.length) {
         const prev = curList[i];
         const nextDesk = prev.autoSyncedFromLab ? slot.labLabel : (prev.desk || slot.labLabel);
-        const isCleanPlaceholder = prev.autoSyncedFromLab && !prev.model && !prev.cpu && !prev.ram && !prev.storage && !prev.source;
+        const isCleanPlaceholder =
+          prev.autoSyncedFromLab &&
+          !prev.model && !prev.cpu && !prev.ram && !prev.storage && !prev.source &&
+          !prev.deviceName && !prev.deviceId && !prev.productId && !prev.systemType &&
+          !prev.osEdition && !prev.osVersion && !prev.osInstalledOn && !prev.osBuild;
         const nextTag = isCleanPlaceholder ? `MP-LAB${slot.labNo}-${prefix}-${numStr}` : prev.assetTag;
         const nextName = isCleanPlaceholder ? `${slot.displayName} #${toBnCount(numStr)}` : prev.name;
         if (nextDesk !== prev.desk || nextTag !== prev.assetTag || nextName !== prev.name) changed = true;
@@ -239,6 +251,14 @@ export function reconcileLabDevicesFromRooms(computerLabs, currentDevices = []) 
           cpu: '',
           ram: '',
           storage: '',
+          deviceName: '',
+          deviceId: '',
+          productId: '',
+          systemType: '',
+          osEdition: '',
+          osVersion: '',
+          osInstalledOn: '',
+          osBuild: '',
           source: '',
           procurementYear: '',
           condition: 'সক্রিয়',
