@@ -36,17 +36,17 @@ const INFRA_TABS = [
 
 const BUILDING_TABS = [
   { key: 'buildings', label: 'ভবনের বিস্তারিত তথ্য', icon: '🏢' },
+  { key: 'head_teacher_offices', label: 'প্রধান শিক্ষকের অফিসরুম', icon: '🏛️' },
+  { key: 'teachers_lounges', label: 'শিক্ষক মিলনায়তন', icon: '👨‍🏫' },
+  { key: 'girls_common_rooms', label: 'ছাত্রী কমনরুম', icon: '🌸' },
   { key: 'classrooms', label: 'শ্রেণিকক্ষ', icon: '🏫' },
   { key: 'science_labs', label: 'বিজ্ঞানাগার', icon: '🔬' },
   { key: 'library_rooms', label: 'গ্রন্থাগার', icon: '📚' },
   { key: 'computer_labs', label: 'কম্পিউটার ল্যাব', icon: '💻' },
-  { key: 'common_rooms', label: 'কমন রুম', icon: '🛋️' },
-  { key: 'other_rooms', label: 'অন্যান্য রুম', icon: '🚪' },
-  { key: 'head_teacher_offices', label: 'প্রধান শিক্ষকের অফিসরুম', icon: '🏛️' },
-  { key: 'teachers_lounges', label: 'শিক্ষক মিলনায়তন', icon: '👨‍🏫' },
-  { key: 'girls_common_rooms', label: 'ছাত্রী কমনরুম', icon: '🌸' },
+  { key: 'auditoriums', label: 'অডিটোরিয়াম', icon: '🎭' },
   { key: 'language_clubs', label: 'ল্যাংগুয়েজ ক্লাব', icon: '🗣️' },
-  { key: 'store_rooms', label: 'স্টোররুম', icon: '📦' }
+  { key: 'store_rooms', label: 'স্টোররুম', icon: '📦' },
+  { key: 'other_rooms', label: 'অন্যান্য রুম', icon: '🚪' }
 ];
 
 const YES_NO = ['হ্যাঁ', 'না'];
@@ -944,6 +944,22 @@ const BUILDING_TAB_CONFIGS = {
     defaultRoomName: 'স্টোররুম',
     defaultRoomType: 'কেন্দ্রীয় স্টোররুম ও পরীক্ষা উপকরণ কক্ষ',
     defaultIncharge: 'অফিস সহকারী / স্টোর ইনচার্জ'
+  }),
+
+  auditoriums: createStandardRoomTabConfig({
+    listKey: 'auditoriums',
+    title: 'অডিটোরিয়ামের বিবরণ',
+    addLabel: '+ নতুন অডিটোরিয়াম যুক্ত করুন',
+    summaryLabel: 'মোট অডিটোরিয়াম',
+    roomNamePlaceholder: 'যেমন: বিদ্যালয় অডিটোরিয়াম ও সাংস্কৃতিক হলরুম',
+    roomTypeOptions: ['বিদ্যালয় অডিটোরিয়াম / মিলনায়তন', 'সাংস্কৃতিক হলরুম ও সভা কক্ষ', 'মাল্টিমিডিয়া কনফারেন্স হল'],
+    defaultRoomName: 'বিদ্যালয় অডিটোরিয়াম',
+    defaultRoomType: 'বিদ্যালয় অডিটোরিয়াম / মিলনায়তন',
+    defaultIncharge: 'সাংস্কৃতিক ও অনুষ্ঠান উপ-কমিটি',
+    extraFields: [
+      { key: 'stage_sound_system', shortLabel: 'মঞ্চ/সাউন্ড', label: 'মঞ্চ ও সাউন্ড সিস্টেম আছে কিনা?', type: 'select', options: YES_NO_NA }
+    ],
+    defaultExtras: { stage_sound_system: 'হ্যাঁ' }
   })
 };
 
@@ -1582,7 +1598,7 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
       const list = Array.isArray(bld[c.listKey]) ? bld[c.listKey] : [];
       return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list, t.key)}`;
     }).join('');
-    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম, অফিসরুম, মিলনায়তন, ল্যাংগুয়েজ ক্লাব ও স্টোররুম', html, true);
+    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, true);
   };
 
   return (
@@ -2440,7 +2456,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
       const list = Array.isArray(bld[c.listKey]) ? bld[c.listKey] : [];
       return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list, t.key)}`;
     }).join('');
-    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম, অফিসরুম, মিলনায়তন, ল্যাংগুয়েজ ক্লাব ও স্টোররুম', html, true);
+    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, true);
   };
 
   return (
@@ -2453,7 +2469,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
           <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>
             {lockedTab === 'computer_labs'
               ? 'ল্যাব কক্ষ, কম্পিউটার/ল্যাপটপ, যন্ত্রপাতি, আসবাবপত্র ও নতুন ফিচার এন্ট্রি ও সম্পাদনা (ভবনের বিস্তারিত তথ্যের সাথে সরাসরি যুক্ত)'
-              : 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, অফিসরুম, মিলনায়তন, ছাত্রী কমনরুম, ল্যাংগুয়েজ ক্লাব ও স্টোররুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা'}
+              : 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
