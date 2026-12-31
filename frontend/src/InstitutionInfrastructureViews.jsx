@@ -252,6 +252,9 @@ function resolveDrinkingWater(infra = {}) {
 // ===========================================================================
 // BuildingDetail Schemas — Editable fields across all 7 sub-sections
 // ===========================================================================
+const isFieldHidden = (r, key) => Array.isArray(r?.hidden_fields) && r.hidden_fields.includes(key);
+const visibleKeyPairs = (r, items) => items.filter(([, , key]) => !isFieldHidden(r, key));
+
 const BUILDING_TAB_CONFIGS = {
   buildings: {
     listKey: 'buildings',
@@ -520,15 +523,33 @@ const BUILDING_TAB_CONFIGS = {
     listKey: 'computer_labs',
     title: 'কম্পিউটার ল্যাবের বিবরণ',
     addLabel: '+ নতুন কম্পিউটার ল্যাব যুক্ত করুন',
+    allowCustomFeatures: true,
+    allowFieldHide: true,
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}`, printRows: (r) => [['কক্ষ নম্বর', r.room_no || '—'], ['কক্ষের নাম', r.name || '—']] },
-      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => visibleKeyPairs(r, [['ভবন', r.building_name || '—', 'building_name'], ['তলা', r.floor || '—', 'floor']]).map(([k, v]) => [k, v]) },
       { key: 'lab_type', label: 'কম্পিউটার ল্যাবের ধরন' },
-      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => `${toBn(r.length_ft)}×${toBn(r.width_ft)} ফু. (${toBn(r.area_sqft)} ব.ফু.)`, printRows: (r) => [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`]] },
-      { key: 'pcs', label: 'কম্পিউটার/ল্যাপটপ ও সচল', render: (r) => `ডে: ${toBn(r.desktop_count)} + ল্যা: ${toBn(r.laptop_count)} (সচল: ${toBn(r.active_devices)})`, printRows: (r) => [['ডেস্কটপ', toBn(r.desktop_count ?? 0)], ['ল্যাপটপ', toBn(r.laptop_count ?? 0)], ['সচল', toBn(r.active_devices ?? 0)]] },
-      { key: 'devices', label: 'প্রিন্টার / IPS / মডেম', render: (r) => `প্রি: ${toBn(r.printers_count)}, IPS: ${toBn(r.ips_count)}, মডেম: ${toBn(r.modem_count)}`, printRows: (r) => [['প্রিন্টার', toBn(r.printers_count ?? 0)], ['আইপিএস', toBn(r.ips_count ?? 0)], ['মডেম', toBn(r.modem_count ?? 0)]] },
-      { key: 'furniture', label: 'চেয়ার/টেবিল/ডেস্ক/আলমারি/কেবিনেট/তাক', render: (r) => `চে:${toBn(r.chair_count)}, টে:${toBn(r.table_count)}, ডে:${toBn(r.desk_count)}, আল:${toBn(r.almirah_count)}, কে:${toBn(r.cabinet_count)}, তা:${toBn(r.shelf_count)}`, printRows: (r) => [['চেয়ার', toBn(r.chair_count ?? 0)], ['টেবিল', toBn(r.table_count ?? 0)], ['ডেস্ক', toBn(r.desk_count ?? 0)], ['আলমারি', toBn(r.almirah_count ?? 0)], ['কেবিনেট', toBn(r.cabinet_count ?? 0)], ['তাক', toBn(r.shelf_count ?? 0)]] },
-      { key: 'fixtures', label: 'বিদ্যুৎ/বোর্ড/লাইট/ফ্যান/ঝুড়ি', render: (r) => `বি:${r.has_electricity || '—'} • বো:${r.has_board || '—'} • লা:${toBn(r.light_count)} • ফ্যা:${toBn(r.fan_count)} • ঝু:${r.has_dustbin || '—'}`, printRows: (r) => [['বিদ্যুৎ', r.has_electricity || '—'], ['বোর্ড', r.has_board || '—'], ['লাইট', toBn(r.light_count ?? 0)], ['ফ্যান', toBn(r.fan_count ?? 0)], ['ঝুড়ি', r.has_dustbin || '—']] }
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => {
+        const parts = visibleKeyPairs(r, [['দৈ', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্র', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft']]);
+        return parts.length ? parts.map(([k, v]) => `${k}: ${v}`).join(' • ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft']]).map(([k, v]) => [k, v]) },
+      { key: 'pcs', label: 'কম্পিউটার/ল্যাপটপ ও সচল', render: (r) => {
+        const items = visibleKeyPairs(r, [['ডে', toBn(r.desktop_count ?? 0), 'desktop_count'], ['ল্যা', toBn(r.laptop_count ?? 0), 'laptop_count'], ['সচল', toBn(r.active_devices ?? 0), 'active_devices']]);
+        return items.length ? items.map(([k, v]) => `${k}: ${v}`).join(' • ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['ডেস্কটপ', toBn(r.desktop_count ?? 0), 'desktop_count'], ['ল্যাপটপ', toBn(r.laptop_count ?? 0), 'laptop_count'], ['সচল', toBn(r.active_devices ?? 0), 'active_devices']]).map(([k, v]) => [k, v]) },
+      { key: 'devices', label: 'অন্যান্য যন্ত্রপাতি', render: (r) => {
+        const items = visibleKeyPairs(r, [['প্রিন্টার', toBn(r.printers_count ?? 0), 'printers_count'], ['IPS', toBn(r.ips_count ?? 0), 'ips_count'], ['মডেম', toBn(r.modem_count ?? 0), 'modem_count']]);
+        return items.length ? items.map(([k, v]) => `${k}: ${v}`).join(', ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['প্রিন্টার', toBn(r.printers_count ?? 0), 'printers_count'], ['আইপিএস', toBn(r.ips_count ?? 0), 'ips_count'], ['মডেম', toBn(r.modem_count ?? 0), 'modem_count']]).map(([k, v]) => [k, v]) },
+      { key: 'furniture', label: 'আসবাবপত্র', render: (r) => {
+        const items = visibleKeyPairs(r, [['চে', toBn(r.chair_count ?? 0), 'chair_count'], ['টে', toBn(r.table_count ?? 0), 'table_count'], ['ডে', toBn(r.desk_count ?? 0), 'desk_count'], ['আল', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কে', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তা', toBn(r.shelf_count ?? 0), 'shelf_count']]);
+        return items.length ? items.map(([k, v]) => `${k}:${v}`).join(', ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['চেয়ার', toBn(r.chair_count ?? 0), 'chair_count'], ['টেবিল', toBn(r.table_count ?? 0), 'table_count'], ['ডেস্ক', toBn(r.desk_count ?? 0), 'desk_count'], ['আলমারি', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কেবিনেট', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তাক', toBn(r.shelf_count ?? 0), 'shelf_count']]).map(([k, v]) => [k, v]) },
+      { key: 'fixtures', label: 'বিদ্যুৎ/বোর্ড/লাইট/ফ্যান/ঝুড়ি', render: (r) => {
+        const items = visibleKeyPairs(r, [['বি', r.has_electricity || '—', 'has_electricity'], ['বো', r.has_board || '—', 'has_board'], ['লা', toBn(r.light_count ?? 0), 'light_count'], ['ফ্যা', toBn(r.fan_count ?? 0), 'fan_count'], ['ঝু', r.has_dustbin || '—', 'has_dustbin']]);
+        return items.length ? items.map(([k, v]) => `${k}:${v}`).join(' • ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['বিদ্যুৎ', r.has_electricity || '—', 'has_electricity'], ['বোর্ড', r.has_board || '—', 'has_board'], ['লাইট', toBn(r.light_count ?? 0), 'light_count'], ['ফ্যান', toBn(r.fan_count ?? 0), 'fan_count'], ['ঝুড়ি', r.has_dustbin || '—', 'has_dustbin']]).map(([k, v]) => [k, v]) },
+      { key: 'extra_features', label: 'অতিরিক্ত ফিচার', render: (r) => (Array.isArray(r.extra_features) && r.extra_features.length ? r.extra_features.map(ef => `${ef.label}: ${ef.value || 'হ্যাঁ'}`).join(' • ') : '—'), printRows: (r) => (Array.isArray(r.extra_features) && r.extra_features.length ? r.extra_features.map(ef => [ef.label || 'ফিচার', ef.value || 'হ্যাঁ']) : [['অতিরিক্ত ফিচার', '—']]) }
     ],
     fields: [
       { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
@@ -565,14 +586,30 @@ const BUILDING_TAB_CONFIGS = {
       chair_count: 25, table_count: 12, desk_count: 10, shelf_count: 2, almirah_count: 2, cabinet_count: 1,
       desktop_count: 15, laptop_count: 5, active_devices: 20, nonfunctional_devices: 0,
       printers_count: 1, ips_count: 1, modem_count: 1, light_count: 6, fan_count: 5, has_dustbin: 'হ্যাঁ',
-      lab_type: 'শেখ রাসেল ডিজিটাল ল্যাব', incharge: 'সিনিয়র শিক্ষক (আইসিটি)', condition: 'উত্তম'
+      lab_type: 'শেখ রাসেল ডিজিটাল ল্যাব', incharge: 'সিনিয়র শিক্ষক (আইসিটি)', condition: 'উত্তম',
+      hidden_fields: [], extra_features: []
     },
-    summarize: (rows) => [
-      { label: 'মোট কম্পিউটার ল্যাব', value: `${toBn(rows.length)} টি` },
-      { label: 'মোট কম্পিউটার/ল্যাপটপ', value: `${toBn(rows.reduce((s, r) => s + toNum(r.desktop_count) + toNum(r.laptop_count), 0))} টি (সচল ${toBn(rows.reduce((s, r) => s + toNum(r.active_devices), 0))})`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-      { label: 'প্রিন্টার / IPS / মডেম', value: `প্রি:${toBn(rows.reduce((s, r) => s + toNum(r.printers_count), 0))} • IPS:${toBn(rows.reduce((s, r) => s + toNum(r.ips_count), 0))} • মডেম:${toBn(rows.reduce((s, r) => s + toNum(r.modem_count), 0))}`, accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' },
-      { label: 'মোট আয়তন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.area_sqft), 0))} বর্গফুট`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
-    ]
+    summarize: (rows) => {
+      const showDesktop = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'desktop_count'));
+      const showLaptop = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'laptop_count'));
+      const showPrinter = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'printers_count'));
+      const showIps = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'ips_count'));
+      const showModem = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'modem_count'));
+      const pcTotal = rows.reduce((s, r) => s + (isFieldHidden(r, 'desktop_count') ? 0 : toNum(r.desktop_count)) + (isFieldHidden(r, 'laptop_count') ? 0 : toNum(r.laptop_count)), 0);
+      const pcLabel = showDesktop && showLaptop ? 'মোট কম্পিউটার/ল্যাপটপ' : (showLaptop ? 'মোট ল্যাপটপ' : 'মোট কম্পিউটার');
+      const devLabels = [showPrinter && 'প্রিন্টার', showIps && 'IPS', showModem && 'মডেম'].filter(Boolean);
+      const devVals = [
+        showPrinter && `প্রি:${toBn(rows.reduce((s, r) => s + toNum(r.printers_count), 0))}`,
+        showIps && `IPS:${toBn(rows.reduce((s, r) => s + toNum(r.ips_count), 0))}`,
+        showModem && `মডেম:${toBn(rows.reduce((s, r) => s + toNum(r.modem_count), 0))}`
+      ].filter(Boolean);
+      return [
+        { label: 'মোট কম্পিউটার ল্যাব', value: `${toBn(rows.length)} টি` },
+        { label: pcLabel, value: `${toBn(pcTotal)} টি (সচল ${toBn(rows.reduce((s, r) => s + toNum(r.active_devices), 0))})`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+        { label: devLabels.join(' / ') || 'অন্যান্য যন্ত্রপাতি', value: devVals.join(' • ') || '—', accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' },
+        { label: 'মোট আয়তন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.area_sqft), 0))} বর্গফুট`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
+      ];
+    }
   },
 
   common_rooms: {
@@ -1226,10 +1263,12 @@ export function InfrastructurePublicView({ data }) {
 function RoomExpandedDetail({ tabKey, row }) {
   const cfg = BUILDING_TAB_CONFIGS[tabKey];
   if (!cfg || !row) return null;
+  const hiddenSet = new Set(Array.isArray(row.hidden_fields) ? row.hidden_fields : []);
+  const extraFeatures = Array.isArray(row.extra_features) ? row.extra_features : [];
   return (
     <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #cbd5e1', display: 'grid', gap: '10px' }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px', fontSize: '12px' }}>
-        {cfg.fields.filter(f => !['subtable', 'images'].includes(f.type)).map(f => {
+        {cfg.fields.filter(f => !['subtable', 'images'].includes(f.type) && !hiddenSet.has(f.key)).map(f => {
           const val = row[f.key];
           const disp = f.type === 'multicheck'
             ? (Array.isArray(val) && val.length ? val.join(', ') : '—')
@@ -1241,6 +1280,12 @@ function RoomExpandedDetail({ tabKey, row }) {
             </div>
           );
         })}
+        {extraFeatures.map((ef, idx) => (
+          <div key={ef.id || idx} style={{ background: '#ecfdf5', padding: '6px 9px', borderRadius: '6px', border: '1px solid #a7f3d0' }}>
+            <span style={{ color: '#047857', fontWeight: 700, display: 'block', fontSize: '11px' }}>{ef.label}</span>
+            <b style={{ color: '#065f46' }}>{ef.value || 'হ্যাঁ'}</b>
+          </div>
+        ))}
       </div>
       {cfg.fields.filter(f => f.type === 'subtable').map(f => {
         const subRows = Array.isArray(row[f.key]) ? row[f.key] : [];
@@ -1955,6 +2000,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
   const [draft, setDraft] = useState(() => init.draft);
   const [editingId, setEditingId] = useState(() => init.editingId);
   const [printBldId, setPrintBldId] = useState('');
+  const [featDraft, setFeatDraft] = useState({ label: '', value: '' });
 
   const hasMeaningfulNewDraft = (d) => {
     if (!d) return false;
@@ -1970,6 +2016,14 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
 
   const buildCleanDraft = () => {
     const cleanDraft = { ...draft };
+    if (cfg.allowCustomFeatures && featDraft.label.trim()) {
+      const existingEf = Array.isArray(cleanDraft.extra_features) ? cleanDraft.extra_features : [];
+      cleanDraft.extra_features = [
+        ...existingEf,
+        { id: 'ef-' + Date.now(), label: featDraft.label.trim(), value: featDraft.value.trim() || 'হ্যাঁ' }
+      ];
+      setFeatDraft({ label: '', value: '' });
+    }
     cfg.fields.forEach(f => {
       if (f.type === 'subtable') {
         const flusher = subFlushersRef.current[`${tab}:${f.key}`];
@@ -2052,11 +2106,39 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
     const nextState = getInitialRowState(nextKey, bld);
     setDraft(nextState.draft);
     setEditingId(nextState.editingId);
+    setFeatDraft({ label: '', value: '' });
   };
 
   const startNewItem = () => {
     setDraft(JSON.parse(JSON.stringify(cfg.defaultItem)));
     setEditingId(null);
+    setFeatDraft({ label: '', value: '' });
+  };
+
+  const addExtraFeature = () => {
+    if (!featDraft.label.trim()) return;
+    setDraft(prev => ({
+      ...prev,
+      extra_features: [
+        ...(Array.isArray(prev.extra_features) ? prev.extra_features : []),
+        { id: 'ef-' + Date.now(), label: featDraft.label.trim(), value: featDraft.value.trim() || 'হ্যাঁ' }
+      ]
+    }));
+    setFeatDraft({ label: '', value: '' });
+  };
+
+  const hideDraftField = (fieldKey) => {
+    setDraft(prev => ({
+      ...prev,
+      hidden_fields: [...new Set([...(Array.isArray(prev.hidden_fields) ? prev.hidden_fields : []), fieldKey])]
+    }));
+  };
+
+  const restoreDraftField = (fieldKey) => {
+    setDraft(prev => ({
+      ...prev,
+      hidden_fields: (Array.isArray(prev.hidden_fields) ? prev.hidden_fields : []).filter(k => k !== fieldKey)
+    }));
   };
 
   const handleAddOrUpdate = () => {
@@ -2146,7 +2228,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
             <button
               key={r.id || i}
               type="button"
-              onClick={() => { setDraft({ ...JSON.parse(JSON.stringify(cfg.defaultItem)), ...JSON.parse(JSON.stringify(r)) }); setEditingId(r.id); }}
+              onClick={() => { setDraft({ ...JSON.parse(JSON.stringify(cfg.defaultItem)), ...JSON.parse(JSON.stringify(r)) }); setEditingId(r.id); setFeatDraft({ label: '', value: '' }); }}
               style={{
                 padding: '4px 10px',
                 borderRadius: '6px',
@@ -2192,6 +2274,9 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
           {cfg.fields.map(f => {
+            if (cfg.allowFieldHide && Array.isArray(draft.hidden_fields) && draft.hidden_fields.includes(f.key)) {
+              return null;
+            }
             if (f.type === 'subtable') {
               return (
                 <SubtableFieldEditor
@@ -2253,9 +2338,21 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
             }
             return (
               <div key={f.key} style={f.fullWidth ? { gridColumn: '1 / -1' } : undefined}>
-                <label style={{ ...labelStyle, color: f.required ? '#991b1b' : '#334155' }}>
-                  {f.label}{f.required ? ' *' : ''}:
-                </label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
+                  <label style={{ ...labelStyle, marginBottom: 0, color: f.required ? '#991b1b' : '#334155' }}>
+                    {f.label}{f.required ? ' *' : ''}:
+                  </label>
+                  {cfg.allowFieldHide && !f.required && (
+                    <button
+                      type="button"
+                      onClick={() => hideDraftField(f.key)}
+                      style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', borderRadius: '4px', padding: '0 5px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', lineHeight: 1.5 }}
+                      title={`ল্যাবে "${f.label}" না থাকলে মুছে দিন`}
+                    >
+                      🗑️ মুছুন
+                    </button>
+                  )}
+                </div>
                 {f.type === 'select' ? (
                   <select style={inputStyle} value={draft[f.key] ?? ''} onChange={e => setDraft({ ...draft, [f.key]: e.target.value })}>
                     {f.options.map(opt => <option key={opt} value={opt}>{opt}</option>)}
@@ -2316,6 +2413,91 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
           })}
         </div>
 
+        {cfg.allowFieldHide && Array.isArray(draft.hidden_fields) && draft.hidden_fields.length > 0 && (
+          <div style={{ marginTop: '10px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '8px 10px', display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+            <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#92400e' }}>মুছে ফেলা ফিচার (পুনরায় যুক্ত করতে ক্লিক করুন):</span>
+            {draft.hidden_fields.map(fk => {
+              const fObj = cfg.fields.find(x => x.key === fk);
+              return (
+                <button
+                  key={fk}
+                  type="button"
+                  onClick={() => restoreDraftField(fk)}
+                  style={{ background: '#ffffff', color: '#065f46', border: '1px solid #86efac', borderRadius: '6px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  + {fObj?.label || fk}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {cfg.allowCustomFeatures && (
+          <div style={{ marginTop: '12px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '10px 12px' }}>
+            <div style={{ fontWeight: 800, fontSize: '12.5px', color: '#065f46', marginBottom: '8px' }}>
+              ➕ নতুন ফিচার / সরঞ্জাম যুক্ত করুন (যেমন: স্মার্ট বোর্ড, প্রজেক্টর, রাউটার, এসি, সাউন্ড সিস্টেম):
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '8px', marginBottom: '8px' }}>
+              <input
+                type="text"
+                placeholder="নতুন ফিচারের নাম"
+                style={inputStyle}
+                value={featDraft.label}
+                onChange={e => setFeatDraft({ ...featDraft, label: e.target.value })}
+              />
+              <input
+                type="text"
+                placeholder="সংখ্যা বা বিবরণ (যেমন: ১টি / হ্যাঁ / সচল)"
+                style={inputStyle}
+                value={featDraft.value}
+                onChange={e => setFeatDraft({ ...featDraft, value: e.target.value })}
+              />
+              <button
+                type="button"
+                onClick={addExtraFeature}
+                style={{ background: '#047857', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '7px 14px', fontWeight: 700, fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
+              >
+                + নতুন ফিচার যুক্ত করুন
+              </button>
+            </div>
+            {Array.isArray(draft.extra_features) && draft.extra_features.length > 0 && (
+              <div style={{ display: 'grid', gap: '6px' }}>
+                {draft.extra_features.map((ef, idx) => (
+                  <div key={ef.id || idx} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '6px', alignItems: 'center', background: '#f8fafc', padding: '6px 8px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                    <input
+                      type="text"
+                      style={{ ...inputStyle, padding: '4px 6px', fontSize: '12px' }}
+                      value={ef.label || ''}
+                      onChange={e => {
+                        const nextEf = draft.extra_features.map((item, i) => i === idx ? { ...item, label: e.target.value } : item);
+                        setDraft(prev => ({ ...prev, extra_features: nextEf }));
+                      }}
+                    />
+                    <input
+                      type="text"
+                      style={{ ...inputStyle, padding: '4px 6px', fontSize: '12px' }}
+                      value={ef.value || ''}
+                      onChange={e => {
+                        const nextEf = draft.extra_features.map((item, i) => i === idx ? { ...item, value: e.target.value } : item);
+                        setDraft(prev => ({ ...prev, extra_features: nextEf }));
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="btn mini"
+                      onClick={() => setDraft(prev => ({ ...prev, extra_features: prev.extra_features.filter((_, i) => i !== idx) }))}
+                      style={{ background: '#fee2e2', color: '#b91c1c', fontWeight: 700 }}
+                      title="ফিচারটি মুছুন"
+                    >
+                      🗑️ মুছুন
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
           <button type="button" onClick={handleAddOrUpdate} style={{ background: '#047857', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '8px 18px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer' }}>
             {editingId ? '✓ পরিবর্তন তালিকাভুক্ত করুন ও রাখুন' : cfg.addLabel}
@@ -2341,7 +2523,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
                 <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700 }}>{toBn(i + 1)}</td>
                 {cfg.columns.map(c => <td key={c.key} style={tdStyle}>{c.render ? c.render(r) : (r[c.key] || '—')}</td>)}
                 <td style={{ ...tdStyle, textAlign: 'center', whiteSpace: 'nowrap' }}>
-                  <button type="button" className="btn mini" onClick={() => { setDraft({ ...JSON.parse(JSON.stringify(cfg.defaultItem)), ...JSON.parse(JSON.stringify(r)) }); setEditingId(r.id); }} style={{ marginRight: '4px', background: '#eff6ff', color: '#1d4ed8', fontWeight: 700 }} title="সম্পাদনা">✏️ এডিট</button>
+                  <button type="button" className="btn mini" onClick={() => { setDraft({ ...JSON.parse(JSON.stringify(cfg.defaultItem)), ...JSON.parse(JSON.stringify(r)) }); setEditingId(r.id); setFeatDraft({ label: '', value: '' }); }} style={{ marginRight: '4px', background: '#eff6ff', color: '#1d4ed8', fontWeight: 700 }} title="সম্পাদনা">✏️ এডিট</button>
                   <button type="button" className="btn mini" onClick={() => handleDelete(r.id)} style={{ background: '#fee2e2', color: '#b91c1c', fontWeight: 700 }} title="মুছুন">🗑️ ডিলিট</button>
                 </td>
               </tr>

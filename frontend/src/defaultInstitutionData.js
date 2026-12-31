@@ -875,7 +875,7 @@ export function getStoredInstitutionData() {
         classrooms: ensureRowArrays(savedBld.classrooms, defBld.classrooms, ['board_types', 'class_sections', 'benches']),
         science_labs: ensureRowArrays(savedBld.science_labs, defBld.science_labs),
         library_rooms: ensureRowArrays(savedBld.library_rooms, defBld.library_rooms, ['book_categories', 'benches']),
-        computer_labs: ensureRowArrays(savedBld.computer_labs, defBld.computer_labs),
+        computer_labs: ensureRowArrays(savedBld.computer_labs, defBld.computer_labs, ['hidden_fields', 'extra_features']),
         common_rooms: ensureRowArrays(savedBld.common_rooms, defBld.common_rooms),
         other_rooms: ensureRowArrays(savedBld.other_rooms, defBld.other_rooms)
       };
