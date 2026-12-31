@@ -738,6 +738,81 @@ export const DEFAULT_INSTITUTION_DATA = {
         printer_count: 0, light_count: 3, fan_count: 2, computer_count: 0, has_electricity: 'হ্যাঁ', has_dustbin: 'হ্যাঁ',
         furniture_summary: 'কার্পেট, জায়নামাজ, অজু ব্যবস্থা ও স্কাউট সরঞ্জাম', condition: 'ভালো'
       }
+    ],
+    head_teacher_offices: [
+      {
+        id: 'hto-1', room_no: '১০০', name: 'প্রধান শিক্ষকের অফিসরুম',
+        building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: 'নিচতলা',
+        length_ft: 20, width_ft: 18, area_sqft: 360,
+        room_type: 'প্রধান শিক্ষকের অফিসরুম', incharge: 'প্রধান শিক্ষক',
+        seat_capacity: 10, table_count: 2, chair_count: 10, desk_count: 1,
+        almirah_count: 3, cabinet_count: 2, shelf_count: 2,
+        computer_count: 1, printer_count: 1, fan_count: 2, light_count: 4, ac_count: 0,
+        window_count: 2, door_count: 1, has_electricity: 'হ্যাঁ', has_internet: 'হ্যাঁ',
+        has_cctv: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', condition: 'উত্তম',
+        remarks: 'অফিস টেবিল, মিটিং সোফা ও প্রশাসনিক সিসিটিভি মনিটর',
+        hidden_fields: [], extra_features: []
+      }
+    ],
+    teachers_lounges: [
+      {
+        id: 'tl-1', room_no: '১০৩', name: 'শিক্ষক মিলনায়তন',
+        building_name: 'ভবন-০১ (মূল প্রশাসনিক)', floor: 'নিচতলা',
+        length_ft: 28, width_ft: 20, area_sqft: 560,
+        room_type: 'শিক্ষক মিলনায়তন', incharge: 'সহকারী প্রধান শিক্ষক / জ্যেষ্ঠ শিক্ষক',
+        seat_capacity: 26, table_count: 3, chair_count: 26, desk_count: 2,
+        almirah_count: 3, cabinet_count: 2, shelf_count: 2,
+        computer_count: 1, printer_count: 0, fan_count: 5, light_count: 6, ac_count: 0,
+        window_count: 4, door_count: 2, has_electricity: 'হ্যাঁ', has_internet: 'হ্যাঁ',
+        has_cctv: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', condition: 'উত্তম',
+        remarks: 'কনফারেন্স টেবিল, শিক্ষক লকার ও সংযুক্ত ওয়াশরুম',
+        hidden_fields: [], extra_features: []
+      }
+    ],
+    girls_common_rooms: [
+      {
+        id: 'gcr-1', room_no: '১০৮', name: 'ছাত্রী কমনরুম',
+        building_name: 'ভবন-০৪', floor: 'নিচতলা',
+        length_ft: 25, width_ft: 18, area_sqft: 450,
+        room_type: 'ছাত্রী কমনরুম', incharge: 'মহিলা শিক্ষিকা (কমন রুম ও গাইড)',
+        seat_capacity: 45, table_count: 3, chair_count: 20, desk_count: 6,
+        almirah_count: 2, cabinet_count: 1, shelf_count: 2,
+        computer_count: 0, printer_count: 0, fan_count: 4, light_count: 4, ac_count: 0,
+        window_count: 3, door_count: 1, has_electricity: 'হ্যাঁ', has_internet: 'না',
+        has_cctv: 'না', has_dustbin: 'হ্যাঁ', sanitary_napkin_facility: 'হ্যাঁ', condition: 'ভালো',
+        remarks: 'বিশ্রাম বেঞ্চ, ইনডোর গেমস, বিশুদ্ধ পানি ও স্যানিটারি ন্যাপকিন কর্নার',
+        hidden_fields: [], extra_features: []
+      }
+    ],
+    language_clubs: [
+      {
+        id: 'lc-1', room_no: '১০৯-এ', name: 'ল্যাংগুয়েজ ক্লাব কক্ষ',
+        building_name: 'ভবন-০২', floor: 'নিচতলা',
+        length_ft: 22, width_ft: 18, area_sqft: 396,
+        room_type: 'বাংলা ও ইংরেজি ল্যাংগুয়েজ ক্লাব', incharge: 'সিনিয়র শিক্ষক (ইংরেজি / বাংলা)',
+        seat_capacity: 30, table_count: 4, chair_count: 30, desk_count: 2,
+        almirah_count: 2, cabinet_count: 1, shelf_count: 3,
+        computer_count: 2, printer_count: 0, fan_count: 4, light_count: 4, ac_count: 0,
+        window_count: 3, door_count: 1, has_electricity: 'হ্যাঁ', has_internet: 'হ্যাঁ',
+        has_cctv: 'না', has_dustbin: 'হ্যাঁ', condition: 'ভালো',
+        remarks: 'স্পিকিং প্র্যাকটিস, অডিও-ভিজ্যুয়াল, অভিধান ও বিতর্ক অনুশীলন কর্নার',
+        hidden_fields: [], extra_features: []
+      }
+    ],
+    store_rooms: [
+      {
+        id: 'sr-1', room_no: '১০৪', name: 'স্টোররুম (কেন্দ্রীয় ভাণ্ডার)',
+        building_name: 'ভবন-০২', floor: 'নিচতলা',
+        length_ft: 20, width_ft: 15, area_sqft: 300,
+        room_type: 'কেন্দ্রীয় স্টোররুম ও পরীক্ষা উপকরণ কক্ষ', incharge: 'অফিস সহকারী / স্টোর ইনচার্জ',
+        seat_capacity: 4, table_count: 1, chair_count: 2, desk_count: 0,
+        almirah_count: 5, cabinet_count: 3, shelf_count: 6,
+        computer_count: 0, printer_count: 0, fan_count: 2, light_count: 3, ac_count: 0,
+        window_count: 2, door_count: 1, has_electricity: 'হ্যাঁ', has_internet: 'না',
+        has_cctv: 'হ্যাঁ', has_dustbin: 'হ্যাঁ', condition: 'ভালো',
+        remarks: 'পাঠ্যবই, ক্রীড়া সামগ্রী, আসবাব ও পরীক্ষা সরঞ্জাম সংরক্ষণ র‍্যাক',
+        hidden_fields: [], extra_features: []
+      }
     ]
   }
 };
@@ -873,12 +948,17 @@ export function getStoredInstitutionData() {
       };
       merged.building_details = {
         buildings: ensureRowArrays(savedBld.buildings, defBld.buildings, ['images', 'floor_constructions']),
-        classrooms: ensureRowArrays(savedBld.classrooms, defBld.classrooms, ['board_types', 'class_sections', 'benches']),
-        science_labs: ensureRowArrays(savedBld.science_labs, defBld.science_labs),
-        library_rooms: ensureRowArrays(savedBld.library_rooms, defBld.library_rooms, ['book_categories', 'benches']),
+        classrooms: ensureRowArrays(savedBld.classrooms, defBld.classrooms, ['board_types', 'class_sections', 'benches', 'hidden_fields', 'extra_features']),
+        science_labs: ensureRowArrays(savedBld.science_labs, defBld.science_labs, ['hidden_fields', 'extra_features']),
+        library_rooms: ensureRowArrays(savedBld.library_rooms, defBld.library_rooms, ['book_categories', 'benches', 'hidden_fields', 'extra_features']),
         computer_labs: ensureRowArrays(savedBld.computer_labs, defBld.computer_labs, ['hidden_fields', 'extra_features']),
-        common_rooms: ensureRowArrays(savedBld.common_rooms, defBld.common_rooms),
-        other_rooms: ensureRowArrays(savedBld.other_rooms, defBld.other_rooms)
+        common_rooms: ensureRowArrays(savedBld.common_rooms, defBld.common_rooms, ['hidden_fields', 'extra_features']),
+        other_rooms: ensureRowArrays(savedBld.other_rooms, defBld.other_rooms, ['hidden_fields', 'extra_features']),
+        head_teacher_offices: ensureRowArrays(savedBld.head_teacher_offices, defBld.head_teacher_offices, ['hidden_fields', 'extra_features']),
+        teachers_lounges: ensureRowArrays(savedBld.teachers_lounges, defBld.teachers_lounges, ['hidden_fields', 'extra_features']),
+        girls_common_rooms: ensureRowArrays(savedBld.girls_common_rooms, defBld.girls_common_rooms, ['hidden_fields', 'extra_features']),
+        language_clubs: ensureRowArrays(savedBld.language_clubs, defBld.language_clubs, ['hidden_fields', 'extra_features']),
+        store_rooms: ensureRowArrays(savedBld.store_rooms, defBld.store_rooms, ['hidden_fields', 'extra_features'])
       };
 
       return applyLivePersonCountsToInstitutionData(merged);

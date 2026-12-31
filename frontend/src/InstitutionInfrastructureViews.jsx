@@ -41,7 +41,12 @@ const BUILDING_TABS = [
   { key: 'library_rooms', label: 'গ্রন্থাগার', icon: '📚' },
   { key: 'computer_labs', label: 'কম্পিউটার ল্যাব', icon: '💻' },
   { key: 'common_rooms', label: 'কমন রুম', icon: '🛋️' },
-  { key: 'other_rooms', label: 'অন্যান্য রুম', icon: '🚪' }
+  { key: 'other_rooms', label: 'অন্যান্য রুম', icon: '🚪' },
+  { key: 'head_teacher_offices', label: 'প্রধান শিক্ষকের অফিসরুম', icon: '🏛️' },
+  { key: 'teachers_lounges', label: 'শিক্ষক মিলনায়তন', icon: '👨‍🏫' },
+  { key: 'girls_common_rooms', label: 'ছাত্রী কমনরুম', icon: '🌸' },
+  { key: 'language_clubs', label: 'ল্যাংগুয়েজ ক্লাব', icon: '🗣️' },
+  { key: 'store_rooms', label: 'স্টোররুম', icon: '📦' }
 ];
 
 const YES_NO = ['হ্যাঁ', 'না'];
@@ -282,6 +287,123 @@ function resolveDrinkingWater(infra = {}) {
 const isFieldHidden = (r, key) => Array.isArray(r?.hidden_fields) && r.hidden_fields.includes(key);
 const visibleKeyPairs = (r, items) => items.filter(([, , key]) => !isFieldHidden(r, key));
 
+function createStandardRoomTabConfig({
+  listKey,
+  title,
+  addLabel,
+  summaryLabel,
+  roomNamePlaceholder,
+  roomTypeOptions,
+  defaultRoomName,
+  defaultRoomType,
+  defaultIncharge = '',
+  extraFields = [],
+  defaultExtras = {}
+}) {
+  return {
+    listKey,
+    title,
+    addLabel,
+    allowCustomFeatures: true,
+    allowFieldHide: true,
+    hasInlineExtraColumn: true,
+    columns: [
+      { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}`, printRows: (r) => [['কক্ষ নম্বর', r.room_no || '—'], ['কক্ষের নাম', r.name || '—'], ...(isFieldHidden(r, 'room_type') ? [] : [['ধরন', r.room_type || '—']])] },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => {
+        const items = visibleKeyPairs(r, [['ভবন', r.building_name || '—', 'building_name'], ['তলা', r.floor || '—', 'floor']]);
+        return items.length ? items.map(([, v]) => v).join(' • ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['ভবন', r.building_name || '—', 'building_name'], ['তলা', r.floor || '—', 'floor']]).map(([k, v]) => [k, v]) },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ ও আসন', render: (r) => {
+        const items = visibleKeyPairs(r, [['দৈ', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্র', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft'], ['আসন', `${toBn(r.seat_capacity ?? 0)} জন`, 'seat_capacity']]);
+        return items.length ? items.map(([k, v]) => `${k}: ${v}`).join(' • ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft'], ['আসন', `${toBn(r.seat_capacity ?? 0)} জন`, 'seat_capacity']]).map(([k, v]) => [k, v]) },
+      { key: 'furniture', label: 'আসবাবপত্র (টেবিল/চেয়ার/আলমারি)', render: (r) => {
+        const items = visibleKeyPairs(r, [['টে', toBn(r.table_count ?? 0), 'table_count'], ['চে', toBn(r.chair_count ?? 0), 'chair_count'], ['ডে', toBn(r.desk_count ?? 0), 'desk_count'], ['আল', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কে', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তাক', toBn(r.shelf_count ?? 0), 'shelf_count']]);
+        return items.length ? items.map(([k, v]) => `${k}:${v}`).join(', ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['টেবিল', toBn(r.table_count ?? 0), 'table_count'], ['চেয়ার', toBn(r.chair_count ?? 0), 'chair_count'], ['ডেস্ক', toBn(r.desk_count ?? 0), 'desk_count'], ['আলমারি', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কেবিনেট', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তাক', toBn(r.shelf_count ?? 0), 'shelf_count']]).map(([k, v]) => [k, v]) },
+      { key: 'it_fixtures', label: 'আইটি ও অবকাঠামো', render: (r) => {
+        const items = visibleKeyPairs(r, [['কম্পি', toBn(r.computer_count ?? 0), 'computer_count'], ['প্রি', toBn(r.printer_count ?? 0), 'printer_count'], ['ফ্যা', toBn(r.fan_count ?? 0), 'fan_count'], ['লা', toBn(r.light_count ?? 0), 'light_count'], ['AC', toBn(r.ac_count ?? 0), 'ac_count'], ['জা', toBn(r.window_count ?? 0), 'window_count'], ['দ', toBn(r.door_count ?? 0), 'door_count']]);
+        return items.length ? items.map(([k, v]) => `${k}:${v}`).join(' • ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['কম্পিউটার', toBn(r.computer_count ?? 0), 'computer_count'], ['প্রিন্টার', toBn(r.printer_count ?? 0), 'printer_count'], ['ফ্যান', toBn(r.fan_count ?? 0), 'fan_count'], ['লাইট', toBn(r.light_count ?? 0), 'light_count'], ['এসি', toBn(r.ac_count ?? 0), 'ac_count'], ['জানালা', toBn(r.window_count ?? 0), 'window_count'], ['দরজা', toBn(r.door_count ?? 0), 'door_count']]).map(([k, v]) => [k, v]) },
+      { key: 'utilities_extras', label: 'সুবিধা ও অতিরিক্ত ফিচার', render: (r) => {
+        const std = visibleKeyPairs(r, [
+          ['বিদ্যুৎ', r.has_electricity || '—', 'has_electricity'],
+          ['নেট', r.has_internet || '—', 'has_internet'],
+          ['CCTV', r.has_cctv || '—', 'has_cctv'],
+          ['ঝুড়ি', r.has_dustbin || '—', 'has_dustbin'],
+          ...extraFields.map(ef => [ef.shortLabel || ef.label, r[ef.key] || '—', ef.key]),
+          ['দায়িত্বে', r.incharge || '—', 'incharge'],
+          ['অবস্থা', r.condition || '—', 'condition']
+        ]).map(([k, v]) => `${k}: ${v}`);
+        const extra = Array.isArray(r.extra_features) ? r.extra_features.map(ef => `${ef.label || 'ফিচার'}: ${ef.value || 'হ্যাঁ'}`) : [];
+        const all = [...std, ...extra];
+        return all.length ? all.join(' • ') : '—';
+      }, printRows: (r) => {
+        const std = visibleKeyPairs(r, [
+          ['বিদ্যুৎ', r.has_electricity || '—', 'has_electricity'],
+          ['ইন্টারনেট', r.has_internet || '—', 'has_internet'],
+          ['CCTV', r.has_cctv || '—', 'has_cctv'],
+          ['ঝুড়ি', r.has_dustbin || '—', 'has_dustbin'],
+          ...extraFields.map(ef => [ef.shortLabel || ef.label, r[ef.key] || '—', ef.key]),
+          ['দায়িত্বপ্রাপ্ত', r.incharge || '—', 'incharge'],
+          ['অবস্থা', r.condition || '—', 'condition']
+        ]).map(([k, v]) => [k, v]);
+        const extra = Array.isArray(r.extra_features) ? r.extra_features.map(ef => [ef.label || 'ফিচার', ef.value || 'হ্যাঁ']) : [];
+        return [...std, ...extra];
+      } }
+    ],
+    fields: [
+      { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
+      { key: 'name', label: 'কক্ষের নাম', placeholder: roomNamePlaceholder, required: true },
+      { key: 'building_name', label: 'ভবনের নাম', type: 'building_select' },
+      { key: 'floor', label: 'তলা', type: 'combobox', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা', '৫ম তলা'] },
+      { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
+      { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
+      { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
+      { key: 'room_type', label: 'কক্ষের ধরন', type: 'combobox', options: roomTypeOptions },
+      { key: 'incharge', label: 'দায়িত্বপ্রাপ্ত ব্যক্তি / শিক্ষক' },
+      { key: 'seat_capacity', label: 'ধারণক্ষমতা (জন)', type: 'number' },
+      { key: 'table_count', label: 'টেবিল সংখ্যা', type: 'number' },
+      { key: 'chair_count', label: 'চেয়ার সংখ্যা', type: 'number' },
+      { key: 'desk_count', label: 'ডেস্ক / বেঞ্চ সংখ্যা', type: 'number' },
+      { key: 'almirah_count', label: 'আলমারি সংখ্যা', type: 'number' },
+      { key: 'cabinet_count', label: 'কেবিনেট / লকার সংখ্যা', type: 'number' },
+      { key: 'shelf_count', label: 'তাক / র‍্যাক সংখ্যা', type: 'number' },
+      { key: 'computer_count', label: 'কম্পিউটার সংখ্যা', type: 'number' },
+      { key: 'printer_count', label: 'প্রিন্টার সংখ্যা', type: 'number' },
+      { key: 'fan_count', label: 'ফ্যানের সংখ্যা', type: 'number' },
+      { key: 'light_count', label: 'লাইটের সংখ্যা', type: 'number' },
+      { key: 'ac_count', label: 'এসি সংখ্যা', type: 'number' },
+      { key: 'window_count', label: 'জানালার সংখ্যা', type: 'number' },
+      { key: 'door_count', label: 'দরজার সংখ্যা', type: 'number' },
+      { key: 'has_electricity', label: 'বিদ্যুৎ আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_internet', label: 'ইন্টারনেট / Wi-Fi আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_cctv', label: 'সিসি ক্যামেরা আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি আছে কিনা?', type: 'select', options: YES_NO },
+      ...extraFields,
+      { key: 'condition', label: 'বর্তমান অবস্থা', type: 'combobox', options: ['অতি উত্তম', 'উত্তম', 'ভালো', 'ব্যবহারযোগ্য', 'মেরামত প্রয়োজন'] },
+      { key: 'remarks', label: 'বিশেষ বিবরণ / মন্তব্য', placeholder: 'কক্ষের অতিরিক্ত বিবরণ বা মন্তব্য' }
+    ],
+    defaultItem: {
+      room_no: '', name: defaultRoomName, building_name: '', floor: 'নিচতলা',
+      length_ft: 22, width_ft: 16, area_sqft: 352, room_type: defaultRoomType, incharge: defaultIncharge,
+      seat_capacity: 20, table_count: 2, chair_count: 10, desk_count: 1,
+      almirah_count: 2, cabinet_count: 1, shelf_count: 2,
+      computer_count: 0, printer_count: 0, fan_count: 3, light_count: 4, ac_count: 0,
+      window_count: 3, door_count: 1,
+      has_electricity: 'হ্যাঁ', has_internet: 'না', has_cctv: 'না', has_dustbin: 'হ্যাঁ',
+      ...defaultExtras,
+      condition: 'উত্তম', remarks: '', hidden_fields: [], extra_features: []
+    },
+    summarize: (rows) => [
+      { label: summaryLabel, value: `${toBn(rows.length)} টি` },
+      { label: 'মোট চেয়ার ও টেবিল', value: `চেয়ার ${toBn(rows.reduce((s, r) => s + (isFieldHidden(r, 'chair_count') ? 0 : toNum(r.chair_count)), 0))} • টেবিল ${toBn(rows.reduce((s, r) => s + (isFieldHidden(r, 'table_count') ? 0 : toNum(r.table_count)), 0))}`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+      { label: 'আলমারি ও কম্পিউটার', value: `আল ${toBn(rows.reduce((s, r) => s + (isFieldHidden(r, 'almirah_count') ? 0 : toNum(r.almirah_count)), 0))} • কম্পি ${toBn(rows.reduce((s, r) => s + (isFieldHidden(r, 'computer_count') ? 0 : toNum(r.computer_count)), 0))}`, accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' },
+      { label: 'মোট আয়তন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.area_sqft), 0))} বর্গফুট`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
+    ]
+  };
+}
+
 const BUILDING_TAB_CONFIGS = {
   buildings: {
     listKey: 'buildings',
@@ -347,6 +469,8 @@ const BUILDING_TAB_CONFIGS = {
     listKey: 'classrooms',
     title: 'শ্রেণিকক্ষের বর্ণনা',
     addLabel: '+ নতুন শ্রেণিকক্ষ যুক্ত করুন',
+    allowCustomFeatures: true,
+    allowFieldHide: true,
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর' },
       { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
@@ -425,6 +549,8 @@ const BUILDING_TAB_CONFIGS = {
     listKey: 'science_labs',
     title: 'বিজ্ঞানাগারের বিস্তারিত তথ্য',
     addLabel: '+ নতুন বিজ্ঞানাগার যুক্ত করুন',
+    allowCustomFeatures: true,
+    allowFieldHide: true,
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর' },
       { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
@@ -474,6 +600,8 @@ const BUILDING_TAB_CONFIGS = {
     listKey: 'library_rooms',
     title: 'গ্রন্থাগারের রুমের বর্ণনা ও বই সম্পর্কিত তথ্য',
     addLabel: '+ গ্রন্থাগার কক্ষ যুক্ত করুন',
+    allowCustomFeatures: true,
+    allowFieldHide: true,
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর ও ধরন', render: (r) => `${r.room_no || '—'} (${r.room_type || '—'})`, printRows: (r) => [['কক্ষ নম্বর', r.room_no || '—'], ['রুমের ধরন', r.room_type || '—']] },
       { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
@@ -648,6 +776,8 @@ const BUILDING_TAB_CONFIGS = {
     listKey: 'common_rooms',
     title: 'কমন রুমের বিবরণ',
     addLabel: '+ নতুন কমন রুম যুক্ত করুন',
+    allowCustomFeatures: true,
+    allowFieldHide: true,
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}`, printRows: (r) => [['কক্ষ নম্বর', r.room_no || '—'], ['নাম', r.name || '—']] },
       { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
@@ -703,6 +833,8 @@ const BUILDING_TAB_CONFIGS = {
     listKey: 'other_rooms',
     title: 'অন্যান্য রুমের তথ্য',
     addLabel: '+ নতুন কক্ষ যুক্ত করুন',
+    allowCustomFeatures: true,
+    allowFieldHide: true,
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর' },
       { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => [['ভবন', r.building_name || '—'], ['তলা', r.floor || '—']] },
@@ -748,7 +880,71 @@ const BUILDING_TAB_CONFIGS = {
       { label: 'মোট চেয়ার ও টেবিল', value: `চেয়ার ${toBn(rows.reduce((s, r) => s + toNum(r.chair_count), 0))} • টেবিল ${toBn(rows.reduce((s, r) => s + toNum(r.table_count), 0))}`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
       { label: 'মোট আয়তন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.area_sqft), 0))} বর্গফুট`, accent: '#b45309', bg: '#fffbeb', border: '#fde68a' }
     ]
-  }
+  },
+
+  head_teacher_offices: createStandardRoomTabConfig({
+    listKey: 'head_teacher_offices',
+    title: 'প্রধান শিক্ষকের অফিসরুমের বিবরণ',
+    addLabel: '+ নতুন অফিসরুম যুক্ত করুন',
+    summaryLabel: 'মোট প্রধান শিক্ষকের অফিসরুম',
+    roomNamePlaceholder: 'যেমন: প্রধান শিক্ষকের অফিসরুম',
+    roomTypeOptions: ['প্রধান শিক্ষকের অফিসরুম', 'সহকারী প্রধান শিক্ষকের অফিসরুম', 'প্রশাসনিক কার্যালয়'],
+    defaultRoomName: 'প্রধান শিক্ষকের অফিসরুম',
+    defaultRoomType: 'প্রধান শিক্ষকের অফিসরুম',
+    defaultIncharge: 'প্রধান শিক্ষক'
+  }),
+
+  teachers_lounges: createStandardRoomTabConfig({
+    listKey: 'teachers_lounges',
+    title: 'শিক্ষক মিলনায়তনের বিবরণ',
+    addLabel: '+ নতুন শিক্ষক মিলনায়তন যুক্ত করুন',
+    summaryLabel: 'মোট শিক্ষক মিলনায়তন',
+    roomNamePlaceholder: 'যেমন: শিক্ষক মিলনায়তন',
+    roomTypeOptions: ['শিক্ষক মিলনায়তন', 'শিক্ষক কমন রুম ও মিটিং কক্ষ', 'সিনিয়র শিক্ষক লাউঞ্জ'],
+    defaultRoomName: 'শিক্ষক মিলনায়তন',
+    defaultRoomType: 'শিক্ষক মিলনায়তন',
+    defaultIncharge: 'সহকারী প্রধান শিক্ষক / জ্যেষ্ঠ শিক্ষক'
+  }),
+
+  girls_common_rooms: createStandardRoomTabConfig({
+    listKey: 'girls_common_rooms',
+    title: 'ছাত্রী কমনরুমের বিবরণ',
+    addLabel: '+ নতুন ছাত্রী কমনরুম যুক্ত করুন',
+    summaryLabel: 'মোট ছাত্রী কমনরুম',
+    roomNamePlaceholder: 'যেমন: ছাত্রী কমনরুম',
+    roomTypeOptions: ['ছাত্রী কমনরুম', 'ছাত্রী কমনরুম ও স্বাস্থ্য কর্নার', 'বিশ্রাম ও ইনডোর ক্রীড়া কক্ষ'],
+    defaultRoomName: 'ছাত্রী কমনরুম',
+    defaultRoomType: 'ছাত্রী কমনরুম',
+    defaultIncharge: 'মহিলা শিক্ষিকা (কমন রুম ও গাইড)',
+    extraFields: [
+      { key: 'sanitary_napkin_facility', shortLabel: 'ন্যাপকিন', label: 'স্যানিটারি ন্যাপকিনের সুবিধা আছে কিনা?', type: 'select', options: YES_NO_NA }
+    ],
+    defaultExtras: { sanitary_napkin_facility: 'হ্যাঁ' }
+  }),
+
+  language_clubs: createStandardRoomTabConfig({
+    listKey: 'language_clubs',
+    title: 'ল্যাংগুয়েজ ক্লাবের বিবরণ',
+    addLabel: '+ নতুন ল্যাংগুয়েজ ক্লাব কক্ষ যুক্ত করুন',
+    summaryLabel: 'মোট ল্যাংগুয়েজ ক্লাব কক্ষ',
+    roomNamePlaceholder: 'যেমন: ল্যাংগুয়েজ ক্লাব কক্ষ',
+    roomTypeOptions: ['বাংলা ও ইংরেজি ল্যাংগুয়েজ ক্লাব', 'ইংলিশ ল্যাংগুয়েজ ক্লাব', 'সাহিত্য, বিতর্ক ও ল্যাংগুয়েজ ক্লাব'],
+    defaultRoomName: 'ল্যাংগুয়েজ ক্লাব কক্ষ',
+    defaultRoomType: 'বাংলা ও ইংরেজি ল্যাংগুয়েজ ক্লাব',
+    defaultIncharge: 'সিনিয়র শিক্ষক (ইংরেজি / বাংলা)'
+  }),
+
+  store_rooms: createStandardRoomTabConfig({
+    listKey: 'store_rooms',
+    title: 'স্টোররুমের বিবরণ',
+    addLabel: '+ নতুন স্টোররুম যুক্ত করুন',
+    summaryLabel: 'মোট স্টোররুম',
+    roomNamePlaceholder: 'যেমন: স্টোররুম (কেন্দ্রীয় ভাণ্ডার)',
+    roomTypeOptions: ['কেন্দ্রীয় স্টোররুম ও পরীক্ষা উপকরণ কক্ষ', 'আসবাবপত্র ও ক্রীড়া সামগ্রী স্টোররুম', 'বই ও স্টেশনারি স্টোররুম'],
+    defaultRoomName: 'স্টোররুম',
+    defaultRoomType: 'কেন্দ্রীয় স্টোররুম ও পরীক্ষা উপকরণ কক্ষ',
+    defaultIncharge: 'অফিস সহকারী / স্টোর ইনচার্জ'
+  })
 };
 
 function renderRowExtraDetailHtml(tabKey, r) {
@@ -770,6 +966,10 @@ function renderRowExtraDetailHtml(tabKey, r) {
     if (bcs.length) {
       blocks.push(`<div style="font-size:10.5px;"><b>বইয়ের বিবরণ:</b> ${bcs.map(bc => `${escHtml(bc.book_type)}: ${toBn(bc.count)}টি`).join(' | ')}</div>`);
     }
+  }
+  const tabCfg = BUILDING_TAB_CONFIGS[tabKey];
+  if (!tabCfg?.hasInlineExtraColumn && tabKey !== 'computer_labs' && Array.isArray(r.extra_features) && r.extra_features.length > 0) {
+    blocks.push(`<div style="font-size:9.5px;line-height:1.25;"><b>অতিরিক্ত ফিচার:</b> ${r.extra_features.map(ef => `${escHtml(ef.label || 'ফিচার')}: ${escHtml(ef.value || 'হ্যাঁ')}`).join(' • ')}</div>`);
   }
   return blocks.join('');
 }
@@ -839,9 +1039,10 @@ function buildSingleBuildingReportHtml(b, bld) {
     return { tab: t, cfg, matched };
   });
   const totalMatchedRooms = matchedGroups.reduce((s, g) => s + g.matched.length, 0);
-  const crCount = matchedGroups[0]?.matched.length || 0;
-  const labCount = (matchedGroups[1]?.matched.length || 0) + (matchedGroups[3]?.matched.length || 0);
-  const otherRoomCount = (matchedGroups[2]?.matched.length || 0) + (matchedGroups[4]?.matched.length || 0) + (matchedGroups[5]?.matched.length || 0);
+  const byKey = (k) => matchedGroups.find(g => g.tab.key === k)?.matched.length || 0;
+  const crCount = byKey('classrooms');
+  const labCount = byKey('science_labs') + byKey('computer_labs') + byKey('language_clubs');
+  const otherRoomCount = matchedGroups.filter(g => !['classrooms', 'science_labs', 'computer_labs', 'language_clubs'].includes(g.tab.key)).reduce((s, g) => s + g.matched.length, 0);
   const fcs = Array.isArray(b.floor_constructions) ? b.floor_constructions : [];
 
   const summaryHtml = `
@@ -1381,7 +1582,7 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
       const list = Array.isArray(bld[c.listKey]) ? bld[c.listKey] : [];
       return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list, t.key)}`;
     }).join('');
-    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম ও অন্যান্য রুম', html, true);
+    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম, অফিসরুম, মিলনায়তন, ল্যাংগুয়েজ ক্লাব ও স্টোররুম', html, true);
   };
 
   return (
@@ -1403,7 +1604,7 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
                 onClick={printAllTabsHtml}
                 style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
               >
-                📥 পূর্ণাঙ্গ ৭-ট্যাব প্রিন্ট / PDF
+                📥 পূর্ণাঙ্গ ১২-ট্যাব প্রিন্ট / PDF
               </button>
               <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
             </>
@@ -1434,7 +1635,13 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
                 <React.Fragment key={rowKey}>
                   <tr>
                     <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700 }}>{toBn(i + 1)}</td>
-                    {cfg.columns.map(c => <td key={c.key} style={tdStyle}>{c.render ? c.render(r) : (r[c.key] || '—')}</td>)}
+                    {cfg.columns.map(c => {
+                      const baseVal = c.render ? c.render(r) : (r[c.key] || '—');
+                      const extraBadge = (!cfg.hasInlineExtraColumn && tab !== 'computer_labs' && c.key === cfg.columns[cfg.columns.length - 1]?.key && Array.isArray(r.extra_features) && r.extra_features.length > 0)
+                        ? ` • [অতিরিক্ত: ${r.extra_features.map(ef => `${ef.label}: ${ef.value}`).join(', ')}]`
+                        : '';
+                      return <td key={c.key} style={tdStyle}>{baseVal}{extraBadge}</td>;
+                    })}
                     <td style={{ ...tdStyle, textAlign: 'center' }}>
                       <button
                         type="button"
@@ -2233,7 +2440,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
       const list = Array.isArray(bld[c.listKey]) ? bld[c.listKey] : [];
       return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list, t.key)}`;
     }).join('');
-    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম ও অন্যান্য রুম', html, true);
+    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম, অফিসরুম, মিলনায়তন, ল্যাংগুয়েজ ক্লাব ও স্টোররুম', html, true);
   };
 
   return (
@@ -2246,7 +2453,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
           <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>
             {lockedTab === 'computer_labs'
               ? 'ল্যাব কক্ষ, কম্পিউটার/ল্যাপটপ, যন্ত্রপাতি, আসবাবপত্র ও নতুন ফিচার এন্ট্রি ও সম্পাদনা (ভবনের বিস্তারিত তথ্যের সাথে সরাসরি যুক্ত)'
-              : 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম ও অন্যান্য রুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা'}
+              : 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, অফিসরুম, মিলনায়তন, ছাত্রী কমনরুম, ল্যাংগুয়েজ ক্লাব ও স্টোররুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -2255,7 +2462,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
           </button>
           {!lockedTab && (
             <>
-              <button type="button" className="btn mini" onClick={printAllTabsHtml} style={{ background: '#1e3a8a', color: '#fff' }}>📥 ৭-ট্যাব পূর্ণাঙ্গ প্রিন্ট</button>
+              <button type="button" className="btn mini" onClick={printAllTabsHtml} style={{ background: '#1e3a8a', color: '#fff' }}>📥 ১২-ট্যাব পূর্ণাঙ্গ প্রিন্ট</button>
               <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
             </>
           )}
@@ -2401,7 +2608,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
                       type="button"
                       onClick={() => hideDraftField(f.key)}
                       style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', borderRadius: '4px', padding: '0 5px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', lineHeight: 1.5 }}
-                      title={`ল্যাবে "${f.label}" না থাকলে মুছে দিন`}
+                      title={`এই কক্ষে "${f.label}" না থাকলে মুছে দিন`}
                     >
                       🗑️ মুছুন
                     </button>
@@ -2566,7 +2773,13 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
             {rows.map((r, i) => (
               <tr key={r.id || i} style={editingId === r.id ? { background: '#ecfdf5' } : undefined}>
                 <td style={{ ...tdStyle, textAlign: 'center', fontWeight: 700 }}>{toBn(i + 1)}</td>
-                {cfg.columns.map(c => <td key={c.key} style={tdStyle}>{c.render ? c.render(r) : (r[c.key] || '—')}</td>)}
+                {cfg.columns.map(c => {
+                  const baseVal = c.render ? c.render(r) : (r[c.key] || '—');
+                  const extraBadge = (!cfg.hasInlineExtraColumn && tab !== 'computer_labs' && c.key === cfg.columns[cfg.columns.length - 1]?.key && Array.isArray(r.extra_features) && r.extra_features.length > 0)
+                    ? ` • [অতিরিক্ত: ${r.extra_features.map(ef => `${ef.label}: ${ef.value}`).join(', ')}]`
+                    : '';
+                  return <td key={c.key} style={tdStyle}>{baseVal}{extraBadge}</td>;
+                })}
                 <td style={{ ...tdStyle, textAlign: 'center', whiteSpace: 'nowrap' }}>
                   <button type="button" className="btn mini" onClick={() => { setDraft({ ...JSON.parse(JSON.stringify(cfg.defaultItem)), ...JSON.parse(JSON.stringify(r)) }); setEditingId(r.id); setFeatDraft({ label: '', value: '' }); }} style={{ marginRight: '4px', background: '#eff6ff', color: '#1d4ed8', fontWeight: 700 }} title="সম্পাদনা">✏️ এডিট</button>
                   <button type="button" className="btn mini" onClick={() => handleDelete(r.id)} style={{ background: '#fee2e2', color: '#b91c1c', fontWeight: 700 }} title="মুছুন">🗑️ ডিলিট</button>
