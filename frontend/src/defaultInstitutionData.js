@@ -3,6 +3,7 @@
 import { pushKeyToCloud } from './supabaseClient.js';
 import { getActiveAcademicYear, resolveStudentsForYear, toBnDigitsYear } from './academicYearUtils.js';
 import { MOCK_STUDENTS, MOCK_TEACHERS, MOCK_STAFF, isLegacyClass7SeedStudent } from './mockData.js';
+import { syncComputerLabsToStockStorage } from './labStockSync.js';
 
 /**
  * Computes live totals from entered student, active teacher, and active staff lists.
@@ -888,7 +889,7 @@ export function getStoredInstitutionData() {
   return applyLivePersonCountsToInstitutionData(DEFAULT_INSTITUTION_DATA);
 }
 
-export function saveStoredInstitutionData(data) {
+export function saveStoredInstitutionData(data, options = {}) {
   if (!data || typeof data !== 'object') {
     return false;
   }
@@ -986,9 +987,18 @@ export function saveStoredInstitutionData(data) {
       pushKeyToCloud('magra_institution_info', data);
     } catch (_) {}
 
+    // Auto-sync Building Details computer_labs equipment -> Sports & Culture 1st Stock Register
+    try {
+      if (!options?.skipStockSync && Array.isArray(data?.building_details?.computer_labs)) {
+        syncComputerLabsToStockStorage(data.building_details.computer_labs);
+      }
+    } catch (_) {}
+
     // Dispatch custom event to notify all active views/modals
     try {
-      window.dispatchEvent(new CustomEvent('magra_institution_change', { detail: data }));
+      window.dispatchEvent(new CustomEvent('magra_institution_change', {
+        detail: options?.source ? { ...data, __syncSource: options.source } : data
+      }));
     } catch (_) {}
 
     return savedSuccessfully;

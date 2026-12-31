@@ -5,6 +5,7 @@ import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr, resolveStudent
 import { pushKeyToCloud } from './supabaseClient';
 import { getStoredInstitutionData, saveStoredInstitutionData } from './defaultInstitutionData';
 import { SyncedComputerLabAdminSection } from './InstitutionInfrastructureViews';
+import { reconcileLabDevicesFromRooms, buildUpdatedComputerLabsFromDevices, getAllEquipmentCategories } from './labStockSync';
 
 const STORAGE_KEY = 'magra_sports_culture_admin_v2';
 const STORAGE_BY_YEAR_KEY = 'magra_sports_culture_by_year';
@@ -534,28 +535,59 @@ export function buildEmptyYearSportsCultureTemplate() {
 export function loadSportsCultureDataForYear(year) {
   const activeYr = getActiveAcademicYear();
   const yr = normalizeYearStr(year, activeYr);
+  const applyInitialLabSync = (target) => {
+    if (!target || typeof target !== 'object') return target;
+    try {
+      const pendingRaw = localStorage.getItem('magra_lab_pending_infra_sync');
+      const instLabs = pendingRaw
+        ? JSON.parse(pendingRaw)
+        : getStoredInstitutionData()?.building_details?.computer_labs;
+      if ((yr === activeYr || yr === '2026') && Array.isArray(instLabs) && (!target.lab?.syncedWithComputerLabs || pendingRaw)) {
+        const { devices: nextDevices } = reconcileLabDevicesFromRooms(instLabs, target.lab?.devices || []);
+        if (pendingRaw) localStorage.removeItem('magra_lab_pending_infra_sync');
+        return {
+          ...target,
+          lab: {
+            ...(target.lab || {}),
+            devices: nextDevices,
+            syncedWithComputerLabs: true
+          }
+        };
+      }
+    } catch {}
+    return target;
+  };
   try {
     const rawMap = localStorage.getItem(STORAGE_BY_YEAR_KEY);
     const map = rawMap ? JSON.parse(rawMap) : {};
     if (map && typeof map === 'object' && map[yr]) {
-      return (yr === activeYr || yr === '2026')
+      const resolved = (yr === activeYr || yr === '2026')
         ? mergeAndMigrateSportsCultureData(map[yr])
         : { ...buildEmptyYearSportsCultureTemplate(), ...map[yr] };
+      const synced = applyInitialLabSync(resolved);
+      if (synced !== resolved && (yr === activeYr || yr === '2026')) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(synced));
+          localStorage.setItem(STORAGE_BY_YEAR_KEY, JSON.stringify({ ...map, [yr]: synced }));
+        } catch {}
+      }
+      return synced;
     }
     if (yr === activeYr || yr === '2026') {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed) {
-          const merged = mergeAndMigrateSportsCultureData(parsed);
+          const merged = applyInitialLabSync(mergeAndMigrateSportsCultureData(parsed));
           try {
             const nextMap = (map && typeof map === 'object') ? { ...map, [yr]: merged } : { [yr]: merged };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
             localStorage.setItem(STORAGE_BY_YEAR_KEY, JSON.stringify(nextMap));
           } catch {}
           return merged;
         }
       }
-      const seeded = JSON.parse(JSON.stringify(INITIAL_DATA));
+      const seeded = applyInitialLabSync(JSON.parse(JSON.stringify(INITIAL_DATA)));
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
         const nextMap = (map && typeof map === 'object') ? { ...map, [yr]: seeded } : { [yr]: seeded };
@@ -770,13 +802,42 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     const onSync = (e) => {
       if (e?.detail && typeof e.detail === 'object') {
         setSyncedInstData(e.detail);
+        if (e.detail.__syncSource !== 'stock_sync' && Array.isArray(e.detail?.building_details?.computer_labs)) {
+          setData((prev) => {
+            const { devices: nextDevices, changed } = reconcileLabDevicesFromRooms(
+              e.detail.building_details.computer_labs,
+              prev?.lab?.devices || []
+            );
+            if (!changed && prev?.lab?.syncedWithComputerLabs) return prev;
+            const nextData = {
+              ...prev,
+              lab: { ...(prev.lab || {}), devices: nextDevices, syncedWithComputerLabs: true }
+            };
+            saveSportsCultureDataForYear(effectiveYear, nextData);
+            return nextData;
+          });
+        }
       } else {
         setSyncedInstData(getStoredInstitutionData());
       }
     };
+    const onStockSync = (e) => {
+      if (e?.detail?.updatedData) {
+        setData(e.detail.updatedData);
+      } else if (Array.isArray(e?.detail?.computerLabs)) {
+        setData((prev) => {
+          const { devices: nextDevices } = reconcileLabDevicesFromRooms(e.detail.computerLabs, prev?.lab?.devices || []);
+          return { ...prev, lab: { ...(prev.lab || {}), devices: nextDevices, syncedWithComputerLabs: true } };
+        });
+      }
+    };
     window.addEventListener('magra_institution_change', onSync);
-    return () => window.removeEventListener('magra_institution_change', onSync);
-  }, []);
+    window.addEventListener('magra_lab_stock_changed', onStockSync);
+    return () => {
+      window.removeEventListener('magra_institution_change', onSync);
+      window.removeEventListener('magra_lab_stock_changed', onStockSync);
+    };
+  }, [effectiveYear]);
 
   // Save changes for effectiveYear and sync with public site if active year
   const persistData = (updatedData) => {
@@ -1158,7 +1219,22 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     showNotification('✓ শিক্ষার্থী সফলভাবে নিবন্ধিত হয়েছে!');
   };
 
-  // ---------------- Computer Lab Handlers (3 Distinct Register Books) ----------------
+  // ---------------- Computer Lab Handlers (3 Distinct Register Books + Auto-Sync) ----------------
+  const persistLabDevicesAndSyncRoom = (updatedDevices) => {
+    const nextData = { ...data, lab: { ...(data.lab || {}), devices: updatedDevices, syncedWithComputerLabs: true } };
+    persistData(nextData);
+    try {
+      const freshInst = getStoredInstitutionData();
+      const bld = freshInst.building_details || {};
+      if (Array.isArray(bld.computer_labs) && bld.computer_labs.length > 0) {
+        const nextLabs = buildUpdatedComputerLabsFromDevices(bld.computer_labs, updatedDevices);
+        const updatedInst = { ...freshInst, building_details: { ...bld, computer_labs: nextLabs } };
+        setSyncedInstData(updatedInst);
+        saveStoredInstitutionData(updatedInst, { skipStockSync: true, source: 'stock_sync' });
+      }
+    } catch (_) {}
+  };
+
   const handleSaveLabDevice = (e) => {
     e.preventDefault();
     const isEdit = !!labDeviceForm.id;
@@ -1170,7 +1246,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                       cat === 'প্রজেক্টর' ? 'PRJ' :
                       cat === 'আইপিএস / ইউপিএস' ? 'UPS' :
                       cat === 'মনিটর' ? 'MON' :
-                      cat === 'নেটওয়ার্ক ইকুইপমেন্ট' ? 'NET' : 'PC';
+                      cat === 'নেটওয়ার্ক ইকুইপমেন্ট' ? 'NET' : 'EQP';
     const targetReg = labDeviceForm.registerType || labRegisterBook || 'active';
     const newDev = {
       ...labDeviceForm,
@@ -1182,7 +1258,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     };
     const currentDevices = data.lab?.devices || [];
     const updated = isEdit ? currentDevices.map(d => d.id === newDev.id ? newDev : d) : [...currentDevices, newDev];
-    persistData({ ...data, lab: { ...(data.lab || {}), devices: updated } });
+    persistLabDevicesAndSyncRoom(updated);
     setShowLabDeviceModal(false);
     showNotification(isEdit ? '✓ যন্ত্রপাতির তথ্য সফলভাবে হালনাগাদ করা হয়েছে!' : '✓ নতুন যন্ত্রপাতি সংশ্লিষ্ট রেজিস্টার বুকে নথিভুক্ত হয়েছে!');
   };
@@ -1190,7 +1266,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
   const handleDeleteLabDevice = (id) => {
     if (!window.confirm('যন্ত্রপাতিটি রেজিস্টার বই থেকে স্থায়ীভাবে মুছে ফেলতে চান?')) return;
     const updated = (data.lab?.devices || []).filter(d => d.id !== id);
-    persistData({ ...data, lab: { ...(data.lab || {}), devices: updated } });
+    persistLabDevicesAndSyncRoom(updated);
     showNotification('যন্ত্রপাতিটি রেজিস্টার থেকে অপসারণ করা হয়েছে।');
   };
 
@@ -1226,7 +1302,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
       }
       return d;
     });
-    persistData({ ...data, lab: { ...(data.lab || {}), devices: updated } });
+    persistLabDevicesAndSyncRoom(updated);
     setShowMoveToRepairModal(false);
     setItemToMove(null);
     showNotification(`✓ '${itemToMove.name}' সফলভাবে ২য় (মেরামতযোগ্য স্টক) রেজিস্টার বুকে স্থানান্তর করা হয়েছে!`);
@@ -1248,7 +1324,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
       }
       return d;
     });
-    persistData({ ...data, lab: { ...(data.lab || {}), devices: updated } });
+    persistLabDevicesAndSyncRoom(updated);
     showNotification(`✓ চমৎকার! '${device.name}' ১ম (সচল স্টক) রেজিস্টার বুকে পুনর্বহাল করা হয়েছে।`);
   };
 
@@ -1280,7 +1356,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
       }
       return d;
     });
-    persistData({ ...data, lab: { ...(data.lab || {}), devices: updated } });
+    persistLabDevicesAndSyncRoom(updated);
     setShowMoveToScrapModal(false);
     setItemToMove(null);
     showNotification(`✓ '${itemToMove.name}' সফলভাবে ৩য় (অচল ও অমেরামতযোগ্য স্টক) রেজিস্টার বুকে নথিভুক্ত হয়েছে।`);
@@ -1302,7 +1378,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
       }
       return d;
     });
-    persistData({ ...data, lab: { ...(data.lab || {}), devices: updated } });
+    persistLabDevicesAndSyncRoom(updated);
     showNotification(`✓ '${device.name}' সচল স্টক রেজিস্টার বুকে পুনর্বহাল করা হয়েছে।`);
   };
 
@@ -3114,8 +3190,8 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
           return true;
         });
 
-        // Category Matrix calculation across all devices
-        const LAB_CATEGORY_LIST = ['ল্যাপটপ', 'ডেস্কটপ', 'প্রিন্টার', 'স্ক্যানার', 'স্মার্ট টিভি', 'প্রজেক্টর', 'আইপিএস / ইউপিএস', 'মনিটর', 'নেটওয়ার্ক ইকুইপমেন্ট'];
+        // Category Matrix calculation across all devices (including dynamic custom features from Computer Lab)
+        const LAB_CATEGORY_LIST = getAllEquipmentCategories(allDevs);
         const catStats = LAB_CATEGORY_LIST.map(cat => {
           const inCat = allDevs.filter(d => d.category === cat);
           return {
@@ -3482,15 +3558,9 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                   style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', background: '#ffffff', fontWeight: 600 }}
                 >
                   <option value="all">সকল ক্যাটাগরি ({currentBookDevs.length} টি)</option>
-                  <option value="ল্যাপটপ">ল্যাপটপ</option>
-                  <option value="ডেস্কটপ">ডেস্কটপ</option>
-                  <option value="মনিটর">মনিটর</option>
-                  <option value="প্রিন্টার">প্রিন্টার</option>
-                  <option value="স্ক্যানার">স্ক্যানার</option>
-                  <option value="স্মার্ট টিভি">স্মার্ট টিভি</option>
-                  <option value="প্রজেক্টর">প্রজেক্টর</option>
-                  <option value="আইপিএস / ইউপিএস">আইপিএস / ইউপিএস</option>
-                  <option value="নেটওয়ার্ক ইকুইপমেন্ট">নেটওয়ার্ক ইকুইপমেন্ট</option>
+                  {LAB_CATEGORY_LIST.map(cat => (
+                    <option key={cat} value={cat}>{cat}</option>
+                  ))}
                   <option value="অন্যান্য">অন্যান্য</option>
                 </select>
 

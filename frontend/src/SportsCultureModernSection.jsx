@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { requestApi } from './apiClient';
 import { SyncedComputerLabPublicView } from './InstitutionInfrastructureViews';
 import { getStoredInstitutionData } from './defaultInstitutionData';
+import { reconcileLabDevicesFromRooms, getAllEquipmentCategories } from './labStockSync';
 
 // Preloaded Institutional Data for Magra Pals Union High School
 const MOCK_SPORTS_WINNERS = [
@@ -322,18 +323,26 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
   const [instStorage, setInstStorage] = useState(getStoredInstitutionData);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('magra_sports_culture_admin_v2');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed) setAdminStorage(parsed);
-      }
-    } catch (_) {}
+    const loadLabAdminStorage = () => {
+      try {
+        const saved = localStorage.getItem('magra_sports_culture_admin_v2');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed) setAdminStorage(parsed);
+        }
+      } catch (_) {}
+    };
+    loadLabAdminStorage();
     const onInstSync = (e) => {
       setInstStorage(e?.detail && typeof e.detail === 'object' ? e.detail : getStoredInstitutionData());
     };
+    const onStockSync = () => loadLabAdminStorage();
     window.addEventListener('magra_institution_change', onInstSync);
-    return () => window.removeEventListener('magra_institution_change', onInstSync);
+    window.addEventListener('magra_lab_stock_changed', onStockSync);
+    return () => {
+      window.removeEventListener('magra_institution_change', onInstSync);
+      window.removeEventListener('magra_lab_stock_changed', onStockSync);
+    };
   }, []);
 
   // Fetch live published items from API or localStorage
@@ -1360,7 +1369,11 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
 
       {/* ======================= 5. COMPUTER LAB (শেখ রাসেল ডিজিটাল ল্যাব) ======================= */}
       {activeCategory === 'lab' && (() => {
-        const allDevs = adminStorage?.lab?.devices?.length ? adminStorage.lab.devices : MOCK_LAB_DEVICES;
+        const rawDevs = adminStorage?.lab?.devices?.length ? adminStorage.lab.devices : MOCK_LAB_DEVICES;
+        const instLabs = instStorage?.building_details?.computer_labs;
+        const allDevs = (Array.isArray(instLabs) && (!adminStorage?.lab?.syncedWithComputerLabs))
+          ? reconcileLabDevicesFromRooms(instLabs, rawDevs).devices
+          : rawDevs;
         const labSchedule = adminStorage?.lab?.schedule?.length ? adminStorage.lab.schedule : MOCK_LAB_SCHEDULE;
         const syncedLab0 = instStorage?.building_details?.computer_labs?.[0];
         const syncedIncharge = syncedLab0?.incharge || 'মুহাম্মদ আবুবকর সিদ্দিক';
@@ -1390,8 +1403,8 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
           return true;
         });
 
-        // Category Matrix calculation across all equipment
-        const LAB_CATEGORY_LIST = ['ল্যাপটপ', 'ডেস্কটপ', 'প্রিন্টার', 'স্ক্যানার', 'স্মার্ট টিভি', 'প্রজেক্টর', 'আইপিএস / ইউপিএস', 'মনিটর', 'নেটওয়ার্ক ইকুইপমেন্ট'];
+        // Category Matrix calculation across all equipment (including custom lab features)
+        const LAB_CATEGORY_LIST = getAllEquipmentCategories(allDevs);
         const catStats = LAB_CATEGORY_LIST.map(cat => {
           const inCat = allDevs.filter(d => d.category === cat);
           return {
