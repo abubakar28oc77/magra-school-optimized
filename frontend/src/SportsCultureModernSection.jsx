@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { requestApi } from './apiClient';
+import { SyncedComputerLabPublicView } from './InstitutionInfrastructureViews';
 
 // Preloaded Institutional Data for Magra Pals Union High School
 const MOCK_SPORTS_WINNERS = [
@@ -1575,6 +1576,22 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
               </button>
               <button
                 type="button"
+                onClick={() => setSubTab('infra')}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  border: subTab === 'infra' ? '2px solid #047857' : '1px solid #cbd5e1',
+                  background: subTab === 'infra' ? '#ecfdf5' : '#ffffff',
+                  color: subTab === 'infra' ? '#065f46' : '#334155',
+                  fontWeight: subTab === 'infra' ? 700 : 500,
+                  fontSize: '13.5px',
+                  cursor: 'pointer'
+                }}
+              >
+                🏢 ল্যাব কক্ষ ও সরঞ্জাম বিবরণ
+              </button>
+              <button
+                type="button"
                 onClick={() => setSubTab('schedule')}
                 style={{
                   padding: '8px 16px',
@@ -1606,6 +1623,11 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
                 🛡️ ল্যাব বিধি ও সাইবার সুরক্ষা
               </button>
             </div>
+
+            {/* Sub-tab: Infra (Synced Computer Lab Room, Furniture, Fixtures & Print) */}
+            {subTab === 'infra' && (
+              <SyncedComputerLabPublicView />
+            )}
 
             {/* Sub-tab: Devices (The 3 Stock Register Books) */}
             {subTab === 'devices' && (

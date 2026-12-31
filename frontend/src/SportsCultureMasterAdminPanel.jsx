@@ -14,6 +14,7 @@ import { LanguageLiteratureClubSection } from './LanguageLiteratureClubSection';
 import { SubmenuDetailModal } from './SubmenuDetailModal';
 import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
 import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr } from './academicYearUtils';
+import { SyncedComputerLabAdminSection } from './InstitutionInfrastructureViews';
 
 export function SportsCultureMasterAdminPanel({ sub, setSub }) {
   const activeCurrentYear = getActiveAcademicYear();
@@ -349,11 +350,15 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
             <GuidanceCard
               title="শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব"
               steps={[
-                '১. ল্যাবের মোট সক্রিয় কম্পিউটার, প্রজেক্টর, প্রিন্টার ও রাউটারের সংখ্যা আপডেট করুন।',
-                '২. শ্রেণিভিত্তিক ল্যাব প্র্যাকটিক্যাল ক্লাসের সময়সূচি ও ব্যাচ তালিকা তৈরি করুন।',
-                '৩. ল্যাব ইনচার্জ ও টেকনিক্যাল সাপোর্ট সহায়তার রেকর্ড সংরক্ষণ করুন।'
+                '১. ল্যাব কক্ষ, কম্পিউটার/ল্যাপটপ, যন্ত্রপাতি, আসবাবপত্র ও নতুন ফিচার এন্ট্রি ও হালনাগাদ করুন।',
+                '২. ল্যাবের ৩টি স্টক রেজিস্টার বুক (সচল, মেরামতযোগ্য, অচল) ও ব্যবহারিক ক্লাসের সময়সূচি পরিচালনা করুন।',
+                '৩. এখান থেকে করা পরিবর্তন সরাসরি প্রাতিষ্ঠানিক তথ্যের ভবনের বিস্তারিত ও ভিউ পেজে যুক্ত থাকে।'
               ]}
-              tips="কম্পিউটার ল্যাব ব্যবহারে শিক্ষার্থীদের উপস্থিতি ও হ্যান্ডস-অন প্র্যাকটিস ট্র্যাক করা যায়।"
+              tips="কম্পিউটার ল্যাবের অবকাঠামো, সরঞ্জাম ও ডিজিটাল স্টক রেজিস্টার একসাথে এখান থেকেই পরিচালনা করা যায়।"
+            />
+            <SyncedComputerLabAdminSection
+              onPreview={() => openPreview('lab')}
+              onToast={showToast}
             />
             <SportsCultureAdminEngine initialSection="lab" selectedYear={selectedYear} />
           </div>

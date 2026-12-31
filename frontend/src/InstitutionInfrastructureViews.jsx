@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { SCHOOL_PAD_HEADER_HTML, SCHOOL_PAD_STYLES } from './schoolPadHeader';
+import { getStoredInstitutionData, saveStoredInstitutionData, DEFAULT_INSTITUTION_DATA } from './defaultInstitutionData';
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 export const toBn = (val) => {
@@ -1364,8 +1365,9 @@ function RoomExpandedDetail({ tabKey, row }) {
 // ===========================================================================
 // 1B. Public View: ভবনের বিস্তারিত তথ্য (7 Tabs + Full Detail Expand)
 // ===========================================================================
-export function BuildingDetailsPublicView({ data }) {
-  const [tab, setTab] = useState('buildings');
+export function BuildingDetailsPublicView({ data, lockedTab = null }) {
+  const [tabState, setTab] = useState(lockedTab || 'buildings');
+  const tab = lockedTab || tabState;
   const [expandedId, setExpandedId] = useState(null);
   const [printBldId, setPrintBldId] = useState('');
   const bld = data || {};
@@ -1385,27 +1387,31 @@ export function BuildingDetailsPublicView({ data }) {
   return (
     <div className="submenu-content">
       <div className="modal-hero-badge" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-        <span>🏢 ভবনের বিস্তারিত তথ্য</span>
+        <span>{lockedTab ? `💻 ${cfg.title}` : '🏢 ভবনের বিস্তারিত তথ্য'}</span>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"
             onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), true)}
             style={{ background: '#ffffff', color: '#065f46', border: '1.5px solid #047857', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
           >
-            🖨️ বর্তমান ট্যাব প্রিন্ট
+            {lockedTab ? '🖨️ বিদ্যালয়ের প্যাডে প্রিন্ট / PDF' : '🖨️ বর্তমান ট্যাব প্রিন্ট'}
           </button>
-          <button
-            type="button"
-            onClick={printAllTabsHtml}
-            style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
-          >
-            📥 পূর্ণাঙ্গ ৭-ট্যাব প্রিন্ট / PDF
-          </button>
-          <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
+          {!lockedTab && (
+            <>
+              <button
+                type="button"
+                onClick={printAllTabsHtml}
+                style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+              >
+                📥 পূর্ণাঙ্গ ৭-ট্যাব প্রিন্ট / PDF
+              </button>
+              <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
+            </>
+          )}
         </div>
       </div>
 
-      <SubTabBar tabs={BUILDING_TABS} activeKey={tab} onSelect={(k) => { setTab(k); setExpandedId(null); }} />
+      {!lockedTab && <SubTabBar tabs={BUILDING_TABS} activeKey={tab} onSelect={(k) => { setTab(k); setExpandedId(null); }} />}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginBottom: '14px' }}>
         {sums.map((s, idx) => <StatCard key={idx} {...s} />)}
@@ -2009,8 +2015,9 @@ function SubtableFieldEditor({ field, value = [], onChange, registerFlush }) {
 // ===========================================================================
 // 2B. Admin Editor: ভবনের বিস্তারিত তথ্য (7 Tabs — All Fields Editable)
 // ===========================================================================
-export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, onPreview, registerSavePrep }) {
-  const [tab, setTab] = useState('buildings');
+export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, onPreview, registerSavePrep, lockedTab = null }) {
+  const [tabState, setTab] = useState(lockedTab || 'buildings');
+  const tab = lockedTab || tabState;
   const bld = data || {};
   const cfg = BUILDING_TAB_CONFIGS[tab] || BUILDING_TAB_CONFIGS.buildings;
   const rows = Array.isArray(bld[cfg.listKey]) ? bld[cfg.listKey] : [];
@@ -2031,7 +2038,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
     };
   };
 
-  const init = getInitialRowState('buildings', bld);
+  const init = getInitialRowState(lockedTab || 'buildings', bld);
   const [draft, setDraft] = useState(() => init.draft);
   const [editingId, setEditingId] = useState(() => init.editingId);
   const [printBldId, setPrintBldId] = useState('');
@@ -2233,20 +2240,32 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
         <div>
-          <h3 style={{ margin: 0, color: '#065f46', fontSize: '17px' }}>🏢 ভবনের বিস্তারিত তথ্য</h3>
-          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম ও অন্যান্য রুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা</p>
+          <h3 style={{ margin: 0, color: '#065f46', fontSize: '17px' }}>
+            {lockedTab === 'computer_labs' ? '💻 কম্পিউটার ল্যাবের বিবরণ ও অবকাঠামো ব্যবস্থাপনা' : '🏢 ভবনের বিস্তারিত তথ্য'}
+          </h3>
+          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>
+            {lockedTab === 'computer_labs'
+              ? 'ল্যাব কক্ষ, কম্পিউটার/ল্যাপটপ, যন্ত্রপাতি, আসবাবপত্র ও নতুন ফিচার এন্ট্রি ও সম্পাদনা (ভবনের বিস্তারিত তথ্যের সাথে সরাসরি যুক্ত)'
+              : 'ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম ও অন্যান্য রুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা'}
+          </p>
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), true)} style={{ background: '#0f172a', color: '#fff' }}>🖨️ বর্তমান ট্যাব প্রিন্ট</button>
-          <button type="button" className="btn mini" onClick={printAllTabsHtml} style={{ background: '#1e3a8a', color: '#fff' }}>📥 ৭-ট্যাব পূর্ণাঙ্গ প্রিন্ট</button>
-          <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
+          <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), true)} style={{ background: '#0f172a', color: '#fff' }}>
+            {lockedTab ? '🖨️ ল্যাব প্রতিবেদন প্রিন্ট / PDF' : '🖨️ বর্তমান ট্যাব প্রিন্ট'}
+          </button>
+          {!lockedTab && (
+            <>
+              <button type="button" className="btn mini" onClick={printAllTabsHtml} style={{ background: '#1e3a8a', color: '#fff' }}>📥 ৭-ট্যাব পূর্ণাঙ্গ প্রিন্ট</button>
+              <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
+            </>
+          )}
           <button type="button" className="btn mini" onClick={onPreview} style={{ background: '#0284c7', color: '#fff' }}>👁️ প্রিভিউ</button>
           <button type="button" className="btn mini" onClick={onReset} style={{ background: '#f1f5f9', color: '#475569' }}>🔄 রিসেট</button>
           <button type="button" className="btn mini" onClick={() => commitDraft({ requireIfNew: false, persist: true })} style={{ background: '#059669', color: '#fff', fontWeight: 700 }}>💾 সংরক্ষণ</button>
         </div>
       </div>
 
-      <SubTabBar tabs={BUILDING_TABS} activeKey={tab} onSelect={switchTab} />
+      {!lockedTab && <SubTabBar tabs={BUILDING_TABS} activeKey={tab} onSelect={switchTab} />}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginBottom: '14px' }}>
         {cfg.summarize(rows).map((s, idx) => <StatCard key={idx} {...s} />)}
@@ -2562,4 +2581,91 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
       </div>
     </div>
   );
+}
+
+// ===========================================================================
+// 3. Synced Standalone Computer Lab Admin & Public Views (for Sports & Culture)
+// ===========================================================================
+export function SyncedComputerLabAdminSection({ onPreview, onToast }) {
+  const [instData, setInstData] = useState(getStoredInstitutionData);
+  const [resetVersion, setResetVersion] = useState(0);
+
+  useEffect(() => {
+    const onSync = (e) => {
+      if (e?.detail && typeof e.detail === 'object') {
+        setInstData(e.detail);
+      } else {
+        setInstData(getStoredInstitutionData());
+      }
+    };
+    window.addEventListener('magra_institution_change', onSync);
+    return () => window.removeEventListener('magra_institution_change', onSync);
+  }, []);
+
+  const handleChange = (nextBld) => {
+    setInstData((prev) => ({ ...prev, building_details: nextBld }));
+  };
+
+  const handleSave = (committedBld) => {
+    const freshInst = getStoredInstitutionData();
+    const toSave = {
+      ...freshInst,
+      building_details: committedBld && typeof committedBld === 'object' ? committedBld : instData.building_details
+    };
+    setInstData(toSave);
+    const ok = saveStoredInstitutionData(toSave);
+    if (typeof onToast === 'function') {
+      onToast(ok
+        ? '✓ কম্পিউটার ল্যাবের তথ্য সংরক্ষিত হয়েছে এবং ভবনের বিস্তারিত ও ভিউ পেজে সিঙ্ক হয়েছে!'
+        : '❌ তথ্য সংরক্ষণে ত্রুটি দেখা দিয়েছে। মেমোরি খালি করে পুনরায় চেষ্টা করুন।');
+    }
+  };
+
+  const handleReset = () => {
+    if (!confirm('আপনি কি কম্পিউটার ল্যাবের তথ্য ডিফল্ট অবস্থায় ফিরিয়ে নিতে চান?')) return;
+    const freshInst = getStoredInstitutionData();
+    const nextBld = {
+      ...(freshInst.building_details || {}),
+      computer_labs: JSON.parse(JSON.stringify(DEFAULT_INSTITUTION_DATA.building_details.computer_labs))
+    };
+    const toSave = { ...freshInst, building_details: nextBld };
+    setInstData(toSave);
+    saveStoredInstitutionData(toSave);
+    setResetVersion((v) => v + 1);
+    if (typeof onToast === 'function') {
+      onToast('✓ কম্পিউটার ল্যাবের তথ্য ডিফল্ট অবস্থায় ফিরিয়ে আনা হয়েছে।');
+    }
+  };
+
+  return (
+    <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '14px', padding: '16px', marginBottom: '20px', boxShadow: '0 4px 14px rgba(15, 118, 110, 0.06)' }}>
+      <BuildingDetailsAdminSection
+        key={resetVersion}
+        lockedTab="computer_labs"
+        data={instData.building_details}
+        onChange={handleChange}
+        onSave={handleSave}
+        onReset={handleReset}
+        onPreview={onPreview}
+      />
+    </div>
+  );
+}
+
+export function SyncedComputerLabPublicView() {
+  const [instData, setInstData] = useState(getStoredInstitutionData);
+
+  useEffect(() => {
+    const onSync = (e) => {
+      if (e?.detail && typeof e.detail === 'object') {
+        setInstData(e.detail);
+      } else {
+        setInstData(getStoredInstitutionData());
+      }
+    };
+    window.addEventListener('magra_institution_change', onSync);
+    return () => window.removeEventListener('magra_institution_change', onSync);
+  }, []);
+
+  return <BuildingDetailsPublicView data={instData.building_details} lockedTab="computer_labs" />;
 }
