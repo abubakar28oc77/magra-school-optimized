@@ -426,22 +426,46 @@ export const DEFAULT_INSTITUTION_DATA = {
     sanitation: {
       student_boys_total: 4,
       student_boys_usable: 4,
+      student_boys_tap: 'হ্যাঁ',
+      student_boys_soap: 'হ্যাঁ',
+      student_boys_tissue: 'না',
       student_girls_total: 5,
       student_girls_usable: 5,
+      student_girls_tap: 'হ্যাঁ',
+      student_girls_soap: 'হ্যাঁ',
+      student_girls_tissue: 'হ্যাঁ',
       teacher_male_total: 2,
       teacher_male_usable: 2,
+      teacher_male_tap: 'হ্যাঁ',
+      teacher_male_soap: 'হ্যাঁ',
+      teacher_male_tissue: 'হ্যাঁ',
       teacher_female_total: 2,
       teacher_female_usable: 2,
+      teacher_female_tap: 'হ্যাঁ',
+      teacher_female_soap: 'হ্যাঁ',
+      teacher_female_tissue: 'হ্যাঁ',
       disabled_friendly_count: 1,
+      disabled_friendly_usable: 1,
+      disabled_friendly_tap: 'হ্যাঁ',
+      disabled_friendly_soap: 'হ্যাঁ',
+      disabled_friendly_tissue: 'হ্যাঁ',
       girls_hygiene_disposal: 'হ্যাঁ (পৃথক ভেন্ডিং/বিন ও পানি ব্যবস্থা রয়েছে)',
       sanitation_type: 'স্বাস্থ্যসম্মত স্ল্যাব ও রানিং ওয়াটার সংযুক্ত সেপটিক ট্যাংক',
-      water_source: 'গভীর নলকূপ + সাব-মার্সিবল পাম্প ও ওভারহেড ট্যাংক',
-      water_deep_tubewell: 2,
-      water_shallow_tubewell: 1,
-      water_active_taps: 14,
-      arsenic_free: 'হ্যাঁ (পরীক্ষিত ও সম্পূর্ণ নিরাপদ)',
       drainage_system: 'পাকা ড্রেনেজ ব্যবস্থা ও ঢাকনাযুক্ত ডাস্টবিন চালু আছে',
-      remarks: 'প্রতিদিন পরিচ্ছন্নতাকর্মী দ্বারা শৌচাগার ও পানীয় জলের স্থান পরিষ্কার রাখা হয়।'
+      remarks: 'প্রতিদিন পরিচ্ছন্নতাকর্মী দ্বারা শৌচাগার পরিষ্কার ও সাবান-পানির ব্যবস্থা তদারকি করা হয়।'
+    },
+    drinking_water: {
+      deep_tubewell: 2,
+      shallow_tubewell: 1,
+      active_taps: 14,
+      overhead_tanks: 2,
+      water_source: 'গভীর নলকূপ + সাব-মার্সিবল পাম্প ও ওভারহেড ট্যাংক',
+      arsenic_status: 'হ্যাঁ (আর্সেনিকমুক্ত — পরীক্ষিত ও সম্পূর্ণ নিরাপদ)',
+      purification_method: 'রোটারি / পিউরিফায়েড নিরাপদ পানীয় জলের বুথ',
+      remarks: 'শিক্ষার্থী ও শিক্ষকদের জন্য সার্বক্ষণিক বিশুদ্ধ পানীয় জলের ব্যবস্থা চালু আছে।',
+      custom_options: [
+        { id: 'dw-1', title: 'বিশুদ্ধ ও ঠান্ডা পানির ফিল্টার বুথ', value: '১টি বুথ চালু আছে', status: 'সচল', remarks: 'নিয়মিত ফিল্টার কার্টিজ পরিবর্তন করা হয়' }
+      ]
     },
     wash_block: {
       has_wash_block: 'হ্যাঁ',
@@ -800,7 +824,21 @@ export function getStoredInstitutionData() {
         },
         sanitation: {
           ...defInfra.sanitation,
-          ...(savedInfra.sanitation || {})
+          ...(savedInfra.sanitation || {}),
+          disabled_friendly_usable: savedInfra.sanitation?.disabled_friendly_usable ?? savedInfra.sanitation?.disabled_friendly_count ?? defInfra.sanitation.disabled_friendly_usable
+        },
+        drinking_water: {
+          ...defInfra.drinking_water,
+          ...(savedInfra.drinking_water || {
+            deep_tubewell: savedInfra.sanitation?.water_deep_tubewell ?? defInfra.drinking_water.deep_tubewell,
+            shallow_tubewell: savedInfra.sanitation?.water_shallow_tubewell ?? defInfra.drinking_water.shallow_tubewell,
+            active_taps: savedInfra.sanitation?.water_active_taps ?? defInfra.drinking_water.active_taps,
+            water_source: savedInfra.sanitation?.water_source || defInfra.drinking_water.water_source,
+            arsenic_status: savedInfra.sanitation?.arsenic_free || defInfra.drinking_water.arsenic_status
+          }),
+          custom_options: Array.isArray(savedInfra.drinking_water?.custom_options)
+            ? savedInfra.drinking_water.custom_options
+            : JSON.parse(JSON.stringify(defInfra.drinking_water.custom_options))
         },
         wash_block: {
           ...defInfra.wash_block,

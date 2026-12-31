@@ -28,6 +28,7 @@ const escHtml = (str) => String(str ?? '')
 const INFRA_TABS = [
   { key: 'land', label: 'ভূমি', icon: '🗺️' },
   { key: 'sanitation', label: 'স্যানিটেশন/শৌচাগার', icon: '🚿' },
+  { key: 'drinking_water', label: 'পানীয় জল', icon: '🚰' },
   { key: 'wash_block', label: 'ওয়াশ ব্লক', icon: '🧼' },
   { key: 'others', label: 'অন্যান্য', icon: '⚡' }
 ];
@@ -199,19 +200,52 @@ function computeLandTotals(land = {}) {
   };
 }
 
+const SANITATION_CATEGORIES = [
+  { key: 'student_boys', label: 'ছাত্রদের শৌচাগার', totalKey: 'student_boys_total', usableKey: 'student_boys_usable', tapKey: 'student_boys_tap', soapKey: 'student_boys_soap', tissueKey: 'student_boys_tissue', defTap: 'হ্যাঁ', defSoap: 'হ্যাঁ', defTissue: 'না' },
+  { key: 'student_girls', label: 'ছাত্রীদের পৃথক শৌচাগার', totalKey: 'student_girls_total', usableKey: 'student_girls_usable', tapKey: 'student_girls_tap', soapKey: 'student_girls_soap', tissueKey: 'student_girls_tissue', defTap: 'হ্যাঁ', defSoap: 'হ্যাঁ', defTissue: 'হ্যাঁ' },
+  { key: 'teacher_male', label: 'পুরুষ শিক্ষক শৌচাগার', totalKey: 'teacher_male_total', usableKey: 'teacher_male_usable', tapKey: 'teacher_male_tap', soapKey: 'teacher_male_soap', tissueKey: 'teacher_male_tissue', defTap: 'হ্যাঁ', defSoap: 'হ্যাঁ', defTissue: 'হ্যাঁ' },
+  { key: 'teacher_female', label: 'মহিলা শিক্ষিকা শৌচাগার', totalKey: 'teacher_female_total', usableKey: 'teacher_female_usable', tapKey: 'teacher_female_tap', soapKey: 'teacher_female_soap', tissueKey: 'teacher_female_tissue', defTap: 'হ্যাঁ', defSoap: 'হ্যাঁ', defTissue: 'হ্যাঁ' },
+  { key: 'disabled_friendly', label: 'বিশেষ চাহিদাসম্পন্ন (প্রতিবন্ধী বান্ধব)', totalKey: 'disabled_friendly_count', usableKey: 'disabled_friendly_usable', tapKey: 'disabled_friendly_tap', soapKey: 'disabled_friendly_soap', tissueKey: 'disabled_friendly_tissue', defTap: 'হ্যাঁ', defSoap: 'হ্যাঁ', defTissue: 'হ্যাঁ' }
+];
+
+function getSanitationRows(san = {}) {
+  return SANITATION_CATEGORIES.map(c => {
+    const total = toNum(san[c.totalKey]);
+    const rawUsable = c.key === 'disabled_friendly' && san[c.usableKey] === undefined ? total : san[c.usableKey];
+    const usable = toNum(rawUsable);
+    return {
+      ...c,
+      total,
+      usable,
+      unusable: Math.max(0, total - usable),
+      hasTap: san[c.tapKey] || c.defTap,
+      hasSoap: san[c.soapKey] || c.defSoap,
+      hasTissue: san[c.tissueKey] || c.defTissue
+    };
+  });
+}
+
 function computeSanitationTotals(san = {}) {
-  const totalToilets =
-    toNum(san.student_boys_total) +
-    toNum(san.student_girls_total) +
-    toNum(san.teacher_male_total) +
-    toNum(san.teacher_female_total) +
-    toNum(san.disabled_friendly_count);
-  const totalUsable =
-    toNum(san.student_boys_usable) +
-    toNum(san.student_girls_usable) +
-    toNum(san.teacher_male_usable) +
-    toNum(san.teacher_female_usable);
-  return { totalToilets, totalUsable };
+  const rows = getSanitationRows(san);
+  const totalToilets = rows.reduce((s, r) => s + r.total, 0);
+  const totalUsable = rows.reduce((s, r) => s + r.usable, 0);
+  return { totalToilets, totalUsable, totalUnusable: Math.max(0, totalToilets - totalUsable) };
+}
+
+function resolveDrinkingWater(infra = {}) {
+  const dw = infra.drinking_water || {};
+  const san = infra.sanitation || {};
+  return {
+    deep_tubewell: dw.deep_tubewell ?? san.water_deep_tubewell ?? 0,
+    shallow_tubewell: dw.shallow_tubewell ?? san.water_shallow_tubewell ?? 0,
+    active_taps: dw.active_taps ?? san.water_active_taps ?? 0,
+    overhead_tanks: dw.overhead_tanks ?? 0,
+    water_source: dw.water_source ?? san.water_source ?? '',
+    arsenic_status: dw.arsenic_status ?? san.arsenic_free ?? '',
+    purification_method: dw.purification_method ?? '',
+    remarks: dw.remarks ?? '',
+    custom_options: Array.isArray(dw.custom_options) ? dw.custom_options : []
+  };
 }
 
 // ===========================================================================
@@ -705,7 +739,9 @@ function buildInfrastructurePrintHtml(infra) {
   const land = infra.land || {};
   const landT = computeLandTotals(land);
   const san = infra.sanitation || {};
+  const sanRows = getSanitationRows(san);
   const sanT = computeSanitationTotals(san);
+  const dw = resolveDrinkingWater(infra);
   const wb = infra.wash_block || {};
   const blocks = Array.isArray(wb.blocks) ? wb.blocks : [];
   const oth = infra.others || {};
@@ -715,8 +751,8 @@ function buildInfrastructurePrintHtml(infra) {
   return `
     <div class="kpi-row">
       <div class="kpi-box"><b>${toBnDecimal(landT.ownershipTotal)} শতাংশ</b><small>শিক্ষাপ্রতিষ্ঠানের মোট ভূমি</small></div>
-      <div class="kpi-box"><b>${toBnDecimal(landT.usageTotal)} শতাংশ (${toBn(landT.totalAcres)} একর)</b><small>ব্যবহারভিত্তিক মোট ভূমি</small></div>
       <div class="kpi-box"><b>${toBn(sanT.totalToilets)} টি (সচল ${toBn(sanT.totalUsable)})</b><small>মোট শৌচাগার</small></div>
+      <div class="kpi-box"><b>গভীর ${toBn(dw.deep_tubewell)} • অগভীর ${toBn(dw.shallow_tubewell)} • ট্যাপ ${toBn(dw.active_taps)}</b><small>নিরাপদ পানীয় জল</small></div>
       <div class="kpi-box"><b>${toBn(blocks.length)} টি</b><small>ওয়াশ ব্লক সংখ্যা</small></div>
     </div>
 
@@ -758,25 +794,56 @@ function buildInfrastructurePrintHtml(infra) {
       <tbody>${deeds.map((d, i) => `<tr><td>${toBn(i + 1)}</td><td>${escHtml(d.khatian_no)}</td><td>${escHtml(d.dag_no)}</td><td>${escHtml(d.deed_no)} (${escHtml(d.deed_date)})</td><td>${toBnDecimal(d.area_decimal)}</td><td>${escHtml(d.usage_type)} — ${escHtml(d.donor_or_source)}</td></tr>`).join('')}</tbody>
     </table>` : ''}
 
-    <div class="sec-title">২. স্যানিটেশন / শৌচাগার ও পানীয় জল</div>
+    <div class="sec-title">২. স্যানিটেশন / শৌচাগার (শৌচাগারের শ্রেণিভিত্তিক হিসাব)</div>
     <table>
-      <thead><tr><th>ক্যাটাগরি</th><th>মোট সংখ্যা</th><th>ব্যবহারযোগ্য</th><th>অন্যান্য তথ্য</th></tr></thead>
+      <thead>
+        <tr>
+          <th>ব্যবহারকারীর ধরন</th>
+          <th>মোট শৌচাগার</th>
+          <th>ব্যবহারযোগ্য (সচল)</th>
+          <th>অকেজো / মেরামত প্রয়োজন</th>
+          <th>সক্রিয় পানির ট্যাপ আছে কিনা?</th>
+          <th>সাবানের ব্যবস্থা আছে কিনা?</th>
+          <th>টিস্যু আছে কিনা?</th>
+        </tr>
+      </thead>
       <tbody>
-        <tr><td>ছাত্রদের শৌচাগার</td><td>${toBn(san.student_boys_total)}</td><td>${toBn(san.student_boys_usable)}</td><td>ধরন: ${escHtml(san.sanitation_type || '—')}</td></tr>
-        <tr><td>ছাত্রীদের পৃথক শৌচাগার</td><td>${toBn(san.student_girls_total)}</td><td>${toBn(san.student_girls_usable)}</td><td>হাইজিন ব্যবস্থা: ${escHtml(san.girls_hygiene_disposal || '—')}</td></tr>
-        <tr><td>শিক্ষক শৌচাগার (পুরুষ)</td><td>${toBn(san.teacher_male_total)}</td><td>${toBn(san.teacher_male_usable)}</td><td>—</td></tr>
-        <tr><td>শিক্ষিকা শৌচাগার (মহিলা)</td><td>${toBn(san.teacher_female_total)}</td><td>${toBn(san.teacher_female_usable)}</td><td>—</td></tr>
-        <tr><td>প্রতিবন্ধী বান্ধব শৌচাগার</td><td>${toBn(san.disabled_friendly_count)}</td><td>${toBn(san.disabled_friendly_count)}</td><td>—</td></tr>
+        ${sanRows.map(r => `<tr>
+          <td><b>${escHtml(r.label)}</b></td>
+          <td>${toBn(r.total)} টি</td>
+          <td>${toBn(r.usable)} টি</td>
+          <td>${toBn(r.unusable)} টি</td>
+          <td>${escHtml(r.hasTap)}</td>
+          <td>${escHtml(r.hasSoap)}</td>
+          <td>${escHtml(r.hasTissue)}</td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    <table>
+      <tbody>
+        <tr><th>স্যানিটেশনের ধরন</th><td>${escHtml(san.sanitation_type || '—')}</td><th>ছাত্রী হাইজিন/ডিসপোজাল</th><td>${escHtml(san.girls_hygiene_disposal || '—')}</td></tr>
+        <tr><th>ড্রেনেজ ও বর্জ্য ব্যবস্থা</th><td>${escHtml(san.drainage_system || '—')}</td><th>মন্তব্য</th><td>${escHtml(san.remarks || '—')}</td></tr>
       </tbody>
     </table>
 
-    <div class="sec-title">৩. ওয়াশ ব্লক</div>
+    <div class="sec-title">৩. পানীয় জল ব্যবস্থা</div>
+    <table>
+      <tbody>
+        <tr><th>গভীর নলকূপ সংখ্যা</th><td>${toBn(dw.deep_tubewell)} টি</td><th>অগভীর নলকূপ সংখ্যা</th><td>${toBn(dw.shallow_tubewell)} টি</td></tr>
+        <tr><th>সক্রিয় পানির ট্যাপ সংখ্যা</th><td>${toBn(dw.active_taps)} টি</td><th>ওভারহেড ট্যাংক / রিজার্ভার</th><td>${toBn(dw.overhead_tanks)} টি</td></tr>
+        <tr><th>পানীয় জলের উৎস</th><td>${escHtml(dw.water_source || '—')}</td><th>আর্সেনিক পরীক্ষা অবস্থা</th><td>${escHtml(dw.arsenic_status || '—')}</td></tr>
+        <tr><th>পানি বিশুদ্ধকরণ ব্যবস্থা</th><td>${escHtml(dw.purification_method || '—')}</td><th>মন্তব্য</th><td>${escHtml(dw.remarks || '—')}</td></tr>
+        ${dw.custom_options.map(o => `<tr><th>${escHtml(o.title)}</th><td colspan="3"><b>[${escHtml(o.status || 'সচল')}]</b> ${escHtml(o.value || '')}${o.remarks ? ` — ${escHtml(o.remarks)}` : ''}</td></tr>`).join('')}
+      </tbody>
+    </table>
+
+    <div class="sec-title">৪. ওয়াশ ব্লক</div>
     <table>
       <thead><tr><th>ক্রম</th><th>ওয়াশ ব্লকের নাম</th><th>ব্যবহারকারী</th><th>সাল ও সংস্থা</th><th>টয়লেট ও ট্যাপ</th><th>প্রতিবন্ধী ও MHM</th><th>অবস্থা</th></tr></thead>
       <tbody>${blocks.map((b, i) => `<tr><td>${toBn(i + 1)}</td><td><b>${escHtml(b.name)}</b></td><td>${escHtml(b.category)}</td><td>${escHtml(b.built_year)} • ${escHtml(b.agency)}</td><td>${toBn(b.toilet_units)}টি • ${toBn(b.basin_taps)}টি</td><td>${escHtml(b.disabled_friendly)} • ${escHtml(b.mhm_facility)}</td><td>${escHtml(b.condition)}</td></tr>`).join('') || '<tr><td colspan="7" style="text-align:center;">কোনো ওয়াশ ব্লক নেই</td></tr>'}</tbody>
     </table>
 
-    <div class="sec-title">৪. অন্যান্য অবকাঠামোগত সুযোগ-সুবিধা</div>
+    <div class="sec-title">৫. অন্যান্য অবকাঠামোগত সুযোগ-সুবিধা</div>
     <table>
       <tbody>
         <tr><th>বিদ্যুৎ সংযোগ</th><td>${escHtml(oth.electricity || '—')}</td><th>ইন্টারনেট সংযোগ</th><td>${escHtml(oth.internet || '—')}</td></tr>
@@ -796,7 +863,9 @@ export function InfrastructurePublicView({ data }) {
   const land = infra.land || {};
   const landT = computeLandTotals(land);
   const san = infra.sanitation || {};
+  const sanRows = getSanitationRows(san);
   const sanT = computeSanitationTotals(san);
+  const dw = resolveDrinkingWater(infra);
   const wb = infra.wash_block || {};
   const blocks = Array.isArray(wb.blocks) ? wb.blocks : [];
   const oth = infra.others || {};
@@ -807,7 +876,7 @@ export function InfrastructurePublicView({ data }) {
         <span>🏗️ বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা</span>
         <button
           type="button"
-          onClick={() => printEmisPadReport('বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা প্রতিবেদন', 'ভূমি, স্যানিটেশন, ওয়াশ ব্লক ও অন্যান্য সুযোগ-সুবিধা', buildInfrastructurePrintHtml(infra), false)}
+          onClick={() => printEmisPadReport('বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা প্রতিবেদন', 'ভূমি, স্যানিটেশন/শৌচাগার, পানীয় জল, ওয়াশ ব্লক ও অন্যান্য সুযোগ-সুবিধা', buildInfrastructurePrintHtml(infra), false)}
           style={{ background: '#ffffff', color: '#065f46', border: '1.5px solid #047857', borderRadius: '6px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
         >
           🖨️ বিদ্যালয়ের প্যাডে প্রিন্ট / PDF
@@ -817,8 +886,8 @@ export function InfrastructurePublicView({ data }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginBottom: '14px' }}>
         <StatCard label="শিক্ষাপ্রতিষ্ঠানের মোট ভূমি" value={`${toBnDecimal(landT.ownershipTotal)} শতাংশ (${toBn((landT.ownershipTotal / 100).toFixed(2))} একর)`} />
         <StatCard label="মোট শৌচাগার" value={`${toBn(sanT.totalToilets)} টি (সচল ${toBn(sanT.totalUsable)} টি)`} accent="#0284c7" bg="#f0f9ff" border="#bae6fd" />
+        <StatCard label="পানীয় জল (নলকূপ ও ট্যাপ)" value={`নলকূপ ${toBn(toNum(dw.deep_tubewell) + toNum(dw.shallow_tubewell))}টি • ট্যাপ ${toBn(dw.active_taps)}টি`} accent="#0d9488" bg="#f0fdfa" border="#99f6e4" />
         <StatCard label="ওয়াশ ব্লক" value={`${toBn(blocks.length)} টি`} accent="#7c3aed" bg="#f5f3ff" border="#ddd6fe" />
-        <StatCard label="সিসিটিভি ও নিরাপত্তা" value={`${toBn(oth.cctv_cameras || 0)} টি ক্যামেরা`} accent="#b45309" bg="#fffbeb" border="#fde68a" />
       </div>
 
       <SubTabBar tabs={INFRA_TABS} activeKey={tab} onSelect={setTab} />
@@ -891,24 +960,77 @@ export function InfrastructurePublicView({ data }) {
           <div style={{ overflowX: 'auto', background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
             <h4 style={{ margin: '0 0 10px', color: '#065f46', fontSize: '14px' }}>🚿 শৌচাগারের শ্রেণিভিত্তিক হিসাব</h4>
             <table style={tableStyle}>
-              <thead><tr><th style={thStyle}>ব্যবহারকারীর ধরন</th><th style={thStyle}>মোট শৌচাগার</th><th style={thStyle}>ব্যবহারযোগ্য (সচল)</th><th style={thStyle}>অকেজো / মেরামত প্রয়োজন</th></tr></thead>
+              <thead>
+                <tr>
+                  <th style={thStyle}>ব্যবহারকারীর ধরন</th>
+                  <th style={thStyle}>মোট শৌচাগার</th>
+                  <th style={thStyle}>ব্যবহারযোগ্য (সচল)</th>
+                  <th style={thStyle}>অকেজো / মেরামত প্রয়োজন</th>
+                  <th style={thStyle}>সক্রিয় পানির ট্যাপ আছে কিনা?</th>
+                  <th style={thStyle}>সাবানের ব্যবস্থা আছে কিনা?</th>
+                  <th style={thStyle}>টিস্যু আছে কিনা?</th>
+                </tr>
+              </thead>
               <tbody>
-                <tr><td style={tdStyle}><b>ছাত্রদের শৌচাগার</b></td><td style={tdStyle}>{toBn(san.student_boys_total)} টি</td><td style={tdStyle}>{toBn(san.student_boys_usable)} টি</td><td style={tdStyle}>{toBn(Math.max(0, toNum(san.student_boys_total) - toNum(san.student_boys_usable)))} টি</td></tr>
-                <tr><td style={tdStyle}><b>ছাত্রীদের পৃথক শৌচাগার</b></td><td style={tdStyle}>{toBn(san.student_girls_total)} টি</td><td style={tdStyle}>{toBn(san.student_girls_usable)} টি</td><td style={tdStyle}>{toBn(Math.max(0, toNum(san.student_girls_total) - toNum(san.student_girls_usable)))} টি</td></tr>
-                <tr><td style={tdStyle}><b>পুরুষ শিক্ষক শৌচাগার</b></td><td style={tdStyle}>{toBn(san.teacher_male_total)} টি</td><td style={tdStyle}>{toBn(san.teacher_male_usable)} টি</td><td style={tdStyle}>{toBn(Math.max(0, toNum(san.teacher_male_total) - toNum(san.teacher_male_usable)))} টি</td></tr>
-                <tr><td style={tdStyle}><b>মহিলা শিক্ষিকা শৌচাগার</b></td><td style={tdStyle}>{toBn(san.teacher_female_total)} টি</td><td style={tdStyle}>{toBn(san.teacher_female_usable)} টি</td><td style={tdStyle}>{toBn(Math.max(0, toNum(san.teacher_female_total) - toNum(san.teacher_female_usable)))} টি</td></tr>
-                <tr><td style={tdStyle}><b>বিশেষ চাহিদাসম্পন্ন (প্রতিবন্ধী বান্ধব)</b></td><td style={tdStyle}>{toBn(san.disabled_friendly_count)} টি</td><td style={tdStyle}>{toBn(san.disabled_friendly_count)} টি</td><td style={tdStyle}>০ টি</td></tr>
+                {sanRows.map(r => (
+                  <tr key={r.key}>
+                    <td style={tdStyle}><b>{r.label}</b></td>
+                    <td style={tdStyle}>{toBn(r.total)} টি</td>
+                    <td style={tdStyle}>{toBn(r.usable)} টি</td>
+                    <td style={tdStyle}>{toBn(r.unusable)} টি</td>
+                    <td style={tdStyle}>{r.hasTap}</td>
+                    <td style={tdStyle}>{r.hasSoap}</td>
+                    <td style={tdStyle}>{r.hasTissue}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
           <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '10px', fontSize: '13px' }}>
             <div><b>স্যানিটেশনের ধরন:</b> {san.sanitation_type || '—'}</div>
             <div><b>ছাত্রী হাইজিন/ডিসপোজাল:</b> {san.girls_hygiene_disposal || '—'}</div>
-            <div><b>নিরাপদ পানীয় জলের উৎস:</b> {san.water_source || '—'}</div>
-            <div><b>নলকূপ ও ট্যাপ:</b> গভীর {toBn(san.water_deep_tubewell)}টি, অগভীর {toBn(san.water_shallow_tubewell)}টি, ট্যাপ {toBn(san.water_active_taps)}টি</div>
-            <div><b>আর্সেনিক পরীক্ষা:</b> {san.arsenic_free || '—'}</div>
             <div><b>ড্রেনেজ ও বর্জ্য ব্যবস্থা:</b> {san.drainage_system || '—'}</div>
+            <div><b>মন্তব্য:</b> {san.remarks || '—'}</div>
           </div>
+        </div>
+      )}
+
+      {tab === 'drinking_water' && (
+        <div style={{ display: 'grid', gap: '14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '10px' }}>
+            <StatCard label="গভীর নলকূপ সংখ্যা" value={`${toBn(dw.deep_tubewell)} টি`} />
+            <StatCard label="অগভীর নলকূপ সংখ্যা" value={`${toBn(dw.shallow_tubewell)} টি`} accent="#0284c7" bg="#f0f9ff" border="#bae6fd" />
+            <StatCard label="সক্রিয় পানির ট্যাপ সংখ্যা" value={`${toBn(dw.active_taps)} টি`} accent="#0d9488" bg="#f0fdfa" border="#99f6e4" />
+            <StatCard label="ওভারহেড ট্যাংক" value={`${toBn(dw.overhead_tanks)} টি`} accent="#7c3aed" bg="#f5f3ff" border="#ddd6fe" />
+          </div>
+          <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={sectionHeadingStyle}>🚰 পানীয় জলের বিস্তারিত বিবরণ</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '10px', fontSize: '13px' }}>
+              <div style={{ background: '#f8fafc', padding: '8px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><b>পানীয় জলের উৎস:</b> {dw.water_source || '—'}</div>
+              <div style={{ background: '#f8fafc', padding: '8px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><b>আর্সেনিক পরীক্ষা অবস্থা:</b> {dw.arsenic_status || '—'}</div>
+              <div style={{ background: '#f8fafc', padding: '8px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><b>পানি বিশুদ্ধকরণ ব্যবস্থা:</b> {dw.purification_method || '—'}</div>
+              <div style={{ background: '#f8fafc', padding: '8px 12px', borderRadius: '6px', border: '1px solid #e2e8f0' }}><b>মন্তব্য:</b> {dw.remarks || '—'}</div>
+            </div>
+          </div>
+          {dw.custom_options.length > 0 && (
+            <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1', overflowX: 'auto' }}>
+              <h4 style={{ margin: '0 0 10px', color: '#065f46', fontSize: '14px' }}>📋 পানীয় জলের অতিরিক্ত তথ্য ও সুবিধাসমূহ</h4>
+              <table style={tableStyle}>
+                <thead><tr><th style={thStyle}>ক্রম</th><th style={thStyle}>অপশন / তথ্যের নাম</th><th style={thStyle}>বিবরণ / পরিমাণ</th><th style={thStyle}>অবস্থা</th><th style={thStyle}>মন্তব্য</th></tr></thead>
+                <tbody>
+                  {dw.custom_options.map((opt, idx) => (
+                    <tr key={opt.id || idx}>
+                      <td style={tdStyle}>{toBn(idx + 1)}</td>
+                      <td style={tdStyle}><b>{opt.title}</b></td>
+                      <td style={tdStyle}>{opt.value || '—'}</td>
+                      <td style={tdStyle}><span style={{ background: '#dcfce7', color: '#166534', padding: '2px 8px', borderRadius: '99px', fontSize: '11.5px', fontWeight: 700 }}>{opt.status || 'সচল'}</span></td>
+                      <td style={tdStyle}>{opt.remarks || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -1129,13 +1251,33 @@ export function InfrastructureAdminSection({ data, onChange, onSave, onReset, on
   const land = infra.land || {};
   const landT = computeLandTotals(land);
   const san = infra.sanitation || {};
+  const sanRows = getSanitationRows(san);
   const sanT = computeSanitationTotals(san);
+  const dw = resolveDrinkingWater(infra);
   const wb = infra.wash_block || {};
   const blocks = Array.isArray(wb.blocks) ? wb.blocks : [];
   const oth = infra.others || {};
 
   const updateSection = (subKey, patch) => {
-    onChange({ ...infra, [subKey]: { ...(infra[subKey] || {}), ...patch } });
+    const base = subKey === 'drinking_water' ? dw : (infra[subKey] || {});
+    onChange({ ...infra, [subKey]: { ...base, ...patch } });
+  };
+
+  // Drinking water custom option CRUD
+  const [dwDraft, setDwDraft] = useState({ title: '', value: '', status: 'সচল', remarks: '' });
+  const [editingDwId, setEditingDwId] = useState(null);
+  const saveDwOption = () => {
+    if (!dwDraft.title.trim()) return;
+    const list = [...(dw.custom_options || [])];
+    if (editingDwId) {
+      const idx = list.findIndex(x => x.id === editingDwId);
+      if (idx >= 0) list[idx] = { ...dwDraft, id: editingDwId };
+    } else {
+      list.push({ ...dwDraft, id: 'dw-' + Date.now() });
+    }
+    updateSection('drinking_water', { custom_options: list });
+    setDwDraft({ title: '', value: '', status: 'সচল', remarks: '' });
+    setEditingDwId(null);
   };
 
   // Deed CRUD
@@ -1190,18 +1332,36 @@ export function InfrastructureAdminSection({ data, onChange, onSave, onReset, on
     setEditingFacId(null);
   };
 
+  const handleSaveInfra = () => {
+    let nextInfra = infra;
+    if (tab === 'drinking_water' && dwDraft.title.trim()) {
+      const list = [...(dw.custom_options || [])];
+      if (editingDwId) {
+        const idx = list.findIndex(x => x.id === editingDwId);
+        if (idx >= 0) list[idx] = { ...dwDraft, id: editingDwId };
+      } else {
+        list.push({ ...dwDraft, id: 'dw-' + Date.now() });
+      }
+      nextInfra = { ...infra, drinking_water: { ...dw, custom_options: list } };
+      onChange(nextInfra);
+      setDwDraft({ title: '', value: '', status: 'সচল', remarks: '' });
+      setEditingDwId(null);
+    }
+    onSave(nextInfra);
+  };
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
         <div>
           <h3 style={{ margin: 0, color: '#065f46', fontSize: '17px' }}>🏗️ বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা</h3>
-          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>ভূমি, স্যানিটেশন/শৌচাগার, ওয়াশ ব্লক ও অন্যান্য অবকাঠামোগত তথ্য</p>
+          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>ভূমি, স্যানিটেশন/শৌচাগার, পানীয় জল, ওয়াশ ব্লক ও অন্যান্য অবকাঠামোগত তথ্য</p>
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          <button type="button" className="btn mini" onClick={() => printEmisPadReport('বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা প্রতিবেদন', 'ভূমি, স্যানিটেশন, ওয়াশ ব্লক ও অন্যান্য সুযোগ-সুবিধা', buildInfrastructurePrintHtml(infra), false)} style={{ background: '#0f172a', color: '#fff' }}>🖨️ প্যাডে প্রিন্ট</button>
+          <button type="button" className="btn mini" onClick={() => printEmisPadReport('বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা প্রতিবেদন', 'ভূমি, স্যানিটেশন/শৌচাগার, পানীয় জল, ওয়াশ ব্লক ও অন্যান্য সুযোগ-সুবিধা', buildInfrastructurePrintHtml(infra), false)} style={{ background: '#0f172a', color: '#fff' }}>🖨️ প্যাডে প্রিন্ট</button>
           <button type="button" className="btn mini" onClick={onPreview} style={{ background: '#0284c7', color: '#fff' }}>👁️ প্রিভিউ</button>
           <button type="button" className="btn mini" onClick={onReset} style={{ background: '#f1f5f9', color: '#475569' }}>🔄 রিসেট</button>
-          <button type="button" className="btn mini" onClick={() => onSave(infra)} style={{ background: '#059669', color: '#fff', fontWeight: 700 }}>💾 সংরক্ষণ</button>
+          <button type="button" className="btn mini" onClick={handleSaveInfra} style={{ background: '#059669', color: '#fff', fontWeight: 700 }}>💾 সংরক্ষণ</button>
         </div>
       </div>
 
@@ -1289,31 +1449,143 @@ export function InfrastructureAdminSection({ data, onChange, onSave, onReset, on
       )}
 
       {tab === 'sanitation' && (
-        <div style={{ display: 'grid', gap: '12px' }}>
+        <div style={{ display: 'grid', gap: '14px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '10px' }}>
             <StatCard label="মোট শৌচাগার" value={`${toBn(sanT.totalToilets)} টি`} />
             <StatCard label="ব্যবহারযোগ্য (সচল)" value={`${toBn(sanT.totalUsable)} টি`} accent="#0284c7" bg="#f0f9ff" border="#bae6fd" />
-            <StatCard label="গভীর ও অগভীর নলকূপ" value={`${toBn(toNum(san.water_deep_tubewell) + toNum(san.water_shallow_tubewell))} টি`} accent="#7c3aed" bg="#f5f3ff" border="#ddd6fe" />
+            <StatCard label="অকেজো / মেরামত প্রয়োজন" value={`${toBn(sanT.totalUnusable)} টি`} accent={sanT.totalUnusable > 0 ? '#dc2626' : '#047857'} bg="#f8fafc" border="#cbd5e1" />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '10px' }}>
-            <div><label style={labelStyle}>ছাত্র শৌচাগার (মোট):</label><input type="number" style={inputStyle} value={san.student_boys_total ?? 0} onChange={e => updateSection('sanitation', { student_boys_total: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>ছাত্র শৌচাগার (ব্যবহারযোগ্য):</label><input type="number" style={inputStyle} value={san.student_boys_usable ?? 0} onChange={e => updateSection('sanitation', { student_boys_usable: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>ছাত্রী শৌচাগার (মোট):</label><input type="number" style={inputStyle} value={san.student_girls_total ?? 0} onChange={e => updateSection('sanitation', { student_girls_total: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>ছাত্রী শৌচাগার (ব্যবহারযোগ্য):</label><input type="number" style={inputStyle} value={san.student_girls_usable ?? 0} onChange={e => updateSection('sanitation', { student_girls_usable: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>পুরুষ শিক্ষক শৌচাগার (মোট):</label><input type="number" style={inputStyle} value={san.teacher_male_total ?? 0} onChange={e => updateSection('sanitation', { teacher_male_total: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>পুরুষ শিক্ষক (ব্যবহারযোগ্য):</label><input type="number" style={inputStyle} value={san.teacher_male_usable ?? 0} onChange={e => updateSection('sanitation', { teacher_male_usable: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>মহিলা শিক্ষিকা (মোট):</label><input type="number" style={inputStyle} value={san.teacher_female_total ?? 0} onChange={e => updateSection('sanitation', { teacher_female_total: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>মহিলা শিক্ষিকা (ব্যবহারযোগ্য):</label><input type="number" style={inputStyle} value={san.teacher_female_usable ?? 0} onChange={e => updateSection('sanitation', { teacher_female_usable: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>প্রতিবন্ধী বান্ধব শৌচাগার:</label><input type="number" style={inputStyle} value={san.disabled_friendly_count ?? 0} onChange={e => updateSection('sanitation', { disabled_friendly_count: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>গভীর নলকূপ সংখ্যা:</label><input type="number" style={inputStyle} value={san.water_deep_tubewell ?? 0} onChange={e => updateSection('sanitation', { water_deep_tubewell: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>অগভীর নলকূপ সংখ্যা:</label><input type="number" style={inputStyle} value={san.water_shallow_tubewell ?? 0} onChange={e => updateSection('sanitation', { water_shallow_tubewell: Number(e.target.value) })} /></div>
-            <div><label style={labelStyle}>সক্রিয় পানির ট্যাপ:</label><input type="number" style={inputStyle} value={san.water_active_taps ?? 0} onChange={e => updateSection('sanitation', { water_active_taps: Number(e.target.value) })} /></div>
+
+          <div style={{ overflowX: 'auto', background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={sectionHeadingStyle}>🚿 শৌচাগারের শ্রেণিভিত্তিক হিসাব ও সুবিধা (সরাসরি এডিট করুন)</h4>
+            <table style={tableStyle}>
+              <thead>
+                <tr>
+                  <th style={thStyle}>ব্যবহারকারীর ধরন</th>
+                  <th style={thStyle}>মোট শৌচাগার</th>
+                  <th style={thStyle}>ব্যবহারযোগ্য (সচল)</th>
+                  <th style={thStyle}>অকেজো / মেরামত প্রয়োজন</th>
+                  <th style={thStyle}>সক্রিয় পানির ট্যাপ আছে কিনা?</th>
+                  <th style={thStyle}>সাবানের ব্যবস্থা আছে কিনা?</th>
+                  <th style={thStyle}>টিস্যু আছে কিনা?</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sanRows.map(r => (
+                  <tr key={r.key}>
+                    <td style={tdStyle}><b>{r.label}</b></td>
+                    <td style={tdStyle}>
+                      <input type="number" min="0" style={{ ...inputStyle, width: '78px' }} value={r.total} onChange={e => updateSection('sanitation', { [r.totalKey]: Number(e.target.value) })} />
+                    </td>
+                    <td style={tdStyle}>
+                      <input type="number" min="0" style={{ ...inputStyle, width: '78px' }} value={r.usable} onChange={e => updateSection('sanitation', { [r.usableKey]: Number(e.target.value) })} />
+                    </td>
+                    <td style={tdStyle}><b>{toBn(r.unusable)} টি</b></td>
+                    <td style={tdStyle}>
+                      <select style={{ ...inputStyle, width: '82px' }} value={r.hasTap} onChange={e => updateSection('sanitation', { [r.tapKey]: e.target.value })}>
+                        <option value="হ্যাঁ">হ্যাঁ</option><option value="না">না</option>
+                      </select>
+                    </td>
+                    <td style={tdStyle}>
+                      <select style={{ ...inputStyle, width: '82px' }} value={r.hasSoap} onChange={e => updateSection('sanitation', { [r.soapKey]: e.target.value })}>
+                        <option value="হ্যাঁ">হ্যাঁ</option><option value="না">না</option>
+                      </select>
+                    </td>
+                    <td style={tdStyle}>
+                      <select style={{ ...inputStyle, width: '82px' }} value={r.hasTissue} onChange={e => updateSection('sanitation', { [r.tissueKey]: e.target.value })}>
+                        <option value="হ্যাঁ">হ্যাঁ</option><option value="না">না</option>
+                      </select>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
             <div><label style={labelStyle}>স্যানিটেশনের ধরন:</label><input style={inputStyle} value={san.sanitation_type || ''} onChange={e => updateSection('sanitation', { sanitation_type: e.target.value })} /></div>
             <div><label style={labelStyle}>ছাত্রীদের হাইজিন/বিন ব্যবস্থা:</label><input style={inputStyle} value={san.girls_hygiene_disposal || ''} onChange={e => updateSection('sanitation', { girls_hygiene_disposal: e.target.value })} /></div>
-            <div><label style={labelStyle}>পানীয় জলের উৎস:</label><input style={inputStyle} value={san.water_source || ''} onChange={e => updateSection('sanitation', { water_source: e.target.value })} /></div>
-            <div><label style={labelStyle}>আর্সেনিক পরীক্ষা অবস্থা:</label><input style={inputStyle} value={san.arsenic_free || ''} onChange={e => updateSection('sanitation', { arsenic_free: e.target.value })} /></div>
             <div><label style={labelStyle}>ড্রেনেজ ও বর্জ্য ব্যবস্থা:</label><input style={inputStyle} value={san.drainage_system || ''} onChange={e => updateSection('sanitation', { drainage_system: e.target.value })} /></div>
             <div><label style={labelStyle}>মন্তব্য:</label><input style={inputStyle} value={san.remarks || ''} onChange={e => updateSection('sanitation', { remarks: e.target.value })} /></div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'drinking_water' && (
+        <div style={{ display: 'grid', gap: '14px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '10px' }}>
+            <StatCard label="গভীর নলকূপ সংখ্যা" value={`${toBn(dw.deep_tubewell)} টি`} />
+            <StatCard label="অগভীর নলকূপ সংখ্যা" value={`${toBn(dw.shallow_tubewell)} টি`} accent="#0284c7" bg="#f0f9ff" border="#bae6fd" />
+            <StatCard label="সক্রিয় পানির ট্যাপ সংখ্যা" value={`${toBn(dw.active_taps)} টি`} accent="#0d9488" bg="#f0fdfa" border="#99f6e4" />
+            <StatCard label="অতিরিক্ত অপশন" value={`${toBn(dw.custom_options.length)} টি`} accent="#7c3aed" bg="#f5f3ff" border="#ddd6fe" />
+          </div>
+
+          <div style={{ background: '#ffffff', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={sectionHeadingStyle}>🚰 পানীয় জলের মূল তথ্যাবলি</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+              <div><label style={labelStyle}>গভীর নলকূপ সংখ্যা:</label><input type="number" min="0" style={inputStyle} value={dw.deep_tubewell ?? 0} onChange={e => updateSection('drinking_water', { deep_tubewell: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>অগভীর নলকূপ সংখ্যা:</label><input type="number" min="0" style={inputStyle} value={dw.shallow_tubewell ?? 0} onChange={e => updateSection('drinking_water', { shallow_tubewell: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>সক্রিয় পানির ট্যাপ সংখ্যা:</label><input type="number" min="0" style={inputStyle} value={dw.active_taps ?? 0} onChange={e => updateSection('drinking_water', { active_taps: Number(e.target.value) })} /></div>
+              <div><label style={labelStyle}>ওভারহেড ট্যাংক / রিজার্ভার সংখ্যা:</label><input type="number" min="0" style={inputStyle} value={dw.overhead_tanks ?? 0} onChange={e => updateSection('drinking_water', { overhead_tanks: Number(e.target.value) })} /></div>
+              <div>
+                <label style={labelStyle}>পানীয় জলের উৎস:</label>
+                <input list="dl-dw-source" style={inputStyle} value={dw.water_source || ''} onChange={e => updateSection('drinking_water', { water_source: e.target.value })} placeholder="যেমন: গভীর নলকূপ + সাব-মার্সিবল পাম্প" />
+                <datalist id="dl-dw-source">
+                  <option value="গভীর নলকূপ + সাব-মার্সিবল পাম্প ও ওভারহেড ট্যাংক" />
+                  <option value="গভীর নলকূপ" />
+                  <option value="অগভীর নলকূপ" />
+                  <option value="পৌর / সরকারি সাপ্লাই পানি" />
+                  <option value="বৃষ্টির পানি সংরক্ষণ ও ফিল্টার" />
+                </datalist>
+              </div>
+              <div>
+                <label style={labelStyle}>আর্সেনিক পরীক্ষা অবস্থা:</label>
+                <input list="dl-dw-arsenic" style={inputStyle} value={dw.arsenic_status || ''} onChange={e => updateSection('drinking_water', { arsenic_status: e.target.value })} placeholder="যেমন: আর্সেনিকমুক্ত (পরীক্ষিত ও নিরাপদ)" />
+                <datalist id="dl-dw-arsenic">
+                  <option value="হ্যাঁ (আর্সেনিকমুক্ত — পরীক্ষিত ও সম্পূর্ণ নিরাপদ)" />
+                  <option value="পরীক্ষা চলমান / অপেক্ষমাণ" />
+                  <option value="আর্সেনিকযুক্ত — বিকল্প ফিল্টার ব্যবহৃত" />
+                </datalist>
+              </div>
+              <div><label style={labelStyle}>পানি বিশুদ্ধকরণ / ফিল্টারিং ব্যবস্থা:</label><input style={inputStyle} value={dw.purification_method || ''} onChange={e => updateSection('drinking_water', { purification_method: e.target.value })} /></div>
+              <div><label style={labelStyle}>মন্তব্য:</label><input style={inputStyle} value={dw.remarks || ''} onChange={e => updateSection('drinking_water', { remarks: e.target.value })} /></div>
+            </div>
+          </div>
+
+          <div style={{ background: '#f8fafc', padding: '14px', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+            <h4 style={{ margin: '0 0 8px', color: '#065f46', fontSize: '13.5px' }}>➕ নতুন পানীয় জলের অপশন / তথ্য যুক্ত করুন:</h4>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 140px 1.2fr auto', gap: '8px', marginBottom: '10px' }}>
+              <input placeholder="অপশন / তথ্যের নাম (যেমন: পানির ফিল্টার)" style={inputStyle} value={dwDraft.title} onChange={e => setDwDraft({ ...dwDraft, title: e.target.value })} />
+              <input placeholder="মান / পরিমাণ / বিবরণ" style={inputStyle} value={dwDraft.value} onChange={e => setDwDraft({ ...dwDraft, value: e.target.value })} />
+              <select style={inputStyle} value={dwDraft.status} onChange={e => setDwDraft({ ...dwDraft, status: e.target.value })}>
+                <option value="সচল">সচল</option><option value="পরীক্ষিত">পরীক্ষিত</option><option value="মেরামত প্রয়োজন">মেরামত প্রয়োজন</option><option value="পরিকল্পনাধীন">পরিকল্পনাধীন</option>
+              </select>
+              <input placeholder="মন্তব্য (ঐচ্ছিক)" style={inputStyle} value={dwDraft.remarks} onChange={e => setDwDraft({ ...dwDraft, remarks: e.target.value })} />
+              <button type="button" onClick={saveDwOption} style={{ background: '#047857', color: '#fff', border: 'none', borderRadius: '6px', padding: '7px 14px', fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                {editingDwId ? '✓ আপডেট করুন' : '+ নতুন অপশন যোগ'}
+              </button>
+            </div>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={tableStyle}>
+                <thead><tr><th style={thStyle}>ক্রম</th><th style={thStyle}>অপশন / তথ্যের নাম</th><th style={thStyle}>মান / বিবরণ</th><th style={thStyle}>অবস্থা</th><th style={thStyle}>মন্তব্য</th><th style={thStyle}>অ্যাকশন</th></tr></thead>
+                <tbody>
+                  {dw.custom_options.map((opt, idx) => (
+                    <tr key={opt.id || idx}>
+                      <td style={tdStyle}>{toBn(idx + 1)}</td>
+                      <td style={tdStyle}><b>{opt.title}</b></td>
+                      <td style={tdStyle}>{opt.value || '—'}</td>
+                      <td style={tdStyle}>{opt.status || 'সচল'}</td>
+                      <td style={tdStyle}>{opt.remarks || '—'}</td>
+                      <td style={tdStyle} >
+                        <button type="button" className="btn mini" onClick={() => { setDwDraft({ ...opt }); setEditingDwId(opt.id); }} style={{ marginRight: '4px' }}>✏️</button>
+                        <button type="button" className="btn mini" onClick={() => updateSection('drinking_water', { custom_options: dw.custom_options.filter(x => x.id !== opt.id) })} style={{ background: '#fee2e2', color: '#b91c1c' }}>🗑️</button>
+                      </td>
+                    </tr>
+                  ))}
+                  {!dw.custom_options.length && <tr><td colSpan={6} style={{ ...tdStyle, textAlign: 'center', color: '#64748b' }}>এখনও কোনো অতিরিক্ত পানীয় জলের অপশন যুক্ত হয়নি</td></tr>}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
