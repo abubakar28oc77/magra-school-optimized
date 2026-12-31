@@ -80,19 +80,17 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
     const map = {
       about: 'বিদ্যালয় পরিচিতি',
       history: 'বিদ্যালয়ের ইতিহাস',
+      infrastructure: 'বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা',
+      building_details: 'ভবনের বিস্তারিত তথ্য',
       committee: 'পরিচালনা পর্ষদ',
       donors: 'বিদ্যালয়ের দাতা সদস্য',
       regulations: 'বিধি বিধান',
       code_of_conduct: 'আচরন বিধি',
       master_plan: 'মুখ্য পরিকল্পনা',
-      infrastructure: 'বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা',
-      building_details: 'ভবনের বিস্তারিত তথ্য',
       library: 'গ্রন্থাগার/লাইব্রেরী',
       curriculum: 'পাঠ্যক্রম',
       syllabus: 'পাঠ্যতালিকা',
-      publications: 'প্রকাশনা',
-      hostel: 'ছাত্রাবাস',
-      transport: 'পরিবহণ সুবিধা'
+      publications: 'প্রকাশনা'
     };
     return map[key] || 'প্রাতিষ্ঠানিক তথ্য';
   };
@@ -100,19 +98,17 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
   const navKeyMap = {
     about: 'public.nav.institution.about',
     history: 'public.nav.institution.history',
+    infrastructure: 'public.nav.institution.infrastructure',
+    building_details: 'public.nav.institution.building_details',
     committee: 'public.nav.institution.committee',
     donors: 'public.nav.institution.donors',
     regulations: 'public.nav.institution.regulations',
     code_of_conduct: 'public.nav.institution.code_of_conduct',
     master_plan: 'public.nav.institution.master_plan',
-    infrastructure: 'public.nav.institution.infrastructure',
-    building_details: 'public.nav.institution.building_details',
     library: 'public.nav.institution.library',
     curriculum: 'public.nav.institution.curriculum',
     syllabus: 'public.nav.institution.syllabus',
-    publications: 'public.nav.institution.publications',
-    hostel: 'public.nav.institution.hostel',
-    transport: 'public.nav.institution.transport'
+    publications: 'public.nav.institution.publications'
   };
 
   const openLivePreview = (tabKey) => {
@@ -122,23 +118,21 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
     });
   };
 
-  // 13 Tabs metadata
+  // 13 Tabs metadata (ordered per official layout)
   const tabsList = [
     { key: 'about', label: 'বিদ্যালয় পরিচিতি', icon: '🏫' },
     { key: 'history', label: 'বিদ্যালয়ের ইতিহাস', icon: '📜' },
+    { key: 'infrastructure', label: 'অবকাঠামোগত সুযোগ-সুবিধা', icon: '🏗️' },
+    { key: 'building_details', label: 'ভবনের বিস্তারিত তথ্য', icon: '🏢' },
     { key: 'committee', label: 'পরিচালনা পর্ষদ', icon: '👥' },
     { key: 'donors', label: 'বিদ্যালয়ের দাতা সদস্য', icon: '🤝' },
     { key: 'regulations', label: 'বিধি বিধান', icon: '⚖️' },
     { key: 'code_of_conduct', label: 'আচরন বিধি', icon: '🛡️' },
     { key: 'master_plan', label: 'মুখ্য পরিকল্পনা', icon: '🎯' },
-    { key: 'infrastructure', label: 'অবকাঠামোগত সুযোগ-সুবিধা', icon: '🏗️' },
-    { key: 'building_details', label: 'ভবনের বিস্তারিত তথ্য', icon: '🏢' },
     { key: 'library', label: 'গ্রন্থাগার/লাইব্রেরী', icon: '📚' },
     { key: 'curriculum', label: 'পাঠ্যক্রম', icon: '📖' },
     { key: 'syllabus', label: 'পাঠ্যতালিকা', icon: '📑' },
-    { key: 'publications', label: 'প্রকাশনা', icon: '📰' },
-    { key: 'hostel', label: 'ছাত্রাবাস', icon: '🏢' },
-    { key: 'transport', label: 'পরিবহণ সুবিধা', icon: '🚌' }
+    { key: 'publications', label: 'প্রকাশনা', icon: '📰' }
   ];
 
   return (
@@ -436,26 +430,6 @@ export function InstitutionalInfoAdminPanel({ sub, setSub, onNavigate }) {
             onSave={handleSaveAll}
             onReset={() => handleResetSection('publications')}
             onPreview={() => openLivePreview('publications')}
-          />
-        )}
-
-        {activeTab === 'hostel' && (
-          <SectionHostel
-            data={data.hostel}
-            onChange={(val) => setData({ ...data, hostel: val })}
-            onSave={handleSaveAll}
-            onReset={() => handleResetSection('hostel')}
-            onPreview={() => openLivePreview('hostel')}
-          />
-        )}
-
-        {activeTab === 'transport' && (
-          <SectionTransport
-            data={data.transport}
-            onChange={(val) => setData({ ...data, transport: val })}
-            onSave={handleSaveAll}
-            onReset={() => handleResetSection('transport')}
-            onPreview={() => openLivePreview('transport')}
           />
         )}
       </div>
