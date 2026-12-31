@@ -764,9 +764,9 @@ function buildInfrastructurePrintHtml(infra) {
       <tbody>
         <tr><td>ছাত্রদের শৌচাগার</td><td>${toBn(san.student_boys_total)}</td><td>${toBn(san.student_boys_usable)}</td><td>ধরন: ${escHtml(san.sanitation_type || '—')}</td></tr>
         <tr><td>ছাত্রীদের পৃথক শৌচাগার</td><td>${toBn(san.student_girls_total)}</td><td>${toBn(san.student_girls_usable)}</td><td>হাইজিন ব্যবস্থা: ${escHtml(san.girls_hygiene_disposal || '—')}</td></tr>
-        <tr><td>শিক্ষক শৌচাগার (পুরুষ)</td><td>${toBn(san.teacher_male_total)}</td><td>${toBn(san.teacher_male_usable)}</td><td>পানির উৎস: ${escHtml(san.water_source || '—')}</td></tr>
-        <tr><td>শিক্ষিকা শৌচাগার (মহিলা)</td><td>${toBn(san.teacher_female_total)}</td><td>${toBn(san.teacher_female_usable)}</td><td>গভীর নলকূপ: ${toBn(san.water_deep_tubewell)}টি, অগভীর: ${toBn(san.water_shallow_tubewell)}টি</td></tr>
-        <tr><td>প্রতিবন্ধী বান্ধব শৌচাগার</td><td>${toBn(san.disabled_friendly_count)}</td><td>${toBn(san.disabled_friendly_count)}</td><td>আর্সেনিকমুক্ত: ${escHtml(san.arsenic_free || '—')}</td></tr>
+        <tr><td>শিক্ষক শৌচাগার (পুরুষ)</td><td>${toBn(san.teacher_male_total)}</td><td>${toBn(san.teacher_male_usable)}</td><td>—</td></tr>
+        <tr><td>শিক্ষিকা শৌচাগার (মহিলা)</td><td>${toBn(san.teacher_female_total)}</td><td>${toBn(san.teacher_female_usable)}</td><td>—</td></tr>
+        <tr><td>প্রতিবন্ধী বান্ধব শৌচাগার</td><td>${toBn(san.disabled_friendly_count)}</td><td>${toBn(san.disabled_friendly_count)}</td><td>—</td></tr>
       </tbody>
     </table>
 
