@@ -1244,17 +1244,19 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     };
     const currentDevices = data.lab?.devices || [];
     let updated = isEdit ? currentDevices.map(d => d.id === newDev.id ? newDev : d) : [...currentDevices, newDev];
+    let batchUpdatedCount = 0;
     if (applyToBlankSameCategory) {
+      const normalizedCat = String(cat || '').trim();
       updated = updated.map((d) => {
-        if (d.id === newDev.id || d.category !== cat || (d.registerType || 'active') !== targetReg) return d;
-        const isBlank = !d.model && !d.cpu && !d.ram && !d.storage && !d.source && !d.deviceName && !d.osEdition;
-        if (!isBlank) return d;
+        if (d.id === newDev.id || String(d.category || '').trim() !== normalizedCat || (d.registerType || 'active') !== targetReg) return d;
+        batchUpdatedCount += 1;
         return {
           ...d,
           model: newDev.model || d.model,
           cpu: newDev.cpu || d.cpu,
           ram: newDev.ram || d.ram,
           storage: newDev.storage || d.storage,
+          productId: newDev.productId || d.productId,
           systemType: newDev.systemType || d.systemType,
           osEdition: newDev.osEdition || d.osEdition,
           osVersion: newDev.osVersion || d.osVersion,
@@ -1262,13 +1264,18 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
           osBuild: newDev.osBuild || d.osBuild,
           source: newDev.source || d.source,
           procurementYear: newDev.procurementYear || d.procurementYear,
-          condition: newDev.condition || d.condition
+          condition: newDev.condition || d.condition,
+          autoSyncedFromLab: false
         };
       });
     }
     persistLabDevicesAndSyncRoom(updated);
     setShowLabDeviceModal(false);
-    showNotification(isEdit ? '✓ যন্ত্রপাতির তথ্য সফলভাবে হালনাগাদ করা হয়েছে!' : '✓ নতুন যন্ত্রপাতি সংশ্লিষ্ট রেজিস্টার বুকে নথিভুক্ত হয়েছে!');
+    if (applyToBlankSameCategory && batchUpdatedCount > 0) {
+      showNotification(`✓ '${cat}' ক্যাটাগরির সকল যন্ত্রপাতির (${batchUpdatedCount + 1}টি) তথ্য একসাথে আপডেট হয়েছে!`);
+    } else {
+      showNotification(isEdit ? '✓ যন্ত্রপাতির তথ্য সফলভাবে হালনাগাদ করা হয়েছে!' : '✓ নতুন যন্ত্রপাতি সংশ্লিষ্ট রেজিস্টার বুকে নথিভুক্ত হয়েছে!');
+    }
   };
 
   const handleInlineLabFieldUpdate = (devId, field, value) => {
@@ -5967,7 +5974,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                   checked={!!labDeviceForm.applyToBlankSameCategory}
                   onChange={e => setLabDeviceForm({ ...labDeviceForm, applyToBlankSameCategory: e.target.checked })}
                 />
-                <span>একই ক্যাটাগরির ({labDeviceForm.category || 'নির্বাচিত'}) অন্যান্য তথ্যবিহীন যন্ত্রপাতিতেও এই মডেল, স্পেসিফিকেশন ও উৎস বসান</span>
+                <span>একই ক্যাটাগরির ({labDeviceForm.category || 'নির্বাচিত'}) সকল যন্ত্রপাতিতে এই মডেল, স্পেসিফিকেশন, Windows ও উৎস একসাথে আপডেট করুন</span>
               </label>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '12px', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
