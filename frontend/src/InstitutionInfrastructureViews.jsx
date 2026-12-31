@@ -93,6 +93,7 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
     .cell-kv-extra { padding: 4.5px 7px; border-top: 1px solid #cbd5e1; background: #f8fafc; font-size: 10px; line-height: 1.3; }
     .sign-footer { display: flex; justify-content: space-between; margin-top: ${landscape ? 'auto' : '28px'}; padding: 24px 24px 14px; page-break-inside: avoid; }
     .sign-col { text-align: center; min-width: 190px; border-top: 1px solid #334155; padding-top: 5px; font-weight: 700; font-size: 11px; line-height: 1.35; }
+    .page-break-block { page-break-before: always; break-before: page; }
   </style>
 </head>
 <body>
@@ -719,20 +720,154 @@ function renderPrintCellHtml(c, r, tabKey, idx) {
   return `<td>${escHtml(v)}${extra}</td>`;
 }
 
-function renderTablePrintHtml(cfg, rows, tabKey = '') {
+function renderTablePrintHtml(cfg, rows, tabKey = '', hideSummary = false) {
   const ths = cfg.columns.map(c => `<th>${escHtml(c.label)}</th>`).join('');
   const trs = rows.map((r, i) => {
     const tds = cfg.columns.map((c, idx) => renderPrintCellHtml(c, r, tabKey, idx)).join('');
     return `<tr><td style="text-align:center;">${toBn(i + 1)}</td>${tds}</tr>`;
   }).join('');
-  const sums = cfg.summarize(rows).map(s => `<div class="kpi-box"><b>${escHtml(s.value)}</b><small>${escHtml(s.label)}</small></div>`).join('');
+  const sums = hideSummary ? '' : `<div class="kpi-row">${cfg.summarize(rows).map(s => `<div class="kpi-box"><b>${escHtml(s.value)}</b><small>${escHtml(s.label)}</small></div>`).join('')}</div>`;
   return `
-    <div class="kpi-row">${sums}</div>
+    ${sums}
     <table>
       <thead><tr><th style="width:36px;text-align:center;">ক্রম</th>${ths}</tr></thead>
       <tbody>${trs || `<tr><td colspan="${cfg.columns.length + 1}" style="text-align:center;color:#64748b;">কোনো তথ্য যুক্ত করা হয়নি</td></tr>`}</tbody>
     </table>
   `;
+}
+
+function escapeRegExpStr(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function doesRoomBelongToBuilding(room, b) {
+  if (!room || !b) return false;
+  const roomBld = String(room.building_name || '').replace(/\s+/g, ' ').trim();
+  if (!roomBld) return false;
+  const code = String(b.code || '').replace(/\s+/g, ' ').trim();
+  const name = String(b.name || '').replace(/\s+/g, ' ').trim();
+  const combined = code && name && code !== name ? `${code} — ${name}` : (name || code);
+  if (combined && roomBld === combined) return true;
+  if (name && (roomBld === name || roomBld.includes(name))) return true;
+  if (code) {
+    if (roomBld === code) return true;
+    const re = new RegExp(`(?:^|[^0-9০-৯])${escapeRegExpStr(code)}(?:$|[^0-9০-৯])`);
+    if (re.test(roomBld)) return true;
+  }
+  return false;
+}
+
+function buildSingleBuildingReportHtml(b, bld) {
+  const roomTabs = BUILDING_TABS.slice(1);
+  const matchedGroups = roomTabs.map(t => {
+    const cfg = BUILDING_TAB_CONFIGS[t.key];
+    const allList = Array.isArray(bld?.[cfg.listKey]) ? bld[cfg.listKey] : [];
+    const matched = allList.filter(r => doesRoomBelongToBuilding(r, b));
+    return { tab: t, cfg, matched };
+  });
+  const totalMatchedRooms = matchedGroups.reduce((s, g) => s + g.matched.length, 0);
+  const crCount = matchedGroups[0]?.matched.length || 0;
+  const labCount = (matchedGroups[1]?.matched.length || 0) + (matchedGroups[3]?.matched.length || 0);
+  const otherRoomCount = (matchedGroups[2]?.matched.length || 0) + (matchedGroups[4]?.matched.length || 0) + (matchedGroups[5]?.matched.length || 0);
+  const fcs = Array.isArray(b.floor_constructions) ? b.floor_constructions : [];
+
+  const summaryHtml = `
+    <div class="kpi-row">
+      <div class="kpi-box"><b>${escHtml(b.type || '—')}</b><small>ভবনের ধরন ও অবস্থা (${escHtml(b.condition || '—')})</small></div>
+      <div class="kpi-box"><b>${toBn(b.current_floors ?? 0)} তলা • ${toBn(b.area_sqft ?? 0)} ব.ফু.</b><small>ফাউন্ডেশন: ${toBn(b.foundation_floors ?? 0)} তলা</small></div>
+      <div class="kpi-box"><b>${toBn(totalMatchedRooms)} টি এন্ট্রিকৃত কক্ষ</b><small>ভবনের মোট ঘোষিত কক্ষ: ${toBn(b.total_rooms ?? 0)} টি</small></div>
+      <div class="kpi-box"><b>শ্রেণি ${toBn(crCount)} • ল্যাব ${toBn(labCount)} • অন্যান্য ${toBn(otherRoomCount)}</b><small>কক্ষসমূহের শ্রেণিবিভাগ</small></div>
+    </div>
+    <table>
+      <tbody>
+        <tr>
+          <th>ভবন নম্বর ও নাম</th><td><b>${escHtml(b.code || '—')} — ${escHtml(b.name || '—')}</b></td>
+          <th>মালিকানা</th><td>${escHtml(b.ownership || '—')}</td>
+          <th>নির্মাণ বছর</th><td>${escHtml(toBn(b.built_year || '—'))}</td>
+        </tr>
+        <tr>
+          <th>অর্থায়নের উৎস</th><td>${escHtml(b.agency || '—')}</td>
+          <th>ভালভাবে রক্ষণাবেক্ষণ ও RAMP</th><td>রক্ষ: ${escHtml(b.well_maintained || '—')} • RAMP: ${escHtml(b.ramp_access || '—')}</td>
+          <th>মন্তব্য / ব্যবহার</th><td>${escHtml(b.remarks || '—')}</td>
+        </tr>
+      </tbody>
+    </table>
+    ${fcs.length ? `
+      <div class="sec-title">তলা নির্মাণের তথ্য (${toBn(fcs.length)} টি ধাপ)</div>
+      <table>
+        <thead><tr><th>ক্রম</th><th>তলার নং</th><th>নির্মাণ বছর</th><th>নির্মাণ ব্যয় (টাকায়)</th><th>অর্থায়নের উৎস</th><th>ধরন</th></tr></thead>
+        <tbody>${fcs.map((fc, i) => `<tr><td>${toBn(i + 1)}</td><td>${escHtml(fc.floor_range || '—')}</td><td>${escHtml(toBn(fc.year || '—'))}</td><td>${toBn(fc.cost || 0)}/-</td><td>${escHtml(fc.funding_source || '—')}</td><td>${escHtml(fc.construction_type || '—')}</td></tr>`).join('')}</tbody>
+      </table>
+    ` : ''}
+  `;
+
+  const nonEmptyRoomsHtml = matchedGroups
+    .filter(g => g.matched.length > 0)
+    .map(g => `<div class="sec-title">${escHtml(g.tab.icon)} ${escHtml(g.tab.label)} (${toBn(g.matched.length)} টি)</div>${renderTablePrintHtml(g.cfg, g.matched, g.tab.key, true)}`)
+    .join('');
+
+  const emptyNote = nonEmptyRoomsHtml
+    ? nonEmptyRoomsHtml
+    : `<div style="border:1px solid #cbd5e1;border-radius:6px;padding:10px;text-align:center;color:#64748b;margin-top:6px;">এই ভবনের অধীনে এখন পর্যন্ত কোনো শ্রেণিকক্ষ বা অন্যান্য কক্ষ যুক্ত করা হয়নি।</div>`;
+
+  return summaryHtml + emptyNote;
+}
+
+function printBuildingWiseReport(bld, selectedKey) {
+  const list = Array.isArray(bld?.buildings) ? bld.buildings : [];
+  if (!list.length) {
+    alert('প্রিন্ট করার জন্য কোনো ভবনের তথ্য পাওয়া যায়নি।');
+    return;
+  }
+  if (selectedKey === '__ALL__') {
+    const html = list.map((b, idx) => `
+      <div class="${idx > 0 ? 'page-break-block' : ''}">
+        <div style="background:#065f46;color:#fff;padding:5px 12px;border-radius:6px;font-weight:800;font-size:13px;margin-bottom:6px;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+          🏢 ভবন ${toBn(idx + 1)}: ${escHtml(b.code || '—')} — ${escHtml(b.name || '—')}
+        </div>
+        ${buildSingleBuildingReportHtml(b, bld)}
+      </div>
+    `).join('');
+    printEmisPadReport('সকল ভবনের পৃথক ভবনভিত্তিক পূর্ণাঙ্গ প্রতিবেদন', `মোট ভবন: ${toBn(list.length)} টি`, html, true);
+    return;
+  }
+  const target = list.find(b => (b.id || b.code) === selectedKey) || list[0];
+  const titleLabel = target.code && target.name ? `${target.code} — ${target.name}` : (target.name || target.code || '');
+  printEmisPadReport(`ভবনভিত্তিক বিস্তারিত প্রতিবেদন — ${titleLabel}`, `ভবনের নিজস্ব তথ্য ও সংশ্লিষ্ট সকল কক্ষের বিবরণ`, buildSingleBuildingReportHtml(target, bld), true);
+}
+
+function BuildingWisePrintBar({ bld, selectedId, onChangeId }) {
+  const list = Array.isArray(bld?.buildings) ? bld.buildings : [];
+  const activeId = (selectedId === '__ALL__' || list.some(b => (b.id || b.code) === selectedId))
+    ? selectedId
+    : ((list[0]?.id || list[0]?.code) || '');
+  return (
+    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#f5f3ff', border: '1px solid #c4b5fd', borderRadius: '6px', padding: '2px 4px' }}>
+      <select
+        aria-label="ভবনভিত্তিক প্রিন্ট নির্বাচন"
+        value={activeId}
+        onChange={e => onChangeId(e.target.value)}
+        style={{ padding: '4px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', fontSize: '11.5px', fontWeight: 700, color: '#1e293b', background: '#ffffff', maxWidth: '215px' }}
+      >
+        {list.map((b, i) => {
+          const val = b.id || b.code || `b-${i}`;
+          const lbl = b.code && b.name ? `${b.code} — ${b.name}` : (b.name || b.code || `ভবন ${toBn(i + 1)}`);
+          return <option key={val} value={val}>🏢 {lbl}</option>;
+        })}
+        {list.length > 1 && <option value="__ALL__">📚 সকল ভবন (আলাদা পাতায়)</option>}
+        {!list.length && <option value="">-- কোনো ভবন নেই --</option>}
+      </select>
+      <button
+        type="button"
+        className="btn mini"
+        onClick={() => printBuildingWiseReport(bld, activeId)}
+        style={{ background: '#7c3aed', color: '#ffffff', fontWeight: 700, whiteSpace: 'nowrap' }}
+        title="নির্বাচিত ভবনের নিজস্ব তথ্য ও সংশ্লিষ্ট সব কক্ষ একত্রে প্রিন্ট করুন"
+      >
+        🖨️ ভবনভিত্তিক প্রিন্ট
+      </button>
+    </div>
+  );
 }
 
 function buildInfrastructurePrintHtml(infra) {
@@ -1152,6 +1287,7 @@ function RoomExpandedDetail({ tabKey, row }) {
 export function BuildingDetailsPublicView({ data }) {
   const [tab, setTab] = useState('buildings');
   const [expandedId, setExpandedId] = useState(null);
+  const [printBldId, setPrintBldId] = useState('');
   const bld = data || {};
   const cfg = BUILDING_TAB_CONFIGS[tab] || BUILDING_TAB_CONFIGS.buildings;
   const rows = Array.isArray(bld[cfg.listKey]) ? bld[cfg.listKey] : [];
@@ -1170,7 +1306,7 @@ export function BuildingDetailsPublicView({ data }) {
     <div className="submenu-content">
       <div className="modal-hero-badge" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <span>🏢 ভবনের বিস্তারিত তথ্য</span>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button
             type="button"
             onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), true)}
@@ -1185,6 +1321,7 @@ export function BuildingDetailsPublicView({ data }) {
           >
             📥 পূর্ণাঙ্গ ৭-ট্যাব প্রিন্ট / PDF
           </button>
+          <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
         </div>
       </div>
 
@@ -1817,6 +1954,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
   const init = getInitialRowState('buildings', bld);
   const [draft, setDraft] = useState(() => init.draft);
   const [editingId, setEditingId] = useState(() => init.editingId);
+  const [printBldId, setPrintBldId] = useState('');
 
   const hasMeaningfulNewDraft = (d) => {
     if (!d) return false;
@@ -1981,9 +2119,10 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
           <h3 style={{ margin: 0, color: '#065f46', fontSize: '17px' }}>🏢 ভবনের বিস্তারিত তথ্য</h3>
           <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>ভবন, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, কমন রুম ও অন্যান্য রুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা</p>
         </div>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), true)} style={{ background: '#0f172a', color: '#fff' }}>🖨️ বর্তমান ট্যাব প্রিন্ট</button>
           <button type="button" className="btn mini" onClick={printAllTabsHtml} style={{ background: '#1e3a8a', color: '#fff' }}>📥 ৭-ট্যাব পূর্ণাঙ্গ প্রিন্ট</button>
+          <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
           <button type="button" className="btn mini" onClick={onPreview} style={{ background: '#0284c7', color: '#fff' }}>👁️ প্রিভিউ</button>
           <button type="button" className="btn mini" onClick={onReset} style={{ background: '#f1f5f9', color: '#475569' }}>🔄 রিসেট</button>
           <button type="button" className="btn mini" onClick={() => commitDraft({ requireIfNew: false, persist: true })} style={{ background: '#059669', color: '#fff', fontWeight: 700 }}>💾 সংরক্ষণ</button>
