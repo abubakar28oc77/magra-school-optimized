@@ -63,35 +63,38 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
     html, body { font-family: 'SolaimanLipi', 'Kalpurush', 'Noto Sans Bengali', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 11.5px; }
     ${SCHOOL_PAD_STYLES}
     ${landscape ? `
-    .print-sheet { min-height: 193mm; display: flex; flex-direction: column; box-sizing: border-box; }
+    .print-sheet { min-height: 188mm; display: flex; flex-direction: column; box-sizing: border-box; }
     .print-body { flex: 1 0 auto; display: flex; flex-direction: column; }
-    .pad-logo-img { width: 72px !important; height: 72px !important; }
-    .pad-title-bn { font-size: 22.5px !important; line-height: 1.12 !important; }
-    .pad-location-bn, .pad-estd-bn { font-size: 12px !important; line-height: 1.2 !important; }
-    .pad-contact-email, .pad-contact-web, .pad-code-item { font-size: 11px !important; line-height: 1.2 !important; }
-    .pad-eiin-title { font-size: 12.5px !important; }
-    .pad-bottom-double-line { margin: 4px 0 6px !important; }
+    .pad-logo-img { width: 66px !important; height: 66px !important; }
+    .pad-title-bn { font-size: 21.5px !important; line-height: 1.1 !important; }
+    .pad-location-bn, .pad-estd-bn { font-size: 11.5px !important; line-height: 1.18 !important; }
+    .pad-contact-email, .pad-contact-web, .pad-code-item { font-size: 10.5px !important; line-height: 1.18 !important; }
+    .pad-eiin-title { font-size: 12px !important; }
+    .pad-bottom-double-line { margin: 3px 0 4px !important; }
     ` : ''}
-    .report-badge { text-align: center; margin: 6px 0 3px; }
-    .report-badge span { display: inline-block; background: #ecfdf5; border: 1.5px solid #047857; color: #065f46; padding: 4px 18px; border-radius: 20px; font-weight: 800; font-size: 13px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .report-sub { text-align: center; color: #475569; font-size: 11px; margin-bottom: 8px; }
-    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
-    .kpi-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; background: #f8fafc; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .kpi-box b { display: block; font-size: 13px; color: #065f46; }
-    .kpi-box small { font-size: 10px; color: #475569; font-weight: 700; }
+    .report-badge { text-align: center; margin: 4px 0 2px; }
+    .report-badge span { display: inline-block; background: #ecfdf5; border: 1.5px solid #047857; color: #065f46; padding: 3px 16px; border-radius: 20px; font-weight: 800; font-size: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .report-sub { text-align: center; color: #475569; font-size: 10.5px; margin-bottom: 5px; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 5px; }
+    .kpi-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 8px; background: #f8fafc; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .kpi-box b { display: block; font-size: 12px; color: #065f46; }
+    .kpi-box small { font-size: 9.5px; color: #475569; font-weight: 700; }
     .sec-title { font-size: 12px; font-weight: 800; color: #065f46; margin: 8px 0 4px; border-left: 4px solid #047857; padding-left: 8px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 6px; page-break-inside: auto; }
-    th, td { border: 1px solid #cbd5e1; padding: 6.5px 6px; text-align: left; vertical-align: middle; font-size: 10.5px; }
-    th { background: #ecfdf5; color: #065f46; font-weight: 800; font-size: 10px; line-height: 1.25; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 4px; page-break-inside: auto; }
+    table.kv-report-table { table-layout: fixed; width: 100%; }
+    th, td { border: 1px solid #cbd5e1; padding: 4.5px 5px; text-align: left; vertical-align: middle; font-size: 9.8px; }
+    table.kv-report-table th, table.kv-report-table td { overflow-wrap: break-word; word-break: break-word; }
+    th { background: #ecfdf5; color: #065f46; font-weight: 800; font-size: 9.5px; line-height: 1.2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     tr { page-break-inside: avoid; }
-    td.kv-cell { padding: 0 !important; vertical-align: middle; }
-    .cell-kv-list { display: flex; flex-direction: column; width: 100%; }
-    .cell-kv-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 7px; border-bottom: 1px solid #cbd5e1; font-size: 10.5px; line-height: 1.36; }
+    td.kv-cell { padding: 0 !important; vertical-align: top; }
+    .kv-cell-inner { display: flex; flex-direction: column; width: 100%; }
+    .cell-kv-list { flex: 1 1 auto; display: flex; flex-direction: column; width: 100%; }
+    .cell-kv-row { flex: 1 1 auto; display: flex; justify-content: space-between; align-items: center; gap: 4px; padding: 3px 5px; border-bottom: 1px solid #cbd5e1; font-size: 9.5px; line-height: 1.2; }
     .cell-kv-row:last-child { border-bottom: none; }
-    .cell-kv-k { color: #334155; font-weight: 700; white-space: nowrap; }
-    .cell-kv-v { color: #0f172a; font-weight: 700; text-align: right; white-space: nowrap; }
-    .cell-kv-extra { padding: 4.5px 7px; border-top: 1px solid #cbd5e1; background: #f8fafc; font-size: 10px; line-height: 1.3; }
-    .sign-footer { display: flex; justify-content: space-between; margin-top: ${landscape ? 'auto' : '28px'}; padding: 24px 24px 14px; page-break-inside: avoid; }
+    .cell-kv-k { color: #334155; font-weight: 700; min-width: 0; }
+    .cell-kv-v { color: #0f172a; font-weight: 700; text-align: right; min-width: 0; }
+    .cell-kv-extra { padding: 3.5px 5px; border-top: 1px solid #cbd5e1; background: #f8fafc; font-size: 9.2px; line-height: 1.22; }
+    .sign-footer { display: flex; justify-content: space-between; margin-top: ${landscape ? 'auto' : '28px'}; padding: ${landscape ? '12px 24px 6px' : '24px 24px 14px'}; page-break-inside: avoid; }
     .sign-col { text-align: center; min-width: 190px; border-top: 1px solid #334155; padding-top: 5px; font-weight: 700; font-size: 11px; line-height: 1.35; }
     .page-break-block { page-break-before: always; break-before: page; }
   </style>
@@ -108,7 +111,30 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
       <div class="sign-col">প্রধান শিক্ষকের স্বাক্ষর ও সিল<br/><small>মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</small></div>
     </div>
   </div>
-  <script>window.onload = function(){ window.print(); };</script>
+  <script>
+    function equalizeKvRows() {
+      var tables = document.querySelectorAll('table.kv-report-table');
+      for (var t = 0; t < tables.length; t++) {
+        var rows = tables[t].querySelectorAll('tbody tr');
+        for (var r = 0; r < rows.length; r++) {
+          var boxes = rows[r].querySelectorAll('td.kv-cell .kv-cell-inner');
+          for (var b = 0; b < boxes.length; b++) boxes[b].style.minHeight = '';
+          var tds = rows[r].children;
+          var maxH = 0;
+          for (var d = 0; d < tds.length; d++) {
+            var ch = tds[d].clientHeight;
+            if (ch > maxH) maxH = ch;
+          }
+          if (maxH > 0) {
+            for (var b2 = 0; b2 < boxes.length; b2++) boxes[b2].style.minHeight = maxH + 'px';
+          }
+        }
+      }
+    }
+    equalizeKvRows();
+    window.addEventListener('beforeprint', equalizeKvRows);
+    window.onload = function(){ equalizeKvRows(); window.print(); };
+  </script>
 </body>
 </html>`);
   win.document.close();
@@ -755,7 +781,7 @@ function renderPrintCellHtml(c, r, tabKey, idx) {
       const inner = pairs.map(([k, v]) =>
         `<div class="cell-kv-row"><span class="cell-kv-k">${escHtml(k)}</span><span class="cell-kv-v">${escHtml(v)}</span></div>`
       ).join('');
-      return `<td class="kv-cell"><div class="cell-kv-list">${inner}</div>${extra ? `<div class="cell-kv-extra">${extra}</div>` : ''}</td>`;
+      return `<td class="kv-cell"><div class="kv-cell-inner"><div class="cell-kv-list">${inner}</div>${extra ? `<div class="cell-kv-extra">${extra}</div>` : ''}</div></td>`;
     }
   }
   const v = c.render ? c.render(r) : (r[c.key] ?? '—');
@@ -763,7 +789,11 @@ function renderPrintCellHtml(c, r, tabKey, idx) {
 }
 
 function renderTablePrintHtml(cfg, rows, tabKey = '', hideSummary = false) {
-  const ths = cfg.columns.map(c => `<th>${escHtml(c.label)}</th>`).join('');
+  const isNarrowCol = (c) => !c.printRows && c.key === 'room_no';
+  const fixedTotalPx = 32 + cfg.columns.reduce((s, c) => s + (isNarrowCol(c) ? 44 : 0), 0);
+  const equalCount = cfg.columns.filter(c => !isNarrowCol(c)).length || 1;
+  const equalColWidth = `calc((100% - ${fixedTotalPx}px) / ${equalCount})`;
+  const ths = cfg.columns.map(c => `<th style="width:${isNarrowCol(c) ? '44px' : equalColWidth};">${escHtml(c.label)}</th>`).join('');
   const trs = rows.map((r, i) => {
     const tds = cfg.columns.map((c, idx) => renderPrintCellHtml(c, r, tabKey, idx)).join('');
     return `<tr><td style="text-align:center;">${toBn(i + 1)}</td>${tds}</tr>`;
@@ -771,8 +801,8 @@ function renderTablePrintHtml(cfg, rows, tabKey = '', hideSummary = false) {
   const sums = hideSummary ? '' : `<div class="kpi-row">${cfg.summarize(rows).map(s => `<div class="kpi-box"><b>${escHtml(s.value)}</b><small>${escHtml(s.label)}</small></div>`).join('')}</div>`;
   return `
     ${sums}
-    <table>
-      <thead><tr><th style="width:36px;text-align:center;">ক্রম</th>${ths}</tr></thead>
+    <table class="kv-report-table">
+      <thead><tr><th style="width:32px;text-align:center;">ক্রম</th>${ths}</tr></thead>
       <tbody>${trs || `<tr><td colspan="${cfg.columns.length + 1}" style="text-align:center;color:#64748b;">কোনো তথ্য যুক্ত করা হয়নি</td></tr>`}</tbody>
     </table>
   `;
