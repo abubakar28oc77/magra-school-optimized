@@ -463,6 +463,7 @@ function createLabOrMultimediaConfig({
     addLabel,
     allowCustomFeatures: true,
     allowFieldHide: true,
+    hasInlineExtraColumn: true,
     columns: [
       { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}`, printRows: (r) => [['কক্ষ নম্বর', r.room_no || '—'], ['কক্ষের নাম', r.name || '—']] },
       { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => visibleKeyPairs(r, [['ভবন', r.building_name || '—', 'building_name'], ['তলা', r.floor || '—', 'floor']]).map(([k, v]) => [k, v]) },
@@ -1120,7 +1121,7 @@ function renderRowExtraDetailHtml(tabKey, r) {
   }
   const tabCfg = BUILDING_TAB_CONFIGS[tabKey];
   if (!tabCfg?.hasInlineExtraColumn && tabKey !== 'computer_labs' && Array.isArray(r.extra_features) && r.extra_features.length > 0) {
-    blocks.push(`<div style="font-size:9.5px;line-height:1.25;"><b>অতিরিক্ত ফিচার:</b> ${r.extra_features.map(ef => `${escHtml(ef.label || 'ফিচার')}: ${escHtml(ef.value || 'হ্যাঁ')}`).join(' • ')}</div>`);
+    blocks.push(`<div style="font-size:9.5px;line-height:1.25;"><b>অতিরিক্ত ফিচার:</b> ${r.extra_features.map(ef => `${escHtml(String(ef.label || 'ফিচার').replace(/[:ঃ]+\s*$/, ''))}: ${escHtml(ef.value || 'হ্যাঁ')}`).join(' • ')}</div>`);
   }
   return blocks.join('');
 }
