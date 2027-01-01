@@ -62,6 +62,10 @@ function buildInteractiveResizeBundle({ layoutKey, initialMode, tableSelector, d
     .rt-ctrl input[type="range"] { width: 92px; accent-color: #047857; cursor: pointer; vertical-align: middle; }
     .rt-ctrl b { min-width: 34px; text-align: right; color: #047857; font-size: 11px; }
     th.resizable-th { position: relative; }
+    ${tableSelector} th, ${tableSelector} td { box-sizing: border-box; }
+    body.has-table-col-resized ${tableSelector} { table-layout: fixed !important; width: 100% !important; }
+    body.has-table-col-resized ${tableSelector} th,
+    body.has-table-col-resized ${tableSelector} td { box-sizing: border-box !important; overflow-wrap: anywhere !important; word-break: break-word !important; }
     .col-resizer { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 6; user-select: none; touch-action: none; }
     .col-resizer::after { content: ''; position: absolute; top: 18%; bottom: 18%; left: 2.5px; width: 2px; background: rgba(15, 118, 110, 0.38); border-radius: 2px; transition: all 0.12s; }
     th.resizable-th:hover .col-resizer::after, .col-resizer.dragging::after { background: #047857; width: 3px; left: 2px; top: 6%; bottom: 6%; }
@@ -119,13 +123,16 @@ function buildInteractiveResizeBundle({ layoutKey, initialMode, tableSelector, d
       snapshotOrigThStyles(tbl);
       var ths = tbl.querySelectorAll('thead th');
       if (ths.length !== pcts.length) return;
-      tbl.style.tableLayout = 'fixed';
+      document.body.classList.add('has-table-col-resized');
+      tbl.style.setProperty('table-layout', 'fixed', 'important');
+      tbl.style.setProperty('width', '100%', 'important');
       for (var i = 0; i < ths.length; i++) {
-        ths[i].style.setProperty('width', Number(pcts[i]).toFixed(2) + '%', 'important');
+        ths[i].style.setProperty('width', Number(pcts[i]).toFixed(4) + '%', 'important');
       }
       __CUSTOM_COL_PCTS = pcts.slice();
     }
     function clearCustomColPcts(tbl) {
+      document.body.classList.remove('has-table-col-resized');
       if (!tbl) return;
       var ths = tbl.querySelectorAll('thead th');
       for (var i = 0; i < ths.length; i++) {
@@ -134,7 +141,9 @@ function buildInteractiveResizeBundle({ layoutKey, initialMode, tableSelector, d
           ths[i].style.width = ths[i].dataset.origStyleWidth;
         }
       }
-      tbl.style.tableLayout = tbl.dataset.origLayout || '';
+      tbl.style.removeProperty('table-layout');
+      tbl.style.removeProperty('width');
+      if (tbl.dataset.origLayout) tbl.style.tableLayout = tbl.dataset.origLayout;
       __CUSTOM_COL_PCTS = null;
     }
     function onLabRowRangeChange(val) {
@@ -251,32 +260,37 @@ function buildInteractiveResizeBundle({ layoutKey, initialMode, tableSelector, d
           handle.addEventListener('mousedown', function(e) {
             e.preventDefault();
             e.stopPropagation();
-            var curThs = tbl.querySelectorAll('thead th');
-            var pxWidths = [];
-            var totW = 0;
-            for (var k = 0; k < curThs.length; k++) {
-              var w = curThs[k].getBoundingClientRect().width;
-              pxWidths.push(w);
-              totW += w;
-            }
+            var totW = tbl.getBoundingClientRect().width;
             if (totW <= 0) return;
-            var initPcts = pxWidths.map(function(w) { return (w / totW) * 100; });
-            applyColPctsToTable(tbl, initPcts);
+            if (!__CUSTOM_COL_PCTS) {
+              var curThs = tbl.querySelectorAll('thead th');
+              var pxWidths = [];
+              var sumW = 0;
+              for (var k = 0; k < curThs.length; k++) {
+                var w = curThs[k].getBoundingClientRect().width;
+                pxWidths.push(w);
+                sumW += w;
+              }
+              if (sumW <= 0) return;
+              var initPcts = pxWidths.map(function(w) { return (w / sumW) * 100; });
+              applyColPctsToTable(tbl, initPcts);
+            }
+            var basePcts = __CUSTOM_COL_PCTS.slice();
             var startX = e.clientX;
-            var wA = pxWidths[colIdx];
-            var wB = pxWidths[colIdx + 1];
-            var minPx = 22;
+            var pctA = basePcts[colIdx];
+            var pctB = basePcts[colIdx + 1];
+            var pairPct = pctA + pctB;
+            var minPct = Math.min(pairPct * 0.45, (22 / totW) * 100);
             handle.classList.add('dragging');
             document.body.style.userSelect = 'none';
             document.body.style.cursor = 'col-resize';
             function onMove(ev) {
-              var dx = ev.clientX - startX;
-              var clampedDx = Math.max(minPx - wA, Math.min(wB - minPx, dx));
-              var newA = wA + clampedDx;
-              var newB = wB - clampedDx;
-              var pcts = __CUSTOM_COL_PCTS.slice();
-              pcts[colIdx] = (newA / totW) * 100;
-              pcts[colIdx + 1] = (newB / totW) * 100;
+              var dxPct = ((ev.clientX - startX) / totW) * 100;
+              var nextA = Math.max(minPct, Math.min(pairPct - minPct, pctA + dxPct));
+              var nextB = pairPct - nextA;
+              var pcts = basePcts.slice();
+              pcts[colIdx] = nextA;
+              pcts[colIdx + 1] = nextB;
               applyColPctsToTable(tbl, pcts);
               flashLayoutStatus('কলাম: ' + pcts[colIdx].toFixed(1) + '% ↔ ' + pcts[colIdx + 1].toFixed(1) + '%');
               if (typeof equalizeKvRows === 'function') equalizeKvRows();
@@ -3663,12 +3677,12 @@ export function openLabStockRegisterPrintWindow({
     body.mode-portrait table { table-layout: fixed; font-size: 9px; }
     body.mode-portrait th { padding: 5px 4px; font-size: 8.8px; }
     body.mode-portrait td { padding: 4.5px 4px; font-size: 8.8px; }
-    body.mode-portrait .th-sl { width: 24px !important; }
-    body.mode-portrait .th-tag { width: 68px !important; }
-    body.mode-portrait .th-cat { width: 58px !important; }
-    body.mode-portrait .th-src { width: 78px !important; }
-    body.mode-portrait .th-loc { width: 62px !important; }
-    body.mode-portrait .th-st { width: 72px !important; }
+    body.mode-portrait:not(.has-table-col-resized) .th-sl { width: 24px !important; }
+    body.mode-portrait:not(.has-table-col-resized) .th-tag { width: 68px !important; }
+    body.mode-portrait:not(.has-table-col-resized) .th-cat { width: 58px !important; }
+    body.mode-portrait:not(.has-table-col-resized) .th-src { width: 78px !important; }
+    body.mode-portrait:not(.has-table-col-resized) .th-loc { width: 62px !important; }
+    body.mode-portrait:not(.has-table-col-resized) .th-st { width: 72px !important; }
     .matrix-summary {
       display: flex;
       flex-wrap: wrap;
