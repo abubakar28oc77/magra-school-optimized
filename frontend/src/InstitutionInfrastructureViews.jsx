@@ -53,7 +53,255 @@ const BUILDING_TABS = [
 const YES_NO = ['হ্যাঁ', 'না'];
 const YES_NO_NA = ['হ্যাঁ', 'না', 'প্রযোজ্য নয়'];
 
-function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) {
+function buildInteractiveResizeBundle({ layoutKey, initialMode, tableSelector, defaultsByMode }) {
+  const defInit = defaultsByMode[initialMode] || defaultsByMode.portrait;
+  const styles = `
+    .resize-tools-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; padding-top: 6px; margin-top: 6px; border-top: 1px dashed #99f6e4; font-size: 11.5px; color: #0f172a; }
+    .rt-tip { font-size: 11px; font-weight: 700; color: #0f766e; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 2px 8px; border-radius: 5px; }
+    .rt-ctrl { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: #334155; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 2px 8px; }
+    .rt-ctrl input[type="range"] { width: 92px; accent-color: #047857; cursor: pointer; vertical-align: middle; }
+    .rt-ctrl b { min-width: 34px; text-align: right; color: #047857; font-size: 11px; }
+    th.resizable-th { position: relative; }
+    .col-resizer { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 6; user-select: none; touch-action: none; }
+    .col-resizer::after { content: ''; position: absolute; top: 18%; bottom: 18%; left: 2.5px; width: 2px; background: rgba(15, 118, 110, 0.38); border-radius: 2px; transition: all 0.12s; }
+    th.resizable-th:hover .col-resizer::after, .col-resizer.dragging::after { background: #047857; width: 3px; left: 2px; top: 6%; bottom: 6%; }
+    body.has-table-custom-font ${tableSelector} th,
+    body.has-table-custom-font ${tableSelector} td,
+    body.has-table-custom-font ${tableSelector} .cell-kv-row { font-size: var(--tbl-font) !important; }
+    body.has-table-custom-rows ${tableSelector} th { padding-top: var(--tbl-pad-v) !important; padding-bottom: var(--tbl-pad-v) !important; }
+    body.has-table-custom-rows ${tableSelector} tbody td:not(.kv-cell),
+    body.has-table-custom-rows ${tableSelector} .cell-kv-row { padding-top: var(--tbl-pad-v) !important; padding-bottom: var(--tbl-pad-v) !important; min-height: var(--tbl-row-min) !important; }
+    body.has-table-custom-rows ${tableSelector} tbody tr { height: var(--tbl-tr-min, auto); }
+    @media print {
+      .resize-tools-row, .col-resizer { display: none !important; }
+    }
+  `;
+
+  const controlsHtml = `
+    <div class="resize-tools-row">
+      <span class="rt-tip">↔️ টেবিল হেডারের ডান প্রান্ত টেনে কলাম ছোট-বড় করুন</span>
+      <label class="rt-ctrl">
+        <span>↕️ রো উচ্চতা:</span>
+        <input type="range" id="rng-row-pad" min="2" max="24" step="1" value="${defInit.padV}" oninput="onLabRowRangeChange(this.value)" />
+        <b id="val-row-pad">${defInit.padV}px</b>
+      </label>
+      <label class="rt-ctrl">
+        <span>🔠 ফন্ট:</span>
+        <input type="range" id="rng-font-px" min="7.5" max="14" step="0.5" value="${defInit.fontPx}" oninput="onLabFontRangeChange(this.value)" />
+        <b id="val-font-px">${defInit.fontPx}px</b>
+      </label>
+      <button type="button" class="btn-mode" onclick="saveInteractiveTableLayout()">💾 মাপ সেভ করুন</button>
+      <button type="button" class="btn-mode" onclick="resetInteractiveTableLayout()">🔄 রিসেট</button>
+      <span id="layout-save-status" style="font-size:11px;font-weight:800;color:#047857;"></span>
+    </div>
+  `;
+
+  const script = `
+    var __LAYOUT_KEY_PREFIX = 'magra_print_layout_${String(layoutKey).replace(/[^a-zA-Z0-9_-]/g, '_')}';
+    var __MODE_DEFAULTS = ${JSON.stringify(defaultsByMode)};
+    var __CUR_RESIZE_MODE = '${initialMode}';
+    var __CUSTOM_COL_PCTS = null;
+
+    function getTargetTable() {
+      return document.querySelector('${tableSelector}');
+    }
+    function snapshotOrigThStyles(tbl) {
+      if (!tbl || tbl.dataset.origSnap) return;
+      var ths = tbl.querySelectorAll('thead th');
+      for (var i = 0; i < ths.length; i++) {
+        ths[i].dataset.origStyleWidth = ths[i].style.width || '';
+      }
+      tbl.dataset.origLayout = tbl.style.tableLayout || '';
+      tbl.dataset.origSnap = '1';
+    }
+    function applyColPctsToTable(tbl, pcts) {
+      if (!tbl || !Array.isArray(pcts) || !pcts.length) return;
+      snapshotOrigThStyles(tbl);
+      var ths = tbl.querySelectorAll('thead th');
+      if (ths.length !== pcts.length) return;
+      tbl.style.tableLayout = 'fixed';
+      for (var i = 0; i < ths.length; i++) {
+        ths[i].style.setProperty('width', Number(pcts[i]).toFixed(2) + '%', 'important');
+      }
+      __CUSTOM_COL_PCTS = pcts.slice();
+    }
+    function clearCustomColPcts(tbl) {
+      if (!tbl) return;
+      var ths = tbl.querySelectorAll('thead th');
+      for (var i = 0; i < ths.length; i++) {
+        ths[i].style.removeProperty('width');
+        if (ths[i].dataset.origStyleWidth) {
+          ths[i].style.width = ths[i].dataset.origStyleWidth;
+        }
+      }
+      tbl.style.tableLayout = tbl.dataset.origLayout || '';
+      __CUSTOM_COL_PCTS = null;
+    }
+    function onLabRowRangeChange(val) {
+      var v = parseFloat(val);
+      if (!isFinite(v)) return;
+      document.body.classList.add('has-table-custom-rows');
+      document.documentElement.style.setProperty('--tbl-pad-v', v + 'px');
+      document.documentElement.style.setProperty('--tbl-row-min', Math.round(v * 2.2 + 12) + 'px');
+      document.documentElement.style.setProperty('--tbl-tr-min', Math.round(v * 3.8 + 14) + 'px');
+      var lbl = document.getElementById('val-row-pad');
+      if (lbl) lbl.textContent = v + 'px';
+      if (typeof equalizeKvRows === 'function') equalizeKvRows();
+    }
+    function onLabFontRangeChange(val) {
+      var v = parseFloat(val);
+      if (!isFinite(v)) return;
+      document.body.classList.add('has-table-custom-font');
+      document.documentElement.style.setProperty('--tbl-font', v + 'px');
+      var lbl = document.getElementById('val-font-px');
+      if (lbl) lbl.textContent = v + 'px';
+      if (typeof equalizeKvRows === 'function') equalizeKvRows();
+    }
+    function flashLayoutStatus(msg) {
+      var el = document.getElementById('layout-save-status');
+      if (!el) return;
+      el.textContent = msg;
+      clearTimeout(window.__layoutStatusTimer);
+      window.__layoutStatusTimer = setTimeout(function() { if (el) el.textContent = ''; }, 2400);
+    }
+    function saveInteractiveTableLayout() {
+      try {
+        var rEl = document.getElementById('rng-row-pad');
+        var fEl = document.getElementById('rng-font-px');
+        var payload = {
+          colPcts: __CUSTOM_COL_PCTS,
+          padV: document.body.classList.contains('has-table-custom-rows') && rEl ? parseFloat(rEl.value) : null,
+          fontPx: document.body.classList.contains('has-table-custom-font') && fEl ? parseFloat(fEl.value) : null
+        };
+        localStorage.setItem(__LAYOUT_KEY_PREFIX + '_' + __CUR_RESIZE_MODE, JSON.stringify(payload));
+        flashLayoutStatus('✓ মাপ সেভ হয়েছে!');
+      } catch (e) {
+        flashLayoutStatus('সেভ ব্যর্থ');
+      }
+    }
+    function resetInteractiveTableLayout() {
+      try { localStorage.removeItem(__LAYOUT_KEY_PREFIX + '_' + __CUR_RESIZE_MODE); } catch (e) {}
+      var tbl = getTargetTable();
+      clearCustomColPcts(tbl);
+      document.body.classList.remove('has-table-custom-rows', 'has-table-custom-font');
+      document.documentElement.style.removeProperty('--tbl-pad-v');
+      document.documentElement.style.removeProperty('--tbl-row-min');
+      document.documentElement.style.removeProperty('--tbl-tr-min');
+      document.documentElement.style.removeProperty('--tbl-font');
+      var def = __MODE_DEFAULTS[__CUR_RESIZE_MODE] || __MODE_DEFAULTS.portrait;
+      var rEl = document.getElementById('rng-row-pad');
+      var fEl = document.getElementById('rng-font-px');
+      var rLbl = document.getElementById('val-row-pad');
+      var fLbl = document.getElementById('val-font-px');
+      if (rEl) rEl.value = def.padV;
+      if (fEl) fEl.value = def.fontPx;
+      if (rLbl) rLbl.textContent = def.padV + 'px';
+      if (fLbl) fLbl.textContent = def.fontPx + 'px';
+      if (typeof equalizeKvRows === 'function') equalizeKvRows();
+      flashLayoutStatus('🔄 ডিফল্ট হয়েছে');
+    }
+    function loadSavedTableLayoutForMode(mode) {
+      __CUR_RESIZE_MODE = mode || 'portrait';
+      var tbl = getTargetTable();
+      clearCustomColPcts(tbl);
+      document.body.classList.remove('has-table-custom-rows', 'has-table-custom-font');
+      document.documentElement.style.removeProperty('--tbl-pad-v');
+      document.documentElement.style.removeProperty('--tbl-row-min');
+      document.documentElement.style.removeProperty('--tbl-tr-min');
+      document.documentElement.style.removeProperty('--tbl-font');
+      var def = __MODE_DEFAULTS[__CUR_RESIZE_MODE] || __MODE_DEFAULTS.portrait;
+      var rEl = document.getElementById('rng-row-pad');
+      var fEl = document.getElementById('rng-font-px');
+      var rLbl = document.getElementById('val-row-pad');
+      var fLbl = document.getElementById('val-font-px');
+      if (rEl) rEl.value = def.padV;
+      if (fEl) fEl.value = def.fontPx;
+      if (rLbl) rLbl.textContent = def.padV + 'px';
+      if (fLbl) fLbl.textContent = def.fontPx + 'px';
+      try {
+        var raw = localStorage.getItem(__LAYOUT_KEY_PREFIX + '_' + __CUR_RESIZE_MODE);
+        if (raw) {
+          var saved = JSON.parse(raw);
+          if (saved && Array.isArray(saved.colPcts)) applyColPctsToTable(tbl, saved.colPcts);
+          if (saved && saved.padV !== null && saved.padV !== undefined) {
+            if (rEl) rEl.value = saved.padV;
+            onLabRowRangeChange(saved.padV);
+          }
+          if (saved && saved.fontPx !== null && saved.fontPx !== undefined) {
+            if (fEl) fEl.value = saved.fontPx;
+            onLabFontRangeChange(saved.fontPx);
+          }
+        }
+      } catch (e) {}
+      if (typeof equalizeKvRows === 'function') equalizeKvRows();
+    }
+    function attachColumnResizers() {
+      var tbl = getTargetTable();
+      if (!tbl) return;
+      snapshotOrigThStyles(tbl);
+      var ths = tbl.querySelectorAll('thead th');
+      for (var i = 0; i < ths.length - 1; i++) {
+        (function(colIdx) {
+          var th = ths[colIdx];
+          if (th.querySelector('.col-resizer')) return;
+          th.classList.add('resizable-th');
+          var handle = document.createElement('span');
+          handle.className = 'col-resizer';
+          handle.title = 'ডান-বাম টেনে কলাম ছোট-বড় করুন';
+          handle.addEventListener('mousedown', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var curThs = tbl.querySelectorAll('thead th');
+            var pxWidths = [];
+            var totW = 0;
+            for (var k = 0; k < curThs.length; k++) {
+              var w = curThs[k].getBoundingClientRect().width;
+              pxWidths.push(w);
+              totW += w;
+            }
+            if (totW <= 0) return;
+            var initPcts = pxWidths.map(function(w) { return (w / totW) * 100; });
+            applyColPctsToTable(tbl, initPcts);
+            var startX = e.clientX;
+            var wA = pxWidths[colIdx];
+            var wB = pxWidths[colIdx + 1];
+            var minPx = 22;
+            handle.classList.add('dragging');
+            document.body.style.userSelect = 'none';
+            document.body.style.cursor = 'col-resize';
+            function onMove(ev) {
+              var dx = ev.clientX - startX;
+              var clampedDx = Math.max(minPx - wA, Math.min(wB - minPx, dx));
+              var newA = wA + clampedDx;
+              var newB = wB - clampedDx;
+              var pcts = __CUSTOM_COL_PCTS.slice();
+              pcts[colIdx] = (newA / totW) * 100;
+              pcts[colIdx + 1] = (newB / totW) * 100;
+              applyColPctsToTable(tbl, pcts);
+              flashLayoutStatus('কলাম: ' + pcts[colIdx].toFixed(1) + '% ↔ ' + pcts[colIdx + 1].toFixed(1) + '%');
+              if (typeof equalizeKvRows === 'function') equalizeKvRows();
+            }
+            function onUp() {
+              handle.classList.remove('dragging');
+              document.body.style.userSelect = '';
+              document.body.style.cursor = '';
+              document.removeEventListener('mousemove', onMove);
+              document.removeEventListener('mouseup', onUp);
+            }
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+          });
+          th.appendChild(handle);
+        })(i);
+      }
+    }
+  `;
+
+  return { styles, controlsHtml, script };
+}
+
+function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false, options = {}) {
+  const { interactiveResize = false, layoutKey = 'emis_pad_report' } = options || {};
   const win = window.open('', '_blank');
   if (!win) {
     alert('পপ-আপ উইন্ডো ব্লক করা হয়েছে। অনুগ্রহ করে ব্রাউজারের পপ-আপ অনুমতি দিন।');
@@ -61,6 +309,14 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
   }
   const todayBn = new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' });
   const initialMode = landscape ? 'landscape' : 'portrait';
+  const resizeBundle = interactiveResize
+    ? buildInteractiveResizeBundle({
+        layoutKey,
+        initialMode,
+        tableSelector: 'table.kv-report-table',
+        defaultsByMode: { portrait: { padV: 3, fontPx: 8.5 }, landscape: { padV: 5, fontPx: 9.8 } }
+      })
+    : { styles: '', controlsHtml: '', script: '' };
   win.document.write(`<!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -70,10 +326,12 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
   <style>
     html, body { font-family: 'SolaimanLipi', 'Kalpurush', 'Noto Sans Bengali', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 11.5px; }
     ${SCHOOL_PAD_STYLES}
-    .print-orientation-bar { position: fixed; top: 8px; right: 12px; z-index: 9999; display: flex; gap: 6px; align-items: center; background: rgba(255,255,255,0.96); border: 1.5px solid #047857; border-radius: 8px; padding: 5px 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
-    .print-orientation-bar button { border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; padding: 4px 10px; border-radius: 5px; font-weight: 700; font-size: 11.5px; cursor: pointer; font-family: inherit; }
-    .print-orientation-bar button.active { background: #047857; color: #ffffff; border-color: #047857; }
+    .print-orientation-bar { ${interactiveResize ? 'position: sticky; top: 0; z-index: 9999; margin-bottom: 10px;' : 'position: fixed; top: 8px; right: 12px; z-index: 9999;'} display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; background: rgba(240,253,250,0.98); border: 1.5px solid #047857; border-radius: 8px; padding: 6px 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+    .print-orientation-bar button, .print-orientation-bar .btn-mode { border: 1px solid #cbd5e1; background: #ffffff; color: #0f172a; padding: 4px 10px; border-radius: 5px; font-weight: 700; font-size: 11.5px; cursor: pointer; font-family: inherit; }
+    .print-orientation-bar button.active, .print-orientation-bar .btn-mode.active { background: #047857; color: #ffffff; border-color: #047857; }
+    .print-orientation-bar .btn-print { background: #0f766e; color: #ffffff; border-color: #0f766e; font-weight: 800; }
     @media print { .print-orientation-bar { display: none !important; } }
+    ${resizeBundle.styles}
     .print-sheet { display: flex; flex-direction: column; box-sizing: border-box; }
     .print-body { flex: 1 0 auto; display: flex; flex-direction: column; }
     body.mode-landscape .print-sheet { min-height: 188mm; }
@@ -133,9 +391,13 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
 </head>
 <body class="mode-${initialMode}">
   <div class="print-orientation-bar">
-    <span style="font-size:11px;font-weight:800;color:#065f46;">পেজ:</span>
-    <button type="button" id="btn-portrait" class="${!landscape ? 'active' : ''}" onclick="switchPrintMode('portrait')">▯ A4 Portrait</button>
-    <button type="button" id="btn-landscape" class="${landscape ? 'active' : ''}" onclick="switchPrintMode('landscape')">▭ A4 Landscape</button>
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+      <span style="font-size:11px;font-weight:800;color:#065f46;">পেজ:</span>
+      <button type="button" id="btn-portrait" class="${!landscape ? 'active' : ''}" onclick="switchPrintMode('portrait')">▯ A4 Portrait</button>
+      <button type="button" id="btn-landscape" class="${landscape ? 'active' : ''}" onclick="switchPrintMode('landscape')">▭ A4 Landscape</button>
+    </div>
+    ${interactiveResize ? `<button type="button" class="btn-print" onclick="window.print()">🖨️ এখনই প্রিন্ট করুন / Save as PDF</button>` : ''}
+    ${resizeBundle.controlsHtml}
   </div>
   <div class="print-sheet">
     ${SCHOOL_PAD_HEADER_HTML}
@@ -168,6 +430,7 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
         }
       }
     }
+    ${resizeBundle.script}
     function switchPrintMode(mode) {
       var isLand = mode === 'landscape';
       document.body.className = 'mode-' + mode;
@@ -177,12 +440,15 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
       var bl = document.getElementById('btn-landscape');
       if (bp) bp.className = isLand ? '' : 'active';
       if (bl) bl.className = isLand ? 'active' : '';
+      if (typeof loadSavedTableLayoutForMode === 'function') loadSavedTableLayoutForMode(mode);
       equalizeKvRows();
-      window.print();
+      ${interactiveResize ? '' : 'window.print();'}
     }
     equalizeKvRows();
+    if (typeof attachColumnResizers === 'function') attachColumnResizers();
+    if (typeof loadSavedTableLayoutForMode === 'function') loadSavedTableLayoutForMode('${initialMode}');
     window.addEventListener('beforeprint', equalizeKvRows);
-    window.onload = function(){ equalizeKvRows(); window.print(); };
+    window.onload = function(){ equalizeKvRows(); ${interactiveResize ? '' : 'window.print();'} };
   </script>
 </body>
 </html>`);
@@ -1829,7 +2095,7 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
           <PrintOrientationToggle value={printOrientation} onChange={setPrintOrientation} />
           <button
             type="button"
-            onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), isLandscape)}
+            onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), isLandscape, tab === 'computer_labs' ? { interactiveResize: true, layoutKey: 'computer_labs_room' } : undefined)}
             style={{ background: '#ffffff', color: '#065f46', border: '1.5px solid #047857', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
           >
             {lockedTab ? '🖨️ বিদ্যালয়ের প্যাডে প্রিন্ট / PDF' : '🖨️ বর্তমান ট্যাব প্রিন্ট'}
@@ -2751,7 +3017,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
           <PrintOrientationToggle value={printOrientation} onChange={setPrintOrientation} />
-          <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), isLandscape)} style={{ background: '#0f172a', color: '#fff' }}>
+          <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), isLandscape, tab === 'computer_labs' ? { interactiveResize: true, layoutKey: 'computer_labs_room' } : undefined)} style={{ background: '#0f172a', color: '#fff' }}>
             {lockedTab ? '🖨️ ল্যাব প্রতিবেদন প্রিন্ট / PDF' : '🖨️ বর্তমান ট্যাব প্রিন্ট'}
           </button>
           {!lockedTab && (
@@ -3226,6 +3492,12 @@ export function openLabStockRegisterPrintWindow({
   const memoNum = `মপাউবি/আইসিটি-ল্যাব/${String(targetRegister).toUpperCase()}/২০২৬/${Math.floor(100 + Math.random() * 900)}`;
   const todayBn = new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' });
   const initialMode = landscape ? 'landscape' : 'portrait';
+  const stockResizeBundle = buildInteractiveResizeBundle({
+    layoutKey: `lab_stock_${targetRegister}`,
+    initialMode,
+    tableSelector: 'table.stock-register-table',
+    defaultsByMode: { portrait: { padV: 5, fontPx: 9 }, landscape: { padV: 6, fontPx: 10.5 } }
+  });
 
   const w = window.open('', '_blank', 'width=1100,height=850');
   if (!w) {
@@ -3428,18 +3700,20 @@ export function openLabStockRegisterPrintWindow({
       .no-print { display: none !important; }
       body { padding: 0; }
     }
+    ${stockResizeBundle.styles}
   </style>
 </head>
 <body class="mode-${initialMode}">
   <div class="no-print">
     <span style="font-weight: 700; color: #0f766e; font-size: 12.5px;">
-      🖨️ কম্পিউটার ল্যাব অফিশিয়াল প্রাতিষ্ঠানিক প্রতিবেদন প্রস্তুত।
+      🖨️ কম্পিউটার ল্যাব প্রিন্ট প্রিভিউ — কলাম ও রো ছোট-বড় করে তারপর প্রিন্ট করুন।
     </span>
     <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-      <button type="button" id="lab-btn-portrait" class="btn-mode ${!landscape ? 'active' : ''}" onclick="switchLabPrintMode('portrait')">▯ A4 Portrait-এ প্রিন্ট</button>
-      <button type="button" id="lab-btn-landscape" class="btn-mode ${landscape ? 'active' : ''}" onclick="switchLabPrintMode('landscape')">▭ A4 Landscape-এ প্রিন্ট</button>
+      <button type="button" id="lab-btn-portrait" class="btn-mode ${!landscape ? 'active' : ''}" onclick="switchLabPrintMode('portrait')">▯ A4 Portrait</button>
+      <button type="button" id="lab-btn-landscape" class="btn-mode ${landscape ? 'active' : ''}" onclick="switchLabPrintMode('landscape')">▭ A4 Landscape</button>
       <button type="button" class="btn-print" onclick="window.print()">🖨️ এখনই প্রিন্ট করুন / Save as PDF</button>
     </div>
+    ${stockResizeBundle.controlsHtml}
   </div>
 
   <div class="header-box">
@@ -3466,7 +3740,7 @@ export function openLabStockRegisterPrintWindow({
     ` : ''}
   </div>
 
-  <table>
+  <table class="stock-register-table">
     <thead>
       <tr>
         <th class="th-sl" style="width: 30px; text-align: center;">ক্র.</th>
@@ -3507,6 +3781,7 @@ export function openLabStockRegisterPrintWindow({
   </div>
 
   <script>
+    ${stockResizeBundle.script}
     function switchLabPrintMode(mode) {
       var isLand = mode === 'landscape';
       document.body.className = 'mode-' + mode;
@@ -3518,10 +3793,11 @@ export function openLabStockRegisterPrintWindow({
       var bl = document.getElementById('lab-btn-landscape');
       if (bp) bp.className = isLand ? 'btn-mode' : 'btn-mode active';
       if (bl) bl.className = isLand ? 'btn-mode active' : 'btn-mode';
-      window.print();
+      if (typeof loadSavedTableLayoutForMode === 'function') loadSavedTableLayoutForMode(mode);
     }
     window.onload = function() {
-      setTimeout(function() { window.print(); }, 350);
+      if (typeof attachColumnResizers === 'function') attachColumnResizers();
+      if (typeof loadSavedTableLayoutForMode === 'function') loadSavedTableLayoutForMode('${initialMode}');
     };
   </script>
 </body>
