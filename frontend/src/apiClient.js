@@ -1198,6 +1198,7 @@ function handleMockRequest(path, opts = {}) {
     { feature_key: 'admin.routine', label_bn: 'ক্লাস রুটিন', scope: 'admin', group_name: 'একাডেমিক', enabled: true },
     { feature_key: 'admin.institution', label_bn: 'প্রাতিষ্ঠানিক তথ্য', scope: 'admin', group_name: 'প্রশাসন', enabled: true },
     { feature_key: 'admin.sports_culture', label_bn: 'ক্রীড়া ও সংস্কৃতি', scope: 'admin', group_name: 'প্রশাসন', enabled: true },
+    { feature_key: 'admin.ict_dept', label_bn: 'তথ্য ও প্রযুক্তি বিভাগ', scope: 'admin', group_name: 'প্রশাসন', enabled: true },
     { feature_key: 'admin.finance', label_bn: 'ফি ও হিসাব', scope: 'admin', group_name: 'প্রশাসন', enabled: true },
     { feature_key: 'admin.library', label_bn: 'লাইব্রেরি', scope: 'admin', group_name: 'প্রশাসন', enabled: true },
     { feature_key: 'admin.guide', label_bn: 'শিক্ষার্থীর গাইড', scope: 'admin', group_name: 'শিক্ষা', enabled: true },

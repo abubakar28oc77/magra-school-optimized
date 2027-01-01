@@ -2489,42 +2489,6 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
 
         <button
           type="button"
-          onClick={() => setActiveTab('lab')}
-          style={{
-            padding: '10px 18px',
-            borderRadius: '10px',
-            border: activeTab === 'lab' ? 'none' : '1px solid #cbd5e1',
-            background: activeTab === 'lab' ? 'linear-gradient(135deg, #0f766e, #14b8a6)' : '#ffffff',
-            color: activeTab === 'lab' ? '#ffffff' : '#334155',
-            fontWeight: 700,
-            fontSize: '14px',
-            cursor: 'pointer',
-            boxShadow: activeTab === 'lab' ? '0 4px 10px rgba(20,184,166,0.3)' : 'none'
-          }}
-        >
-          💻 কম্পিউটার ল্যাব ({data.lab?.devices?.length || 0} টি ডিভাইস)
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('multimedia')}
-          style={{
-            padding: '10px 18px',
-            borderRadius: '10px',
-            border: activeTab === 'multimedia' ? 'none' : '1px solid #cbd5e1',
-            background: activeTab === 'multimedia' ? 'linear-gradient(135deg, #7c3aed, #8b5cf6)' : '#ffffff',
-            color: activeTab === 'multimedia' ? '#ffffff' : '#334155',
-            fontWeight: 700,
-            fontSize: '14px',
-            cursor: 'pointer',
-            boxShadow: activeTab === 'multimedia' ? '0 4px 10px rgba(139,92,246,0.3)' : 'none'
-          }}
-        >
-          🖥️ মাল্টিমিডিয়া ক্লাসরুম ({data.multimedia?.schedule?.length || 0} টি রুটিন)
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveTab('scouts')}
           style={{
             padding: '10px 18px',

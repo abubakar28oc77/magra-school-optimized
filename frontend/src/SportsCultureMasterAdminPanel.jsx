@@ -15,10 +15,11 @@ import { SubmenuDetailModal } from './SubmenuDetailModal';
 import { AcademicYearSwitcherBar } from './AcademicYearSwitcherBar';
 import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr } from './academicYearUtils';
 
-export function SportsCultureMasterAdminPanel({ sub, setSub }) {
+export function SportsCultureMasterAdminPanel({ sub, setSub, domainMode = 'sports_culture' }) {
+  const isIctDept = domainMode === 'ict_dept';
   const activeCurrentYear = getActiveAcademicYear();
   const [selectedYear, setSelectedYear] = useState(() => activeCurrentYear);
-  const [activeTab, setActiveTab] = useState(sub || 'sports');
+  const [activeTab, setActiveTab] = useState(sub || (isIctDept ? 'lab' : 'sports'));
   const [religiousData, setReligiousData] = useState(() => getStoredReligiousEventsDataForYear(activeCurrentYear));
   const [toastMsg, setToastMsg] = useState('');
   const [previewModalKey, setPreviewModalKey] = useState(null);
@@ -26,8 +27,14 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
   useEffect(() => {
     if (sub && sub !== activeTab) {
       setActiveTab(sub);
+    } else if (!sub) {
+      if (isIctDept && !['lab', 'multimedia', 'ict'].includes(activeTab)) {
+        setActiveTab('lab');
+      } else if (!isIctDept && ['lab', 'multimedia'].includes(activeTab)) {
+        setActiveTab('sports');
+      }
     }
-  }, [sub]);
+  }, [sub, domainMode]);
 
   useEffect(() => {
     setReligiousData(getStoredReligiousEventsDataForYear(selectedYear));
@@ -76,23 +83,29 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
     showToast(`✓ ${toBnDigitsYear(selectedYear)} শিক্ষাবর্ষের '${typeLabel}' ডিফল্ট ডেটায় রিসেট হয়েছে।`);
   };
 
-  const tabsList = [
-    { key: 'clubs', label: 'ক্লাব ও সংগঠন', icon: '🏛️' },
-    { key: 'sports', label: 'বার্ষিক ক্রীড়া', icon: '🏃‍♂️' },
-    { key: 'culture', label: 'সাংস্কৃতিক অনুষ্ঠান', icon: '🎭' },
-    { key: 'achievements', label: 'অর্জন ও পুরস্কার', icon: '🏆' },
-    { key: 'tour', label: 'শিক্ষা সফর', icon: '🚌' },
-    { key: 'lab', label: 'কম্পিউটার ল্যাব', icon: '🖥️' },
-    { key: 'multimedia', label: 'মাল্টিমিডিয়া ক্লাসরুম', icon: '📽️' },
-    { key: 'scouts', label: 'স্কাউট ও গাইড', icon: '⚜️' },
-    { key: 'inter', label: 'আন্তঃবিদ্যালয় ক্রীড়া', icon: '⚽' },
-    { key: 'milad', label: 'মিলাদ-মাহফিল', icon: '🕌' },
-    { key: 'puja', label: 'পূজা', icon: '🪔' },
-    { key: 'freshers_farewell', label: 'নবীনবরণ ও বিদায় অনুষ্ঠান', icon: '🎓' }
-  ];
+  const allTabsList = isIctDept
+    ? [
+        { key: 'lab', label: 'কম্পিউটার ল্যাব', icon: '💻' },
+        { key: 'multimedia', label: 'মাল্টিমিডিয়া ক্লাসরুম', icon: '📽️' },
+        { key: 'ict', label: 'মগড়া স্কুল আইসিটি ক্লাব', icon: '🛰️' }
+      ]
+    : [
+        { key: 'clubs', label: 'ক্লাব ও সংগঠন', icon: '🏛️' },
+        { key: 'sports', label: 'বার্ষিক ক্রীড়া', icon: '🏃‍♂️' },
+        { key: 'culture', label: 'সাংস্কৃতিক অনুষ্ঠান', icon: '🎭' },
+        { key: 'achievements', label: 'অর্জন ও পুরস্কার', icon: '🏆' },
+        { key: 'tour', label: 'শিক্ষা সফর', icon: '🚌' },
+        { key: 'scouts', label: 'স্কাউট ও গাইড', icon: '⚜️' },
+        { key: 'inter', label: 'আন্তঃবিদ্যালয় ক্রীড়া', icon: '⚽' },
+        { key: 'milad', label: 'মিলাদ-মাহফিল', icon: '🕌' },
+        { key: 'puja', label: 'পূজা', icon: '🪔' },
+        { key: 'freshers_farewell', label: 'নবীনবরণ ও বিদায় অনুষ্ঠান', icon: '🎓' }
+      ];
+  const tabsList = allTabsList;
 
   const navKeyMap = {
     clubs: 'public.nav.sport.clubs',
+    ict: 'public.nav.sport.ict',
     sports: 'public.nav.sport.sports',
     culture: 'public.nav.sport.culture',
     achievements: 'public.nav.sport.achievements',
@@ -106,7 +119,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
     freshers_farewell: 'public.nav.sport.freshers_farewell'
   };
 
-  const getTabLabel = (k) => tabsList.find(t => t.key === k)?.label || 'ক্রীড়া ও সংস্কৃতি';
+  const getTabLabel = (k) => tabsList.find(t => t.key === k)?.label || (isIctDept ? 'তথ্য ও প্রযুক্তি বিভাগ' : 'ক্রীড়া ও সংস্কৃতি');
 
   const openPreview = (tabKey) => {
     setPreviewModalKey({
@@ -139,7 +152,9 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
 
       {/* Main Header Banner */}
       <div style={{
-        background: 'linear-gradient(135deg, #047857 0%, #065f46 50%, #1e3a8a 100%)',
+        background: isIctDept
+          ? 'linear-gradient(135deg, #0f766e 0%, #0369a1 50%, #1e1b4b 100%)'
+          : 'linear-gradient(135deg, #047857 0%, #065f46 50%, #1e3a8a 100%)',
         color: '#ffffff',
         padding: '18px 22px',
         borderRadius: '12px',
@@ -158,14 +173,18 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
             borderRadius: '10px',
             fontSize: '28px'
           }}>
-            🏅
+            {isIctDept ? '💻' : '🏅'}
           </div>
           <div>
             <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800, letterSpacing: '-0.3px' }}>
-              ক্রীড়া ও সংস্কৃতি সমন্বিত ডাটা ইনপুট ও ব্যবস্থাপনা প্যানেল
+              {isIctDept
+                ? 'তথ্য ও প্রযুক্তি বিভাগ — সমন্বিত ডাটা ইনপুট ও ব্যবস্থাপনা প্যানেল'
+                : 'ক্রীড়া ও সংস্কৃতি সমন্বিত ডাটা ইনপুট ও ব্যবস্থাপনা প্যানেল'}
             </h2>
             <p style={{ margin: '4px 0 0', fontSize: '13px', opacity: 0.9 }}>
-              মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • ভিউ পেজের ১২টি সহশিক্ষা, ক্লাব, ক্রীড়া ও ধর্মীয় উৎসবের লাইভ তথ্য নিয়ন্ত্রণ
+              {isIctDept
+                ? 'মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • কম্পিউটার ল্যাব (আইসিটিডি ডিজিটাল ল্যাব), মাল্টিমিডিয়া ক্লাসরুম ও মগড়া স্কুল আইসিটি ক্লাব পরিচালনা'
+                : 'মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • ভিউ পেজের সহশিক্ষা, ক্লাব, ক্রীড়া ও ধর্মীয় উৎসবের লাইভ তথ্য নিয়ন্ত্রণ'}
             </p>
           </div>
         </div>
@@ -377,7 +396,13 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
               ]}
               tips="১৬ জন সম্মানিত শিক্ষকের ক্যানোনিক্যাল রোস্টার অনুযায়ী ক্লাস এন্ট্রি সম্পন্ন করুন।"
             />
-            <SportsCultureAdminEngine initialSection="multimedia" selectedYear={selectedYear} />
+            <SportsCultureAdminEngine
+              initialSection="multimedia"
+              selectedYear={selectedYear}
+              onPreview={() => openPreview('multimedia')}
+              onToast={showToast}
+              hideDomainHeader={true}
+            />
           </div>
         )}
 
