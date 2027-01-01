@@ -43,6 +43,7 @@ const BUILDING_TABS = [
   { key: 'science_labs', label: 'বিজ্ঞানাগার', icon: '🔬' },
   { key: 'library_rooms', label: 'গ্রন্থাগার', icon: '📚' },
   { key: 'computer_labs', label: 'কম্পিউটার ল্যাব', icon: '💻' },
+  { key: 'multimedia_classrooms', label: 'মাল্টিমিডিয়া ক্লাসরুম', icon: '📽️' },
   { key: 'auditoriums', label: 'অডিটোরিয়াম', icon: '🎭' },
   { key: 'language_clubs', label: 'ল্যাংগুয়েজ ক্লাব', icon: '🗣️' },
   { key: 'store_rooms', label: 'স্টোররুম', icon: '📦' },
@@ -439,6 +440,148 @@ function createStandardRoomTabConfig({
   };
 }
 
+function createLabOrMultimediaConfig({
+  listKey,
+  title,
+  addLabel,
+  summaryTotalLabel,
+  roomNamePlaceholder,
+  typeLabel,
+  typeOptions,
+  inchargeLabel,
+  includeProjector = false,
+  defaultName,
+  defaultType,
+  defaultIncharge,
+  defaultCounts = {}
+}) {
+  return {
+    listKey,
+    title,
+    addLabel,
+    allowCustomFeatures: true,
+    allowFieldHide: true,
+    columns: [
+      { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}`, printRows: (r) => [['কক্ষ নম্বর', r.room_no || '—'], ['কক্ষের নাম', r.name || '—']] },
+      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => visibleKeyPairs(r, [['ভবন', r.building_name || '—', 'building_name'], ['তলা', r.floor || '—', 'floor']]).map(([k, v]) => [k, v]) },
+      { key: 'lab_type', label: typeLabel },
+      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => {
+        const parts = visibleKeyPairs(r, [['দৈ', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্র', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft']]).map(([k, v]) => `${k}: ${v}`);
+        const sizeExtra = getExtraFeaturesBySection(r, 'size').map(ef => `${ef.label || 'বিবরণ'}: ${ef.value || '—'}`);
+        const all = [...parts, ...sizeExtra];
+        return all.length ? all.join(' • ') : '—';
+      }, printRows: (r) => {
+        const std = visibleKeyPairs(r, [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft']]).map(([k, v]) => [k, v]);
+        const sizeExtra = getExtraFeaturesBySection(r, 'size').map(ef => [ef.label || 'বিবরণ', ef.value || '—']);
+        return [...std, ...sizeExtra];
+      } },
+      { key: 'pcs', label: 'কম্পিউটার/ল্যাপটপ ও সচল', render: (r) => {
+        const items = visibleKeyPairs(r, [['ডে', toBn(r.desktop_count ?? 0), 'desktop_count'], ['ল্যা', toBn(r.laptop_count ?? 0), 'laptop_count'], ['সচল', toBn(r.active_devices ?? 0), 'active_devices']]);
+        return items.length ? items.map(([k, v]) => `${k}: ${v}`).join(' • ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['ডেস্কটপ', toBn(r.desktop_count ?? 0), 'desktop_count'], ['ল্যাপটপ', toBn(r.laptop_count ?? 0), 'laptop_count'], ['সচল', toBn(r.active_devices ?? 0), 'active_devices']]).map(([k, v]) => [k, v]) },
+      { key: 'devices', label: 'অন্যান্য যন্ত্রপাতি', render: (r) => {
+        const devItems = [
+          ['প্রিন্টার', toBn(r.printers_count ?? 0), 'printers_count'],
+          ['IPS', toBn(r.ips_count ?? 0), 'ips_count'],
+          ['মডেম', toBn(r.modem_count ?? 0), 'modem_count'],
+          ...(includeProjector ? [['প্রজেক্টর/টিভি', toBn(r.projector_count ?? 0), 'projector_count']] : [])
+        ];
+        const std = visibleKeyPairs(r, devItems);
+        const extra = (Array.isArray(r.extra_features) ? r.extra_features : []).filter(ef => !['size', 'furniture'].includes(getExtraFeatureSection(ef))).map(ef => `${ef.label || 'ফিচার'}: ${ef.value || 'হ্যাঁ'}`);
+        const all = [...std.map(([k, v]) => `${k}: ${v}`), ...extra];
+        return all.length ? all.join(', ') : '—';
+      }, printRows: (r) => {
+        const devItems = [
+          ['প্রিন্টার', toBn(r.printers_count ?? 0), 'printers_count'],
+          ['আইপিএস', toBn(r.ips_count ?? 0), 'ips_count'],
+          ['মডেম', toBn(r.modem_count ?? 0), 'modem_count'],
+          ...(includeProjector ? [['প্রজেক্টর / স্মার্ট টিভি', toBn(r.projector_count ?? 0), 'projector_count']] : [])
+        ];
+        const std = visibleKeyPairs(r, devItems).map(([k, v]) => [k, v]);
+        const extra = (Array.isArray(r.extra_features) ? r.extra_features : []).filter(ef => !['size', 'furniture'].includes(getExtraFeatureSection(ef))).map(ef => [ef.label || 'ফিচার', ef.value || 'হ্যাঁ']);
+        return [...std, ...extra];
+      } },
+      { key: 'furniture', label: 'আসবাবপত্র', render: (r) => {
+        const furnExtra = getExtraFeaturesBySection(r, 'furniture').map(ef => `${ef.label || 'আসবাব'}: ${ef.value || 'হ্যাঁ'}`);
+        const items = visibleKeyPairs(r, [['চে', toBn(r.chair_count ?? 0), 'chair_count'], ['টে', toBn(r.table_count ?? 0), 'table_count'], ['ডে', toBn(r.desk_count ?? 0), 'desk_count'], ['আল', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কে', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তা', toBn(r.shelf_count ?? 0), 'shelf_count']]).map(([k, v]) => `${k}:${v}`);
+        const all = [...furnExtra, ...items];
+        return all.length ? all.join(', ') : '—';
+      }, printRows: (r) => {
+        const furnExtra = getExtraFeaturesBySection(r, 'furniture').map(ef => [ef.label || 'আসবাব', ef.value || 'হ্যাঁ']);
+        const std = visibleKeyPairs(r, [['চেয়ার', toBn(r.chair_count ?? 0), 'chair_count'], ['টেবিল', toBn(r.table_count ?? 0), 'table_count'], ['ডেস্ক', toBn(r.desk_count ?? 0), 'desk_count'], ['আলমারি', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কেবিনেট', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তাক', toBn(r.shelf_count ?? 0), 'shelf_count']]).map(([k, v]) => [k, v]);
+        return [...furnExtra, ...std];
+      } },
+      { key: 'fixtures', label: 'বিদ্যুৎ/বোর্ড/লাইট/ফ্যান/ঝুড়ি', render: (r) => {
+        const items = visibleKeyPairs(r, [['বি', r.has_electricity || '—', 'has_electricity'], ['বো', r.has_board || '—', 'has_board'], ['লা', toBn(r.light_count ?? 0), 'light_count'], ['ফ্যা', toBn(r.fan_count ?? 0), 'fan_count'], ['ঝু', r.has_dustbin || '—', 'has_dustbin']]);
+        return items.length ? items.map(([k, v]) => `${k}:${v}`).join(' • ') : '—';
+      }, printRows: (r) => visibleKeyPairs(r, [['বিদ্যুৎ', r.has_electricity || '—', 'has_electricity'], ['বোর্ড', r.has_board || '—', 'has_board'], ['লাইট', toBn(r.light_count ?? 0), 'light_count'], ['ফ্যান', toBn(r.fan_count ?? 0), 'fan_count'], ['ঝুড়ি', r.has_dustbin || '—', 'has_dustbin']]).map(([k, v]) => [k, v]) }
+    ],
+    fields: [
+      { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
+      { key: 'name', label: 'কক্ষের নাম', placeholder: roomNamePlaceholder, required: true },
+      { key: 'building_name', label: 'ভবনের নাম', type: 'building_select' },
+      { key: 'floor', label: 'তলা', type: 'combobox', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
+      { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
+      { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
+      { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
+      { key: 'has_electricity', label: 'বিদ্যুৎ আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'has_board', label: 'বোর্ড সুবিধা আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'chair_count', label: 'চেয়ার সংখ্যা', type: 'number' },
+      { key: 'table_count', label: 'টেবিল সংখ্যা', type: 'number' },
+      { key: 'desk_count', label: 'ডেস্ক সংখ্যা', type: 'number' },
+      { key: 'shelf_count', label: 'তাক সংখ্যা', type: 'number' },
+      { key: 'almirah_count', label: 'আলমারি সংখ্যা', type: 'number' },
+      { key: 'cabinet_count', label: 'কেবিনেট সংখ্যা', type: 'number' },
+      { key: 'desktop_count', label: 'ডেস্কটপ কম্পিউটার সংখ্যা', type: 'number' },
+      { key: 'laptop_count', label: 'ল্যাপটপ সংখ্যা', type: 'number' },
+      { key: 'active_devices', label: 'সচল কম্পিউটার/ল্যাপটপ', type: 'number' },
+      { key: 'printers_count', label: 'প্রিন্টার সংখ্যা', type: 'number' },
+      { key: 'ips_count', label: 'আইপিএস সংখ্যা', type: 'number' },
+      { key: 'modem_count', label: 'মডেম সংখ্যা', type: 'number' },
+      ...(includeProjector ? [{ key: 'projector_count', label: 'প্রজেক্টর / স্মার্ট টিভি সংখ্যা', type: 'number' }] : []),
+      { key: 'light_count', label: 'লাইটের সংখ্যা', type: 'number' },
+      { key: 'fan_count', label: 'ফ্যানের সংখ্যা', type: 'number' },
+      { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি আছে কিনা?', type: 'select', options: YES_NO },
+      { key: 'lab_type', label: typeLabel, type: 'combobox', options: typeOptions, required: true },
+      { key: 'incharge', label: inchargeLabel },
+      { key: 'condition', label: 'বর্তমান অবস্থা', type: 'combobox', options: ['অতি উত্তম', 'উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] }
+    ],
+    defaultItem: {
+      room_no: '', name: defaultName, building_name: '', floor: 'নিচতলা',
+      length_ft: 30, width_ft: 20, area_sqft: 600, has_electricity: 'হ্যাঁ', has_board: 'হ্যাঁ',
+      chair_count: 25, table_count: 12, desk_count: 10, shelf_count: 2, almirah_count: 2, cabinet_count: 1,
+      desktop_count: 15, laptop_count: 5, active_devices: 20, nonfunctional_devices: 0,
+      printers_count: 1, ips_count: 1, modem_count: 1,
+      ...(includeProjector ? { projector_count: 1 } : {}),
+      light_count: 6, fan_count: 5, has_dustbin: 'হ্যাঁ',
+      lab_type: defaultType, incharge: defaultIncharge, condition: 'উত্তম',
+      hidden_fields: [], extra_features: [],
+      ...defaultCounts
+    },
+    summarize: (rows) => {
+      const showDesktop = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'desktop_count'));
+      const showLaptop = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'laptop_count'));
+      const showPrinter = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'printers_count'));
+      const showIps = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'ips_count'));
+      const showModem = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'modem_count'));
+      const pcTotal = rows.reduce((s, r) => s + (isFieldHidden(r, 'desktop_count') ? 0 : toNum(r.desktop_count)) + (isFieldHidden(r, 'laptop_count') ? 0 : toNum(r.laptop_count)), 0);
+      const pcLabel = showDesktop && showLaptop ? 'মোট কম্পিউটার/ল্যাপটপ' : (showLaptop ? 'মোট ল্যাপটপ' : 'মোট কম্পিউটার');
+      const devLabels = [showPrinter && 'প্রিন্টার', showIps && 'IPS', showModem && 'মডেম'].filter(Boolean);
+      const devVals = [
+        showPrinter && `প্রি:${toBn(rows.reduce((s, r) => s + toNum(r.printers_count), 0))}`,
+        showIps && `IPS:${toBn(rows.reduce((s, r) => s + toNum(r.ips_count), 0))}`,
+        showModem && `মডেম:${toBn(rows.reduce((s, r) => s + toNum(r.modem_count), 0))}`
+      ].filter(Boolean);
+      return [
+        { label: summaryTotalLabel, value: `${toBn(rows.length)} টি` },
+        { label: pcLabel, value: `${toBn(pcTotal)} টি (সচল ${toBn(rows.reduce((s, r) => s + toNum(r.active_devices), 0))})`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+        { label: devLabels.join(' / ') || 'অন্যান্য যন্ত্রপাতি', value: devVals.join(' • ') || '—', accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' },
+        { label: 'মোট আয়তন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.area_sqft), 0))} বর্গফুট`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
+      ];
+    }
+  };
+}
+
 const isBuildingDimFeature = (ef) => /দৈর্ঘ্য|প্রস্থ|length|width/i.test(String(ef?.label || ''));
 const BUILDING_TAB_CONFIGS = {
   buildings: {
@@ -727,115 +870,40 @@ const BUILDING_TAB_CONFIGS = {
     ]
   },
 
-  computer_labs: {
+  computer_labs: createLabOrMultimediaConfig({
     listKey: 'computer_labs',
     title: 'কম্পিউটার ল্যাবের বিবরণ',
     addLabel: '+ নতুন কম্পিউটার ল্যাব যুক্ত করুন',
-    allowCustomFeatures: true,
-    allowFieldHide: true,
-    columns: [
-      { key: 'room_no', label: 'কক্ষ নম্বর ও নাম', render: (r) => `${r.room_no || '—'} — ${r.name || ''}`, printRows: (r) => [['কক্ষ নম্বর', r.room_no || '—'], ['কক্ষের নাম', r.name || '—']] },
-      { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => visibleKeyPairs(r, [['ভবন', r.building_name || '—', 'building_name'], ['তলা', r.floor || '—', 'floor']]).map(([k, v]) => [k, v]) },
-      { key: 'lab_type', label: 'কম্পিউটার ল্যাবের ধরন' },
-      { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => {
-        const parts = visibleKeyPairs(r, [['দৈ', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্র', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft']]).map(([k, v]) => `${k}: ${v}`);
-        const sizeExtra = getExtraFeaturesBySection(r, 'size').map(ef => `${ef.label || 'বিবরণ'}: ${ef.value || '—'}`);
-        const all = [...parts, ...sizeExtra];
-        return all.length ? all.join(' • ') : '—';
-      }, printRows: (r) => {
-        const std = visibleKeyPairs(r, [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft']]).map(([k, v]) => [k, v]);
-        const sizeExtra = getExtraFeaturesBySection(r, 'size').map(ef => [ef.label || 'বিবরণ', ef.value || '—']);
-        return [...std, ...sizeExtra];
-      } },
-      { key: 'pcs', label: 'কম্পিউটার/ল্যাপটপ ও সচল', render: (r) => {
-        const items = visibleKeyPairs(r, [['ডে', toBn(r.desktop_count ?? 0), 'desktop_count'], ['ল্যা', toBn(r.laptop_count ?? 0), 'laptop_count'], ['সচল', toBn(r.active_devices ?? 0), 'active_devices']]);
-        return items.length ? items.map(([k, v]) => `${k}: ${v}`).join(' • ') : '—';
-      }, printRows: (r) => visibleKeyPairs(r, [['ডেস্কটপ', toBn(r.desktop_count ?? 0), 'desktop_count'], ['ল্যাপটপ', toBn(r.laptop_count ?? 0), 'laptop_count'], ['সচল', toBn(r.active_devices ?? 0), 'active_devices']]).map(([k, v]) => [k, v]) },
-      { key: 'devices', label: 'অন্যান্য যন্ত্রপাতি', render: (r) => {
-        const std = visibleKeyPairs(r, [['প্রিন্টার', toBn(r.printers_count ?? 0), 'printers_count'], ['IPS', toBn(r.ips_count ?? 0), 'ips_count'], ['মডেম', toBn(r.modem_count ?? 0), 'modem_count']]);
-        const extra = (Array.isArray(r.extra_features) ? r.extra_features : []).filter(ef => !['size', 'furniture'].includes(getExtraFeatureSection(ef))).map(ef => `${ef.label || 'ফিচার'}: ${ef.value || 'হ্যাঁ'}`);
-        const all = [...std.map(([k, v]) => `${k}: ${v}`), ...extra];
-        return all.length ? all.join(', ') : '—';
-      }, printRows: (r) => {
-        const std = visibleKeyPairs(r, [['প্রিন্টার', toBn(r.printers_count ?? 0), 'printers_count'], ['আইপিএস', toBn(r.ips_count ?? 0), 'ips_count'], ['মডেম', toBn(r.modem_count ?? 0), 'modem_count']]).map(([k, v]) => [k, v]);
-        const extra = (Array.isArray(r.extra_features) ? r.extra_features : []).filter(ef => !['size', 'furniture'].includes(getExtraFeatureSection(ef))).map(ef => [ef.label || 'ফিচার', ef.value || 'হ্যাঁ']);
-        return [...std, ...extra];
-      } },
-      { key: 'furniture', label: 'আসবাবপত্র', render: (r) => {
-        const furnExtra = getExtraFeaturesBySection(r, 'furniture').map(ef => `${ef.label || 'আসবাব'}: ${ef.value || 'হ্যাঁ'}`);
-        const items = visibleKeyPairs(r, [['চে', toBn(r.chair_count ?? 0), 'chair_count'], ['টে', toBn(r.table_count ?? 0), 'table_count'], ['ডে', toBn(r.desk_count ?? 0), 'desk_count'], ['আল', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কে', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তা', toBn(r.shelf_count ?? 0), 'shelf_count']]).map(([k, v]) => `${k}:${v}`);
-        const all = [...furnExtra, ...items];
-        return all.length ? all.join(', ') : '—';
-      }, printRows: (r) => {
-        const furnExtra = getExtraFeaturesBySection(r, 'furniture').map(ef => [ef.label || 'আসবাব', ef.value || 'হ্যাঁ']);
-        const std = visibleKeyPairs(r, [['চেয়ার', toBn(r.chair_count ?? 0), 'chair_count'], ['টেবিল', toBn(r.table_count ?? 0), 'table_count'], ['ডেস্ক', toBn(r.desk_count ?? 0), 'desk_count'], ['আলমারি', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কেবিনেট', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তাক', toBn(r.shelf_count ?? 0), 'shelf_count']]).map(([k, v]) => [k, v]);
-        return [...furnExtra, ...std];
-      } },
-      { key: 'fixtures', label: 'বিদ্যুৎ/বোর্ড/লাইট/ফ্যান/ঝুড়ি', render: (r) => {
-        const items = visibleKeyPairs(r, [['বি', r.has_electricity || '—', 'has_electricity'], ['বো', r.has_board || '—', 'has_board'], ['লা', toBn(r.light_count ?? 0), 'light_count'], ['ফ্যা', toBn(r.fan_count ?? 0), 'fan_count'], ['ঝু', r.has_dustbin || '—', 'has_dustbin']]);
-        return items.length ? items.map(([k, v]) => `${k}:${v}`).join(' • ') : '—';
-      }, printRows: (r) => visibleKeyPairs(r, [['বিদ্যুৎ', r.has_electricity || '—', 'has_electricity'], ['বোর্ড', r.has_board || '—', 'has_board'], ['লাইট', toBn(r.light_count ?? 0), 'light_count'], ['ফ্যান', toBn(r.fan_count ?? 0), 'fan_count'], ['ঝুড়ি', r.has_dustbin || '—', 'has_dustbin']]).map(([k, v]) => [k, v]) }
-    ],
-    fields: [
-      { key: 'room_no', label: 'কক্ষ নম্বর', required: true },
-      { key: 'name', label: 'কক্ষের নাম', placeholder: 'যেমন: শেখ রাসেল ডিজিটাল ল্যাব', required: true },
-      { key: 'building_name', label: 'ভবনের নাম', type: 'building_select' },
-      { key: 'floor', label: 'তলা', type: 'combobox', options: ['নিচতলা', '২য় তলা', '৩য় তলা', '৪র্থ তলা'] },
-      { key: 'length_ft', label: 'দৈর্ঘ্য (ফুট)', type: 'number' },
-      { key: 'width_ft', label: 'প্রস্থ (ফুট)', type: 'number' },
-      { key: 'area_sqft', label: 'আয়তন (বর্গফুট)', type: 'number' },
-      { key: 'has_electricity', label: 'বিদ্যুৎ আছে কিনা?', type: 'select', options: YES_NO },
-      { key: 'has_board', label: 'বোর্ড সুবিধা আছে কিনা?', type: 'select', options: YES_NO },
-      { key: 'chair_count', label: 'চেয়ার সংখ্যা', type: 'number' },
-      { key: 'table_count', label: 'টেবিল সংখ্যা', type: 'number' },
-      { key: 'desk_count', label: 'ডেস্ক সংখ্যা', type: 'number' },
-      { key: 'shelf_count', label: 'তাক সংখ্যা', type: 'number' },
-      { key: 'almirah_count', label: 'আলমারি সংখ্যা', type: 'number' },
-      { key: 'cabinet_count', label: 'কেবিনেট সংখ্যা', type: 'number' },
-      { key: 'desktop_count', label: 'ডেস্কটপ কম্পিউটার সংখ্যা', type: 'number' },
-      { key: 'laptop_count', label: 'ল্যাপটপ সংখ্যা', type: 'number' },
-      { key: 'active_devices', label: 'সচল কম্পিউটার/ল্যাপটপ', type: 'number' },
-      { key: 'printers_count', label: 'প্রিন্টার সংখ্যা', type: 'number' },
-      { key: 'ips_count', label: 'আইপিএস সংখ্যা', type: 'number' },
-      { key: 'modem_count', label: 'মডেম সংখ্যা', type: 'number' },
-      { key: 'light_count', label: 'লাইটের সংখ্যা', type: 'number' },
-      { key: 'fan_count', label: 'ফ্যানের সংখ্যা', type: 'number' },
-      { key: 'has_dustbin', label: 'ময়লা ফেলার ঝুড়ি আছে কিনা?', type: 'select', options: YES_NO },
-      { key: 'lab_type', label: 'কম্পিউটার ল্যাবের ধরন', type: 'combobox', options: ['শেখ রাসেল ডিজিটাল ল্যাব', 'সাধারণ কম্পিউটার ল্যাব', 'বিসিসি / মাল্টিমিডিয়া আইসিটি ল্যাব', 'অন্যান্য'], required: true },
-      { key: 'incharge', label: 'দায়িত্বপ্রাপ্ত আইসিটি শিক্ষক' },
-      { key: 'condition', label: 'বর্তমান অবস্থা', type: 'combobox', options: ['অতি উত্তম', 'উত্তম', 'ভালো', 'মেরামত প্রয়োজন'] }
-    ],
-    defaultItem: {
-      room_no: '', name: 'আইসিটি ও কম্পিউটার ল্যাব', building_name: '', floor: 'নিচতলা',
-      length_ft: 30, width_ft: 20, area_sqft: 600, has_electricity: 'হ্যাঁ', has_board: 'হ্যাঁ',
-      chair_count: 25, table_count: 12, desk_count: 10, shelf_count: 2, almirah_count: 2, cabinet_count: 1,
-      desktop_count: 15, laptop_count: 5, active_devices: 20, nonfunctional_devices: 0,
-      printers_count: 1, ips_count: 1, modem_count: 1, light_count: 6, fan_count: 5, has_dustbin: 'হ্যাঁ',
-      lab_type: 'শেখ রাসেল ডিজিটাল ল্যাব', incharge: 'সিনিয়র শিক্ষক (আইসিটি)', condition: 'উত্তম',
-      hidden_fields: [], extra_features: []
-    },
-    summarize: (rows) => {
-      const showDesktop = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'desktop_count'));
-      const showLaptop = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'laptop_count'));
-      const showPrinter = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'printers_count'));
-      const showIps = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'ips_count'));
-      const showModem = rows.length === 0 || rows.some(r => !isFieldHidden(r, 'modem_count'));
-      const pcTotal = rows.reduce((s, r) => s + (isFieldHidden(r, 'desktop_count') ? 0 : toNum(r.desktop_count)) + (isFieldHidden(r, 'laptop_count') ? 0 : toNum(r.laptop_count)), 0);
-      const pcLabel = showDesktop && showLaptop ? 'মোট কম্পিউটার/ল্যাপটপ' : (showLaptop ? 'মোট ল্যাপটপ' : 'মোট কম্পিউটার');
-      const devLabels = [showPrinter && 'প্রিন্টার', showIps && 'IPS', showModem && 'মডেম'].filter(Boolean);
-      const devVals = [
-        showPrinter && `প্রি:${toBn(rows.reduce((s, r) => s + toNum(r.printers_count), 0))}`,
-        showIps && `IPS:${toBn(rows.reduce((s, r) => s + toNum(r.ips_count), 0))}`,
-        showModem && `মডেম:${toBn(rows.reduce((s, r) => s + toNum(r.modem_count), 0))}`
-      ].filter(Boolean);
-      return [
-        { label: 'মোট কম্পিউটার ল্যাব', value: `${toBn(rows.length)} টি` },
-        { label: pcLabel, value: `${toBn(pcTotal)} টি (সচল ${toBn(rows.reduce((s, r) => s + toNum(r.active_devices), 0))})`, accent: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-        { label: devLabels.join(' / ') || 'অন্যান্য যন্ত্রপাতি', value: devVals.join(' • ') || '—', accent: '#047857', bg: '#ecfdf5', border: '#a7f3d0' },
-        { label: 'মোট আয়তন', value: `${toBn(rows.reduce((s, r) => s + toNum(r.area_sqft), 0))} বর্গফুট`, accent: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' }
-      ];
+    summaryTotalLabel: 'মোট কম্পিউটার ল্যাব',
+    roomNamePlaceholder: 'যেমন: শেখ রাসেল ডিজিটাল ল্যাব',
+    typeLabel: 'কম্পিউটার ল্যাবের ধরন',
+    typeOptions: ['শেখ রাসেল ডিজিটাল ল্যাব', 'সাধারণ কম্পিউটার ল্যাব', 'বিসিসি / মাল্টিমিডিয়া আইসিটি ল্যাব', 'অন্যান্য'],
+    inchargeLabel: 'দায়িত্বপ্রাপ্ত আইসিটি শিক্ষক',
+    defaultName: 'আইসিটি ও কম্পিউটার ল্যাব',
+    defaultType: 'শেখ রাসেল ডিজিটাল ল্যাব',
+    defaultIncharge: 'সিনিয়র শিক্ষক (আইসিটি)'
+  }),
+
+  multimedia_classrooms: createLabOrMultimediaConfig({
+    listKey: 'multimedia_classrooms',
+    title: 'মাল্টিমিডিয়া ক্লাসরুমের বিবরণ',
+    addLabel: '+ নতুন মাল্টিমিডিয়া ক্লাসরুম যুক্ত করুন',
+    summaryTotalLabel: 'মোট মাল্টিমিডিয়া ক্লাসরুম',
+    roomNamePlaceholder: 'যেমন: ডিজিটাল মাল্টিমিডিয়া ক্লাসরুম',
+    typeLabel: 'মাল্টিমিডিয়া ক্লাসরুমের ধরন',
+    typeOptions: ['ডিজিটাল মাল্টিমিডিয়া ক্লাসরুম', 'স্মার্ট বোর্ড ও প্রজেক্টর ক্লাসরুম', 'আইসিটি সমন্বিত শ্রেণিকক্ষ', 'অন্যান্য'],
+    inchargeLabel: 'দায়িত্বপ্রাপ্ত শিক্ষক',
+    includeProjector: true,
+    defaultName: 'ডিজিটাল মাল্টিমিডিয়া ক্লাসরুম',
+    defaultType: 'ডিজিটাল মাল্টিমিডিয়া ক্লাসরুম',
+    defaultIncharge: 'সিনিয়র শিক্ষক (আইসিটি / মাল্টিমিডিয়া)',
+    defaultCounts: {
+      length_ft: 28, width_ft: 22, area_sqft: 616, floor: '২য় তলা',
+      chair_count: 2, table_count: 1, desk_count: 25, shelf_count: 1, almirah_count: 1, cabinet_count: 1,
+      desktop_count: 0, laptop_count: 1, active_devices: 1, printers_count: 0, ips_count: 1, modem_count: 1, projector_count: 1,
+      light_count: 4, fan_count: 4
     }
-  },
+  }),
 
   common_rooms: {
     listKey: 'common_rooms',
@@ -1124,9 +1192,9 @@ function buildSingleBuildingReportHtml(b, bld) {
   });
   const totalMatchedRooms = matchedGroups.reduce((s, g) => s + g.matched.length, 0);
   const byKey = (k) => matchedGroups.find(g => g.tab.key === k)?.matched.length || 0;
-  const crCount = byKey('classrooms');
+  const crCount = byKey('classrooms') + byKey('multimedia_classrooms');
   const labCount = byKey('science_labs') + byKey('computer_labs') + byKey('language_clubs');
-  const otherRoomCount = matchedGroups.filter(g => !['classrooms', 'science_labs', 'computer_labs', 'language_clubs'].includes(g.tab.key)).reduce((s, g) => s + g.matched.length, 0);
+  const otherRoomCount = matchedGroups.filter(g => !['classrooms', 'multimedia_classrooms', 'science_labs', 'computer_labs', 'language_clubs'].includes(g.tab.key)).reduce((s, g) => s + g.matched.length, 0);
   const fcs = Array.isArray(b.floor_constructions) ? b.floor_constructions : [];
 
   const summaryHtml = `
@@ -1667,7 +1735,7 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
       const list = Array.isArray(bld[c.listKey]) ? bld[c.listKey] : [];
       return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list, t.key)}`;
     }).join('');
-    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, true);
+    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, মাল্টিমিডিয়া ক্লাসরুম, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, true);
   };
 
   return (
@@ -1689,7 +1757,7 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
                 onClick={printAllTabsHtml}
                 style={{ background: '#0f172a', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
               >
-                📥 পূর্ণাঙ্গ ১২-ট্যাব প্রিন্ট / PDF
+                📥 পূর্ণাঙ্গ ১৩-ট্যাব প্রিন্ট / PDF
               </button>
               <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
             </>
@@ -2533,7 +2601,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
       const list = Array.isArray(bld[c.listKey]) ? bld[c.listKey] : [];
       return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list, t.key)}`;
     }).join('');
-    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, true);
+    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, মাল্টিমিডিয়া ক্লাসরুম, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, true);
   };
 
   const renderExtraFeatureInputs = () => (
@@ -2590,7 +2658,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
           <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>
             {lockedTab === 'computer_labs'
               ? 'ল্যাব কক্ষ, কম্পিউটার/ল্যাপটপ, যন্ত্রপাতি, আসবাবপত্র ও নতুন ফিচার এন্ট্রি ও সম্পাদনা (ভবনের বিস্তারিত তথ্যের সাথে সরাসরি যুক্ত)'
-              : 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা'}
+              : 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, মাল্টিমিডিয়া ক্লাসরুম, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
@@ -2599,7 +2667,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
           </button>
           {!lockedTab && (
             <>
-              <button type="button" className="btn mini" onClick={printAllTabsHtml} style={{ background: '#1e3a8a', color: '#fff' }}>📥 ১২-ট্যাব পূর্ণাঙ্গ প্রিন্ট</button>
+              <button type="button" className="btn mini" onClick={printAllTabsHtml} style={{ background: '#1e3a8a', color: '#fff' }}>📥 ১৩-ট্যাব পূর্ণাঙ্গ প্রিন্ট</button>
               <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
             </>
           )}

@@ -828,6 +828,22 @@ export const DEFAULT_INSTITUTION_DATA = {
         remarks: 'মঞ্চ, পোডিয়াম, প্রজেক্টর স্ক্রিন, সাউন্ড সিস্টেম ও ১৫০ জন বসার চেয়ার',
         hidden_fields: [], extra_features: []
       }
+    ],
+    multimedia_classrooms: [
+      {
+        id: 'mmc-1', room_no: '২০৫', name: 'ডিজিটাল মাল্টিমিডিয়া ক্লাসরুম',
+        building_name: 'ভবন-০২ (নতুন একাডেমিক)', floor: '২য় তলা',
+        length_ft: 28, width_ft: 22, area_sqft: 616,
+        has_electricity: 'হ্যাঁ', has_board: 'হ্যাঁ',
+        chair_count: 2, table_count: 1, desk_count: 25, shelf_count: 1, almirah_count: 1, cabinet_count: 1,
+        desktop_count: 0, laptop_count: 1, active_devices: 1,
+        printers_count: 0, ips_count: 1, modem_count: 1, projector_count: 1,
+        light_count: 4, fan_count: 4, has_dustbin: 'হ্যাঁ',
+        lab_type: 'ডিজিটাল মাল্টিমিডিয়া ক্লাসরুম',
+        incharge: 'সিনিয়র শিক্ষক (আইসিটি / মাল্টিমিডিয়া)',
+        condition: 'উত্তম',
+        hidden_fields: [], extra_features: []
+      }
     ]
   }
 };
@@ -972,6 +988,7 @@ export function getStoredInstitutionData() {
         head_teacher_offices: ensureRowArrays(savedBld.head_teacher_offices, defBld.head_teacher_offices, ['hidden_fields', 'extra_features']),
         teachers_lounges: ensureRowArrays(savedBld.teachers_lounges, defBld.teachers_lounges, ['hidden_fields', 'extra_features']),
         girls_common_rooms: ensureRowArrays(savedBld.girls_common_rooms, defBld.girls_common_rooms, ['hidden_fields', 'extra_features']),
+        multimedia_classrooms: ensureRowArrays(savedBld.multimedia_classrooms, defBld.multimedia_classrooms, ['hidden_fields', 'extra_features']),
         auditoriums: ensureRowArrays(savedBld.auditoriums, defBld.auditoriums, ['hidden_fields', 'extra_features']),
         language_clubs: ensureRowArrays(savedBld.language_clubs, defBld.language_clubs, ['hidden_fields', 'extra_features']),
         store_rooms: ensureRowArrays(savedBld.store_rooms, defBld.store_rooms, ['hidden_fields', 'extra_features'])
