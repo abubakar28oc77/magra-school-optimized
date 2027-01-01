@@ -154,8 +154,9 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
 }
 
 function SubTabBar({ tabs, activeKey, onSelect }) {
+  const isDense = tabs.length >= 10;
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', background: '#f8fafc', padding: '8px', borderRadius: '10px', border: '1px solid #cbd5e1', marginBottom: '16px' }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: isDense ? '4px' : '6px', background: '#f8fafc', padding: isDense ? '6px' : '8px', borderRadius: '10px', border: '1px solid #cbd5e1', marginBottom: '16px' }}>
       {tabs.map((t, idx) => {
         const active = activeKey === t.key;
         return (
@@ -166,14 +167,15 @@ function SubTabBar({ tabs, activeKey, onSelect }) {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
-              padding: '7px 13px',
+              gap: isDense ? '4px' : '6px',
+              padding: isDense ? '6px 8px' : '7px 13px',
               borderRadius: '7px',
               border: active ? '1.5px solid #047857' : '1px solid #cbd5e1',
               background: active ? '#047857' : '#ffffff',
               color: active ? '#ffffff' : '#334155',
               fontWeight: active ? 800 : 600,
-              fontSize: '12.5px',
+              fontSize: isDense ? '11.5px' : '12.5px',
+              whiteSpace: 'nowrap',
               cursor: 'pointer',
               boxShadow: active ? '0 2px 6px rgba(4,120,87,0.22)' : 'none'
             }}
