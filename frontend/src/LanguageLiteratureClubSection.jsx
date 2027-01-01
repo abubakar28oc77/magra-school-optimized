@@ -1155,7 +1155,7 @@ export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }
       ) : activeClub === 'ict' ? (
         <div className="ict-hero">
           <div className="lit-hero-tagline">
-            ✨ স্মার্ট বাংলাদেশ ও প্রযুক্তি নেতৃত্বের প্রতীক • শেখ রাসেল ল্যাব
+            ✨ স্মার্ট ও প্রযুক্তি নেতৃত্বের প্রতীক • আইসিটিডি ডিজিটাল ল্যাব
           </div>
           <h2 className="lit-hero-title">মগড়া পালস্ ডিজিটাল আইসিটি ও কোডিং ক্লাব</h2>
           <p className="lit-hero-sub">
@@ -1163,7 +1163,7 @@ export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }
           </p>
           <div className="lit-hero-pills">
             <span className="lit-pill">🏛️ স্থাপিত: ২০২১ খ্রি.</span>
-            <span className="lit-pill">💻 শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব</span>
+            <span className="lit-pill">💻 আইসিটিডি ডিজিটাল ল্যাব</span>
             <span className="lit-pill">🐍 পাইথন, স্ক্র্যাচ ও এইচটিএমএল বুটক্যাম্প</span>
             <span className="lit-pill">🛡️ সাইবার সচেতনতা সার্টিফাইড ক্লাব</span>
             <span className="lit-pill">👥 ১১০+ খুদে কোডার সদস্য</span>
@@ -1408,7 +1408,7 @@ export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }
                 </div>
                 <div className="pillar-card" style={{ borderTopColor: '#0284c7' }}>
                   <div style={{ fontSize: '26px' }}>🤖</div>
-                  <h4>শেখ রাসেল ডিজিটাল ল্যাব ওয়ার্কশপ</h4>
+                  <h4>আইসিটিডি ডিজিটাল ল্যাব ওয়ার্কশপ</h4>
                   <p>আধুনিক কম্পিউটার ল্যাবে অফিস অ্যাপ্লিকেশন, গ্রাফিক্স ডিজাইন ও রোবোটিক্স লজিকের নিয়মিত সাপ্তাহিক প্রশিক্ষণ।</p>
                 </div>
               </div>
@@ -1615,7 +1615,7 @@ export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }
                     <h4 style={{ margin: '2px 0', fontSize: '15px', color: '#0f172a' }}>{ictTeacher.name_bn}</h4>
                     <p style={{ margin: 0, fontSize: '12px', color: '#475569' }}>সহকারী শিক্ষক (আইসিটি) ও সুপার অ্যাডমিন</p>
                     <small style={{ color: '#0284c7', fontSize: '11.5px', display: 'block', marginTop: '4px' }}>
-                      দায়িত্ব: শেখ রাসেল কম্পিউটার ল্যাব পরিচালনা, পাইথন/ওয়েব কোডিং প্রশিক্ষণ ও স্কুল অটোমেশন
+                      দায়িত্ব: আইসিটিডি ডিজিটাল ল্যাব পরিচালনা, পাইথন/ওয়েব কোডিং প্রশিক্ষণ ও স্কুল অটোমেশন
                     </small>
                   </div>
                 </div>
@@ -1933,7 +1933,7 @@ export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }
                 <div className="event-row">
                   <b style={{ color: '#0284c7', fontSize: '14px' }}>জানুয়ারি ২০২৬ — কোডিং ক্লাব মেম্বারশিপ ও ল্যাব ওরিয়েন্টেশন</b>
                   <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#475569' }}>
-                    শেখ রাসেল কম্পিউটার ল্যাবে কম্পিউটার হার্ডওয়্যার, টাইপিং ও লজিক পরিচিতি।
+                    আইসিটিডি ডিজিটাল ল্যাবে কম্পিউটার হার্ডওয়্যার, টাইপিং ও লজিক পরিচিতি।
                   </p>
                 </div>
                 <div className="event-row">
@@ -1955,7 +1955,7 @@ export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }
                   </p>
                 </div>
                 <div className="event-row">
-                  <b style={{ color: '#0284c7', fontSize: '14px' }}>অক্টোবর ২০২৬ — শেখ রাসেল দিবস হ্যাকাথন ও আইসিটি ফেয়ার ২০২৬</b>
+                  <b style={{ color: '#0284c7', fontSize: '14px' }}>অক্টোবর ২০২৬ — আইসিটিডি ডিজিটাল ল্যাব হ্যাকাথন ও আইসিটি ফেয়ার ২০২৬</b>
                   <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: '#475569' }}>
                     ১২ ঘণ্টার লাইভ কোডিং হ্যাকাথন, স্মার্ট অ্যাপ প্রদর্শনী ও সেরা কোডার অ্যাওয়ার্ড প্রদান।
                   </p>
@@ -2101,7 +2101,7 @@ export function LanguageLiteratureClubSection({ initialTitle, menuKey, onClose }
                 <div className="achievement-badge-card">
                   <div style={{ fontSize: '32px' }}>💻</div>
                   <div>
-                    <b style={{ fontSize: '14px', color: '#92400e' }}>শেখ রাসেল ডিজিটাল ল্যাব শ্রেষ্ঠত্ব সনদ</b>
+                    <b style={{ fontSize: '14px', color: '#92400e' }}>আইসিটিডি ডিজিটাল ল্যাব শ্রেষ্ঠত্ব সনদ</b>
                     <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#475569' }}>
                       ১০০% কম্পিউটার সাক্ষরতা ও স্মার্ট ল্যাব ব্যবহারে টাঙ্গাইল জেলার মডেল স্কুল স্বীকৃতি।
                     </p>

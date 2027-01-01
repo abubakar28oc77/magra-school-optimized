@@ -20,7 +20,7 @@ const toNum = (v) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const escHtml = (str) => String(str ?? '')
+export const escHtml = (str) => String(str ?? '')
   .replace(/&/g, '&amp;')
   .replace(/</g, '&lt;')
   .replace(/>/g, '&gt;')
@@ -314,7 +314,7 @@ function buildInteractiveResizeBundle({ layoutKey, initialMode, tableSelector, d
   return { styles, controlsHtml, script };
 }
 
-function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false, options = {}) {
+export function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false, options = {}) {
   const { interactiveResize = false, layoutKey = 'emis_pad_report' } = options || {};
   const win = window.open('', '_blank');
   if (!win) {
@@ -1194,12 +1194,12 @@ const BUILDING_TAB_CONFIGS = {
     title: 'কম্পিউটার ল্যাবের বিবরণ',
     addLabel: '+ নতুন কম্পিউটার ল্যাব যুক্ত করুন',
     summaryTotalLabel: 'মোট কম্পিউটার ল্যাব',
-    roomNamePlaceholder: 'যেমন: শেখ রাসেল ডিজিটাল ল্যাব',
+    roomNamePlaceholder: 'যেমন: আইসিটিডি ডিজিটাল ল্যাব',
     typeLabel: 'কম্পিউটার ল্যাবের ধরন',
-    typeOptions: ['শেখ রাসেল ডিজিটাল ল্যাব', 'সাধারণ কম্পিউটার ল্যাব', 'বিসিসি / মাল্টিমিডিয়া আইসিটি ল্যাব', 'অন্যান্য'],
+    typeOptions: ['আইসিটিডি ডিজিটাল ল্যাব', 'সাধারণ কম্পিউটার ল্যাব', 'বিসিসি / মাল্টিমিডিয়া আইসিটি ল্যাব', 'অন্যান্য'],
     inchargeLabel: 'দায়িত্বপ্রাপ্ত আইসিটি শিক্ষক',
     defaultName: 'আইসিটি ও কম্পিউটার ল্যাব',
-    defaultType: 'শেখ রাসেল ডিজিটাল ল্যাব',
+    defaultType: 'আইসিটিডি ডিজিটাল ল্যাব',
     defaultIncharge: 'সিনিয়র শিক্ষক (আইসিটি)'
   }),
 
@@ -3794,7 +3794,7 @@ export function openLabStockRegisterPrintWindow({
     <div class="school-gov">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার অনুমোদিত • শিক্ষা ও তথ্য মন্ত্রণালয়</div>
     <h1 class="school-title">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</h1>
     <div class="school-sub">পোস্ট: মগড়া, উপজেলা: কালিহাতী / টাঙ্গাইল সদর, জেলা: টাঙ্গাইল • স্থাপিত: ১৯৫৮ • EIIN: 114290${escHtml(schoolSubExtra)}</div>
-    <div style="font-weight: 800; font-size: 13.5px; color: #0f766e; margin-top: 3px;">💻 শেখ রাসেল ডিজিটাল ল্যাব ও কম্পিউটার সেন্টার${locationText ? ` (${escHtml(locationText)})` : ''}</div>
+    <div style="font-weight: 800; font-size: 13.5px; color: #0f766e; margin-top: 3px;">💻 আইসিটিডি ডিজিটাল ল্যাব ও কম্পিউটার সেন্টার${locationText ? ` (${escHtml(locationText)})` : ''}</div>
     ${inchargeText ? `<div style="font-size: 11.5px; color: #334155; margin-top: 2px;">দায়িত্বপ্রাপ্ত: ${escHtml(inchargeText)}</div>` : ''}
     <div class="lab-title-badge">${escHtml(currentMeta.title)}</div>
   </div>

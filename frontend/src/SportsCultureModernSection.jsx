@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { requestApi } from './apiClient';
-import { SyncedComputerLabPublicView, SyncedMultimediaClassroomPublicView, getSyncedMultimediaRoomsList, PrintOrientationToggle, openLabStockRegisterPrintWindow } from './InstitutionInfrastructureViews';
+import { SyncedComputerLabPublicView, SyncedMultimediaClassroomPublicView, getSyncedMultimediaRoomsList, PrintOrientationToggle, openLabStockRegisterPrintWindow, printEmisPadReport, escHtml } from './InstitutionInfrastructureViews';
 import { getStoredInstitutionData } from './defaultInstitutionData';
 import { reconcileLabDevicesFromRooms, getAllEquipmentCategories, stripFakeLabDefaults } from './labStockSync';
 
@@ -168,7 +168,7 @@ const MOCK_TOUR_ITINERARY = [
   { time: 'রাত ০৮:৩০', event: 'নিরাপদে বিদ্যালয় ক্যাম্পাসে প্রত্যাবর্তন ও সম্মানিত অভিভাবকদের কাছে হস্তান্তর' }
 ];
 
-// Computer Lab (শেখ রাসেল ডিজিটাল ল্যাব ও আইসিটি সেন্টার — স্টক রেজিস্টার)
+// Computer Lab (আইসিটিডি ডিজিটাল ল্যাব ও আইসিটি সেন্টার — স্টক রেজিস্টার)
 const MOCK_LAB_DEVICES = [];
 
 const MOCK_LAB_SCHEDULE = [
@@ -368,7 +368,7 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
              activeCategory === 'culture' ? 'বার্ষিক সাংস্কৃতিক উৎসব ও অনুষ্ঠান বিবরণী ২০২৬' :
              activeCategory === 'achievements' ? 'বিদ্যালয়ের গৌরবোজ্জ্বল অর্জন ও সম্মাননা সনদ তালিকা' :
              activeCategory === 'tour' ? 'ঐতিহাসিক শিক্ষা সফর গাইডলাইন, রুটিন ও অনুমোদনপত্র' :
-             activeCategory === 'lab' ? 'শেখ রাসেল ডিজিটাল ল্যাব — কম্পিউটার ডিভাইস ইনভেন্টরি ও প্র্যাকটিক্যাল রুটিন' :
+             activeCategory === 'lab' ? 'আইসিটিডি ডিজিটাল ল্যাব — কম্পিউটার ডিভাইস ইনভেন্টরি ও প্র্যাকটিক্যাল রুটিন' :
              activeCategory === 'multimedia' ? 'স্মার্ট ও মাল্টিমিডিয়া ক্লাসরুম — ডিজিটাল পাঠদান রুটিন ও কনটেন্ট রিপোজিটরি' :
              activeCategory === 'scouts' ? 'বাংলাদেশ স্কাউটস ও গার্লস গাইড দল — অফিশিয়াল সদস্য রেজিস্টার ও কার্যক্রম' :
              'উপজেলা ও জেলা আন্তঃবিদ্যালয় ক্রীড়া প্রতিযোগিতা — স্কোয়াড ও ফলাফল বিবরণী'}
@@ -429,7 +429,7 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
              activeCategory === 'culture' ? 'বার্ষিক সাংস্কৃতিক উৎসব ও জাতীয় দিবস পালন ২০২৬' :
              activeCategory === 'achievements' ? 'বিদ্যালয়ের গৌরবময় অর্জন, ট্রফি ও সম্মাননা স্মারক গ্যালারি' :
              activeCategory === 'tour' ? 'ঐতিহাসিক শিক্ষা সফর ও শিক্ষামূলক পরিভ্রমণ ২০২৬' :
-             activeCategory === 'lab' ? 'শেখ রাসেল ডিজিটাল ল্যাব ও আইসিটি উদ্ভাবন কেন্দ্র' :
+             activeCategory === 'lab' ? 'আইসিটিডি ডিজিটাল ল্যাব ও আইসিটি উদ্ভাবন কেন্দ্র' :
              activeCategory === 'multimedia' ? 'স্মার্ট ও মাল্টিমিডিয়া ক্লাসরুম প্রকল্প' :
              activeCategory === 'scouts' ? 'বাংলাদেশ স্কাউটস, গার্লস গাইড ও কাব দল (গ্রুপ: টাঙ্গাইল-১০৮)' :
              'উপজেলা ও জেলা আন্তঃবিদ্যালয় ক্রীড়া প্রতিযোগিতা ও স্কোয়াড'}
@@ -438,7 +438,13 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
 
         <button
           type="button"
-          onClick={handlePrint}
+          onClick={() => {
+            if (activeCategory === 'lab') {
+              const btn = document.querySelector('.section-standalone-lab .lab-tab-pad-print-btn, .section-standalone-lab button[data-lab-pad-print="1"]');
+              if (btn) { btn.click(); return; }
+            }
+            handlePrint();
+          }}
           style={{
             padding: '6px 14px',
             borderRadius: '6px',
@@ -466,7 +472,7 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
             boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
           }}
         >
-          <span>🖨️</span> অফিশিয়াল বিবরণী প্রিন্ট করুন
+          <span>🖨️</span> {activeCategory === 'lab' ? 'বিদ্যালয়ের প্যাডে প্রিন্ট / PDF' : 'অফিশিয়াল বিবরণী প্রিন্ট করুন'}
         </button>
       </div>
 
@@ -1338,7 +1344,7 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
         </div>
       )}
 
-      {/* ======================= 5. COMPUTER LAB (শেখ রাসেল ডিজিটাল ল্যাব) ======================= */}
+      {/* ======================= 5. COMPUTER LAB (আইসিটিডি ডিজিটাল ল্যাব) ======================= */}
       {activeCategory === 'lab' && (() => {
         const rawDevs = adminStorage?.lab?.devices?.length ? adminStorage.lab.devices : MOCK_LAB_DEVICES;
         const instLabs = instStorage?.building_details?.computer_labs;
@@ -1396,6 +1402,50 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
             targetRegister,
             landscape: orientation === 'landscape'
           });
+        };
+
+        const handlePrintPublicLabSchedulePad = (orientation = labStockPrintOrientation) => {
+          const rowsHtml = labSchedule.map((s, idx) => `
+            <tr>
+              <td style="text-align:center;font-weight:700">${idx + 1}</td>
+              <td style="font-weight:700;color:#0f766e">${escHtml(s.day || '—')}</td>
+              <td>${escHtml(s.time || s.period || '—')}</td>
+              <td style="font-weight:700">${escHtml(s.class_name || '—')} • ${escHtml(s.subject || '—')}</td>
+              <td>${escHtml(s.topic || '—')}</td>
+              <td>${escHtml(s.instructor || s.teacher || '—')}</td>
+            </tr>
+          `).join('');
+          const bodyHtml = `
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:42px;text-align:center">ক্রম</th>
+                  <th style="width:85px">বার / দিন</th>
+                  <th style="width:125px">সময়সূচি</th>
+                  <th style="width:180px">শ্রেণি ও বিষয়</th>
+                  <th>ব্যবহারিক পাঠের বিষয়বস্তু</th>
+                  <th style="width:190px">দায়িত্বপ্রাপ্ত প্রশিক্ষক</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml || '<tr><td colspan="6" style="text-align:center">কোনো রুটিন যুক্ত নেই</td></tr>'}</tbody>
+            </table>
+          `;
+          printEmisPadReport('আইসিটিডি ডিজিটাল ল্যাব — ব্যবহারিক ক্লাসের সময়সূচি', `অবস্থান: ${syncedRoomSub} • দায়িত্বপ্রাপ্ত: ${syncedIncharge}`, bodyHtml, orientation === 'landscape');
+        };
+
+        const handlePrintPublicLabRulesPad = (orientation = labStockPrintOrientation) => {
+          const rulesHtml = MOCK_LAB_RULES.map((r, i) => `<tr><td style="width:42px;text-align:center;font-weight:700">${i + 1}</td><td>${escHtml(r)}</td></tr>`).join('');
+          const bodyHtml = `
+            <div class="sec-title">১. ল্যাব ব্যবহারের সাধারণ আচরণবিধি</div>
+            <table class="data-table"><tbody>${rulesHtml}</tbody></table>
+            <div class="sec-title">২. সাইবার সুরক্ষা ও নেটওয়ার্ক নিরাপত্তা নীতিমালা</div>
+            <table class="data-table"><tbody>
+              <tr><td style="width:190px;font-weight:700">ফায়ারওয়াল ও ফিল্টারিং</td><td>শিক্ষার্থীদের নিরাপদ ব্রাউজিং নিশ্চিত করতে কেন্দ্রীয় ফায়ারওয়াল সক্রিয় রাখা হয়েছে।</td></tr>
+              <tr><td style="font-weight:700">ইউজার অ্যাক্সেস</td><td>ব্যক্তিগত পেনড্রাইভ বা এক্সটার্নাল ড্রাইভ ল্যাব শিক্ষকের অনুমতি ব্যতিরেকে সংযোগ করা নিষিদ্ধ।</td></tr>
+              <tr><td style="font-weight:700">সিসিটিভি নজরদারি</td><td>সার্বক্ষণিক উচ্চ ক্ষমতাসম্পন্ন সিসিটিভি ক্যামেরা দ্বারা ল্যাব চত্বর ও শিক্ষার্থী কার্যক্রম পর্যবেক্ষণ করা হয়।</td></tr>
+            </tbody></table>
+          `;
+          printEmisPadReport('আইসিটিডি ডিজিটাল ল্যাব — ব্যবহারবিধি ও সাইবার নিরাপত্তা নীতিমালা', `অবস্থান: ${syncedRoomSub} • দায়িত্বপ্রাপ্ত: ${syncedIncharge}`, bodyHtml, orientation === 'landscape');
         };
 
         return (
@@ -1625,14 +1675,15 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
                     <PrintOrientationToggle value={labStockPrintOrientation} onChange={setLabStockPrintOrientation} />
                     <button
                       type="button"
+                      data-lab-pad-print="1"
                       onClick={() => handlePrintPublicLabReport(labRegisterView, labStockPrintOrientation)}
                       style={{
                         padding: '7px 14px',
-                        background: '#0f766e',
-                        color: '#fff',
-                        border: 'none',
+                        background: '#ffffff',
+                        color: '#065f46',
+                        border: '1.5px solid #047857',
                         borderRadius: '6px',
-                        fontWeight: 700,
+                        fontWeight: 800,
                         fontSize: '12px',
                         cursor: 'pointer',
                         display: 'flex',
@@ -1640,7 +1691,7 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
                         gap: '5px'
                       }}
                     >
-                      <span>🖨️</span> প্রধান শিক্ষকের অফিশিয়াল রিপোর্ট প্রিন্ট (PDF)
+                      <span>🖨️</span> বিদ্যালয়ের প্যাডে প্রিন্ট / PDF
                     </button>
                   </div>
                 </div>
@@ -1732,13 +1783,26 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
             {/* Sub-tab: Schedule */}
             {subTab === 'schedule' && (
               <div>
-                <div style={{ marginBottom: '12px' }}>
-                  <h3 style={{ margin: '0 0 4px', fontSize: '15px', color: '#0f172a', fontWeight: 700 }}>
-                    🗓️ ব্যবহারিক ক্লাসের অফিশিয়াল সময়সূচি (আইসিটি ও ডিজিটাল প্রযুক্তি)
-                  </h3>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
-                    প্রতিটি শ্রেণির শিক্ষার্থীরা সপ্তাহে নির্ধারিত সময়ে ল্যাবে সরাসরি হ্যান্ডস-অন প্র্যাকটিক্যাল সম্পন্ন করে।
-                  </p>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                  <div>
+                    <h3 style={{ margin: '0 0 4px', fontSize: '15px', color: '#0f172a', fontWeight: 700 }}>
+                      🗓️ ব্যবহারিক ক্লাসের অফিশিয়াল সময়সূচি (আইসিটি ও ডিজিটাল প্রযুক্তি)
+                    </h3>
+                    <p style={{ margin: 0, fontSize: '12px', color: '#64748b' }}>
+                      প্রতিটি শ্রেণির শিক্ষার্থীরা সপ্তাহে নির্ধারিত সময়ে ল্যাবে সরাসরি হ্যান্ডস-অন প্র্যাকটিক্যাল সম্পন্ন করে।
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }} className="no-print">
+                    <PrintOrientationToggle value={labStockPrintOrientation} onChange={setLabStockPrintOrientation} />
+                    <button
+                      type="button"
+                      data-lab-pad-print="1"
+                      onClick={() => handlePrintPublicLabSchedulePad(labStockPrintOrientation)}
+                      style={{ background: '#ffffff', color: '#065f46', border: '1.5px solid #047857', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      🖨️ বিদ্যালয়ের প্যাডে প্রিন্ট / PDF
+                    </button>
+                  </div>
                 </div>
                 <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '10px' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
@@ -1769,7 +1833,22 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
 
             {/* Sub-tab: Rules */}
             {subTab === 'rules' && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }} className="no-print">
+                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#0f766e' }}>🛡️ আইসিটিডি ডিজিটাল ল্যাব আচরণবিধি ও সাইবার নিরাপত্তা</div>
+                  <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <PrintOrientationToggle value={labStockPrintOrientation} onChange={setLabStockPrintOrientation} />
+                    <button
+                      type="button"
+                      data-lab-pad-print="1"
+                      onClick={() => handlePrintPublicLabRulesPad(labStockPrintOrientation)}
+                      style={{ background: '#ffffff', color: '#065f46', border: '1.5px solid #047857', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+                    >
+                      🖨️ বিদ্যালয়ের প্যাডে প্রিন্ট / PDF
+                    </button>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
                 <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                   <h4 style={{ margin: '0 0 8px', fontSize: '14px', color: '#0f766e', fontWeight: 700 }}>📜 ল্যাব ব্যবহারের সাধারণ আচরণবিধি</h4>
                   <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', color: '#334155', lineHeight: '1.8' }}>
@@ -1788,6 +1867,7 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
                       💡 যেকোনো প্রযুক্তিগত সমস্যা বা ডিভাইসের অসঙ্গতি দেখা দিলে অবিলম্বে ল্যাব সহকারী বা ইনচার্জকে অবহিত করুন।
                     </div>
                   </div>
+                </div>
                 </div>
               </div>
             )}

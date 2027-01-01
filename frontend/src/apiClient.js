@@ -1186,7 +1186,7 @@ function handleMockRequest(path, opts = {}) {
     { feature_key: 'public.nav.contact', label_bn: 'যোগাযোগ', scope: 'public', group_name: 'যোগাযোগ', enabled: true },
     { feature_key: 'public.nav.ict', label_bn: 'তথ্য ও প্রযুক্তি বিভাগ', scope: 'public', group_name: 'মূল মেনু', enabled: true },
     { feature_key: 'public.nav.sport.lab', label_bn: 'কম্পিউটার ল্যাব', scope: 'public', group_name: 'তথ্য ও প্রযুক্তি বিভাগ', enabled: true },
-    { feature_key: 'public.nav.sport.multimedia', label_bn: 'মাল্টিমিডিয়া ক্লাস', scope: 'public', group_name: 'তথ্য ও প্রযুক্তি বিভাগ', enabled: true },
+    { feature_key: 'public.nav.sport.multimedia', label_bn: 'মাল্টিমিডিয়া ক্লাসরুম', scope: 'public', group_name: 'তথ্য ও প্রযুক্তি বিভাগ', enabled: true },
     { feature_key: 'public.nav.sport.ict', label_bn: 'মগড়া স্কুল আইসিটি ক্লাব', scope: 'public', group_name: 'তথ্য ও প্রযুক্তি বিভাগ', enabled: true },
     { feature_key: 'public.nav.ict.teacher', label_bn: 'আইসিটি শিক্ষক ও ইনচার্জ', scope: 'public', group_name: 'তথ্য ও প্রযুক্তি বিভাগ', enabled: true },
     { feature_key: 'admin.dashboard', label_bn: 'ড্যাশবোর্ড', scope: 'admin', group_name: 'সারাংশ', enabled: true },

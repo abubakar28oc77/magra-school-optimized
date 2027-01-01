@@ -2520,7 +2520,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
             boxShadow: activeTab === 'multimedia' ? '0 4px 10px rgba(139,92,246,0.3)' : 'none'
           }}
         >
-          🖥️ মাল্টিমিডিয়া ক্লাস ({data.multimedia?.schedule?.length || 0} টি রুটিন)
+          🖥️ মাল্টিমিডিয়া ক্লাসরুম ({data.multimedia?.schedule?.length || 0} টি রুটিন)
         </button>
 
         <button
@@ -2993,7 +2993,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
             }}>
               <div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.16)', padding: '3px 11px', borderRadius: '20px', fontSize: '11.5px', fontWeight: 700, marginBottom: '6px' }}>
-                  <span>🏛️</span> শেখ রাসেল ডিজিটাল ল্যাব • একীভূত কক্ষ বিবরণ, স্টক রেজিস্টার ও ব্যবহারিক রুটিন
+                  <span>🏛️</span> আইসিটিডি ডিজিটাল ল্যাব • একীভূত কক্ষ বিবরণ, স্টক রেজিস্টার ও ব্যবহারিক রুটিন
                 </div>
                 <h3 style={{ margin: '0 0 5px', fontSize: '18px', fontWeight: 900, letterSpacing: '0.2px' }}>
                   💻 কম্পিউটার ল্যাব ব্যবস্থাপনা ও ডিজিটাল স্টক রেজিস্টার
@@ -3070,7 +3070,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                     gap: '5px'
                   }}
                 >
-                  <span>🖨️</span> প্রধান শিক্ষকের অফিশিয়াল রিপোর্ট প্রিন্ট (PDF)
+                  <span>🖨️</span> বিদ্যালয়ের প্যাডে প্রিন্ট / PDF
                 </button>
                 <button
                   type="button"

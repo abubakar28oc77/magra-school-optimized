@@ -59,6 +59,7 @@ export const ICT_SUBJECTS_LIST = [
   'নেটওয়ার্কিং এন্ড প্রোগ্রামিং',
   'বেসিক আইসিটি ট্রেনিং',
   'বিষয়ভিত্তিক প্রশিক্ষণ (আইসিটি)',
+  'আইসিটিডি ডিজিটাল ল্যাব পরিচালনা',
   'শেখ রাসেল ডিজিটাল ল্যাব পরিচালনা',
   'ইন্টারেক্টিভ টিচিং এন্ড লাইভ ক্লাস ম্যানেজমেন্ট',
   'কম্পিউটার অপারেশন এবংব্যবহার',
@@ -241,7 +242,7 @@ export function getTeacherFilteredIctTrainings(t, subjectName) {
     if (targetNorm.includes('হার্ডওয়্যার')) return text.includes('হার্ডওয়্যার');
     if (targetNorm.includes('প্রোগ্রামিং')) return text.includes('প্রোগ্রামিং');
     if (targetNorm.includes('বেসিক')) return text.includes('বেসিক') || text.includes('btt');
-    if (targetNorm.includes('শেখরাসেল')) return text.includes('শেখ রাসেল') || text.includes('ল্যাব');
+    if (targetNorm.includes('শেখরাসেল') || targetNorm.includes('আইসিটিডি')) return text.includes('শেখ রাসেল') || text.includes('আইসিটিডি') || text.includes('ল্যাব');
     return false;
   });
   if (matched.length > 0) return matched;
@@ -403,7 +404,7 @@ export function teacherHasIctSubject(t, subjectName) {
         return text.includes('বিষয়ভিত্তিক') || text.includes('subject');
       }
       if (targetNorm.includes('শেখরাসেল')) {
-        return text.includes('শেখ রাসেল') || text.includes('ল্যাব') || text.includes('srdl');
+        return text.includes('শেখ রাসেল') || text.includes('আইসিটিডি') || text.includes('ল্যাব') || text.includes('srdl') || text.includes('ictd');
       }
       if (targetNorm.includes('ইন্টারেক্টিভ')) {
         return text.includes('ইন্টারেক্টিভ') || text.includes('লাইভ ক্লাস') || text.includes('interactive');

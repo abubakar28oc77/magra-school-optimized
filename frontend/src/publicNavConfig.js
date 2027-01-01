@@ -99,7 +99,7 @@ export const publicNavConfig = [
  ]},
  {key:'public.nav.ict',label:'তথ্য ও প্রযুক্তি বিভাগ',highlight:true,children:[
   ['public.nav.sport.lab','কম্পিউটার ল্যাব','#computer-lab'],
-  ['public.nav.sport.multimedia','মাল্টিমিডিয়া ক্লাস','#multimedia'],
+  ['public.nav.sport.multimedia','মাল্টিমিডিয়া ক্লাসরুম','#multimedia'],
   ['public.nav.sport.ict','মগড়া স্কুল আইসিটি ক্লাব','#ict-club'],
   ['public.nav.ict.teacher','আইসিটি শিক্ষক ও ইনচার্জ','#contact-ict']
  ]},

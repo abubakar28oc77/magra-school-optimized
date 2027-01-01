@@ -604,7 +604,7 @@ export const DEFAULT_CAMPUS_MILESTONES = [
   {
     id: 'mls-2016',
     year: '২০১৬',
-    title: 'শেখ রাসেল ডিজিটাল ল্যাব স্থাপন',
+    title: 'আইসিটিডি ডিজিটাল ল্যাব স্থাপন',
     desc: 'শিক্ষার্থীদের আধুনিক তথ্যপ্রযুক্তির যুগে গড়ে তুলতে স্থাপিত হয় অত্যাধুনিক কম্পিউটার ল্যাব ও উচ্চগতির ইন্টারনেট সংযোগ।',
     category: 'ডিজিটাল রূপান্তর',
     badge: '💻 ডিজিটাল ল্যাব',
@@ -627,7 +627,7 @@ export const DEFAULT_CAMPUS_PHOTOS = [
   { id: 'cp-1', title: 'সুবিশাল ৩-তলা একাডেমিক ভবন', url: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=800&q=80', desc: 'আধুনিক শ্রেণিকক্ষ ও ল্যাব সংবলিত মূল একাডেমিক ভবন', category: 'একাডেমিক ভবন' },
   { id: 'cp-2', title: 'কেন্দ্রীয় সবুজ খেলার মাঠ ও বৃক্ষরাজি', url: 'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?auto=format&fit=crop&w=800&q=80', desc: 'বার্ষিক ক্রীড়া ও সমাবেশের মনোরম সবুজ প্রাঙ্গণ', category: 'খেলার মাঠ ও প্রকৃতি' },
   { id: 'cp-3', title: 'শহীদ মিনার ও মুক্তমঞ্চ প্রাঙ্গণ', url: 'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?auto=format&fit=crop&w=800&q=80', desc: 'সাংস্কৃতিক উৎসব ও জাতীয় দিবস উদযাপনের উন্মুক্ত চত্বর', category: 'শহীদ মিনার ও মুক্তমঞ্চ' },
-  { id: 'cp-4', title: 'শেখ রাসেল ডিজিটাল ল্যাব ও লাইব্রেরি', url: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80', desc: 'আধুনিক কম্পিউটার প্রশিক্ষণ ও জ্ঞানের বাতিঘর', category: 'ল্যাব ও লাইব্রেরি' }
+  { id: 'cp-4', title: 'আইসিটিডি ডিজিটাল ল্যাব ও লাইব্রেরি', url: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80', desc: 'আধুনিক কম্পিউটার প্রশিক্ষণ ও জ্ঞানের বাতিঘর', category: 'ল্যাব ও লাইব্রেরি' }
 ];
 
 export const DEFAULT_AUDIO_TRACKS = [

@@ -168,7 +168,7 @@ const DEFAULT_SESSIONS = [
     format: 'কোডিং অলিম্পিয়াড ও লাইভ সফটওয়্যার ডেমো',
     date: '২০২৬-১০-২২',
     time: 'বেলা ১১:০০ ঘটিকা',
-    venue: 'শেখ রাসেল ডিজিটাল আধুনিক কম্পিউটার ল্যাব',
+    venue: 'আইসিটিডি ডিজিটাল ল্যাব',
     status: 'completed',
     moderator: {
       name: 'মুহাম্মদ আবুবকর সিদ্দিক',
@@ -1327,7 +1327,7 @@ function SessionEditModal({ session, activeClub, clubId, teachers = [], clubMeta
     format: isDebate ? 'আন্তঃশ্রেণি সংসদীয় বিতর্ক (Parliamentary)' : currentClub === 'science' ? 'বিজ্ঞান প্রজেক্ট প্রদর্শনী ও মডেল পরীক্ষণ' : currentClub === 'ict' ? 'কোডিং অলিম্পিয়াড' : 'বার্ষিক ক্লাব প্রতিযোগিতা',
     date: '২০২৬-১০-২৫',
     time: 'বেলা ১১:০০ ঘটিকা',
-    venue: isDebate ? 'বিদ্যালয় কেন্দ্রীয় অডিটোরিয়াম' : currentClub === 'science' ? 'বিজ্ঞান ল্যাবরেটরি' : currentClub === 'ict' ? 'শেখ রাসেল ডিজিটাল ল্যাব' : 'লাইব্রেরি মিলনায়তন',
+    venue: isDebate ? 'বিদ্যালয় কেন্দ্রীয় অডিটোরিয়াম' : currentClub === 'science' ? 'বিজ্ঞান ল্যাবরেটরি' : currentClub === 'ict' ? 'আইসিটিডি ডিজিটাল ল্যাব' : 'লাইব্রেরি মিলনায়তন',
     status: 'scheduled',
     moderator: {
       name: teachers[0]?.name_bn || 'মোঃ আশরাফুল আলম',
@@ -1430,11 +1430,11 @@ function SessionEditModal({ session, activeClub, clubId, teachers = [], clubMeta
     } else if (currentClub === 'ict') {
       setForm(prev => ({
         ...prev,
-        title: 'শেখ রাসেল আন্তঃশ্রেণি কোডিং স্প্রিন্ট ও ওয়েব ডেভেলপমেন্ট কনটেস্ট ২০২৬',
+        title: 'আইসিটিডি ডিজিটাল ল্যাব আন্তঃশ্রেণি কোডিং স্প্রিন্ট ও ওয়েব ডেভেলপমেন্ট কনটেস্ট ২০২৬',
         format: 'লাইভ কোডিং ও প্রোগ্রামিং হ্যাকাথন',
         date: '২০২৬-১০-২৮',
         time: 'সকাল ১০:৩০ ঘটিকা',
-        venue: 'শেখ রাসেল ডিজিটাল ল্যাব',
+        venue: 'আইসিটিডি ডিজিটাল ল্যাব',
         moderator: {
           name: 'মোঃ আবুবকর সিদ্দিক',
           role: 'সহকারী শিক্ষক (আইসিটি) ও সিস্টেম অ্যাডমিন'

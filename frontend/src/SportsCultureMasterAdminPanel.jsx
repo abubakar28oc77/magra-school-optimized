@@ -83,7 +83,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
     { key: 'achievements', label: 'অর্জন ও পুরস্কার', icon: '🏆' },
     { key: 'tour', label: 'শিক্ষা সফর', icon: '🚌' },
     { key: 'lab', label: 'কম্পিউটার ল্যাব', icon: '🖥️' },
-    { key: 'multimedia', label: 'মাল্টিমিডিয়া ক্লাস', icon: '📽️' },
+    { key: 'multimedia', label: 'মাল্টিমিডিয়া ক্লাসরুম', icon: '📽️' },
     { key: 'scouts', label: 'স্কাউট ও গাইড', icon: '⚜️' },
     { key: 'inter', label: 'আন্তঃবিদ্যালয় ক্রীড়া', icon: '⚽' },
     { key: 'milad', label: 'মিলাদ-মাহফিল', icon: '🕌' },
@@ -347,7 +347,7 @@ export function SportsCultureMasterAdminPanel({ sub, setSub }) {
         {activeTab === 'lab' && (
           <div>
             <GuidanceCard
-              title="শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব"
+              title="আইসিটিডি ডিজিটাল ল্যাব"
               steps={[
                 '১. ল্যাব কক্ষ, কম্পিউটার/ল্যাপটপ, যন্ত্রপাতি, আসবাবপত্র ও নতুন ফিচার এন্ট্রি ও হালনাগাদ করুন।',
                 '২. ক্যাটাগরিভিত্তিক লাইভ স্টক ম্যাট্রিক্স ও ৩টি ডিজিটাল স্টক রেজিস্টার বুক (সচল, মেরামতযোগ্য, অচল) পরিচালনা করুন।',

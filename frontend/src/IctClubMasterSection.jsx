@@ -409,7 +409,7 @@ export function IctClubMasterSection({
         guardian_name: 'মোঃ মোস্তাফিজুর রহমান',
         mobile: '01711-200103',
         interests: 'সাইবার নিরাপত্তা ও ডিজিটাল পোস্টার',
-        device_access: 'বিদ্যালয়ের শেখ রাসেল ল্যাবে অনুশীলন',
+        device_access: 'বিদ্যালয়ের আইসিটিডি ডিজিটাল ল্যাবে অনুশীলন',
         status: 'অনুমোদিত',
         date: '২০২৬-০১-২০'
       },
@@ -622,7 +622,7 @@ export function IctClubMasterSection({
     guardian_name: '',
     mobile: '',
     interests: 'কোডিং ও প্রোগ্রামিং (Python & Web)',
-    device_access: 'বিদ্যালয়ের শেখ রাসেল ল্যাবে অনুশীলন',
+    device_access: 'বিদ্যালয়ের আইসিটিডি ডিজিটাল ল্যাবে অনুশীলন',
     reason: ''
   });
   const [submittedReceipt, setSubmittedReceipt] = useState(null);
@@ -999,7 +999,7 @@ export function IctClubMasterSection({
         <div style="text-align:center; margin: 12px 0 10px 0;">
           ${ICT_CLUB_PRINT_BADGE}
           <h2 style="margin:4px 0; color:#0369a1; font-size:18px;">নিয়মিত কার্যক্রম সূচি (২০২৬)</h2>
-          <div style="font-size:12px; color:#475569;">ভেন্যু: শেখ রাসেল ডিজিটাল ল্যাব • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
+          <div style="font-size:12px; color:#475569;">ভেন্যু: আইসিটিডি ডিজিটাল ল্যাব • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
 
         <table>
@@ -1079,7 +1079,7 @@ export function IctClubMasterSection({
         <div style="text-align:center; margin: 8px 0 6px 0;">
           ${ICT_CLUB_PRINT_BADGE}
           <h2 style="margin:4px 0; color:#0369a1; font-size:17px;">🎯 ত্রৈমাসিক কর্মপরিকল্পনা (Quarterly Roadmap — ২০২৬)</h2>
-          <div style="font-size:11.5px; color:#475569;">ভেন্যু: শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
+          <div style="font-size:11.5px; color:#475569;">ভেন্যু: আইসিটিডি ডিজিটাল ল্যাব • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
         ${quarterHtml}
         ${ICT_CLUB_PRINT_SIGNATURES}
@@ -1104,7 +1104,7 @@ export function IctClubMasterSection({
         <div style="text-align:center; margin: 10px 0 8px 0;">
           ${ICT_CLUB_PRINT_BADGE}
           <h2 style="margin:4px 0; color:#0369a1; font-size:17px;">🗓️ ১২ মাসের ধারাবাহিক ইভেন্ট ক্যালেন্ডার (২০২৬)</h2>
-          <div style="font-size:11.5px; color:#475569;">ভেন্যু: শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
+          <div style="font-size:11.5px; color:#475569;">ভেন্যু: আইসিটিডি ডিজিটাল ল্যাব • মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
         </div>
         <table>
           <thead>
@@ -1234,7 +1234,7 @@ export function IctClubMasterSection({
         ${SCHOOL_PAD_HEADER_HTML}
         <div style="text-align:center; margin: 12px 0 10px 0;">
           ${ICT_CLUB_PRINT_BADGE}
-          <h2 style="margin:4px 0; color:#b91c1c; font-size:18px;">শেখ রাসেল ডিজিটাল ল্যাব ও মগড়া স্কুল আইসিটি ক্লাবের নিরাপত্তাবিধি</h2>
+          <h2 style="margin:4px 0; color:#b91c1c; font-size:18px;">আইসিটিডি ডিজিটাল ল্যাব ও মগড়া স্কুল আইসিটি ক্লাবের নিরাপত্তাবিধি</h2>
           <div style="font-size:12px; color:#475569;">সকল শিক্ষার্থী ও ক্লাব সদস্যের জন্য অবশ্য পালনীয় বাধ্যতামূলক নির্দেশনা</div>
         </div>
 
@@ -1243,7 +1243,7 @@ export function IctClubMasterSection({
         </div>
 
         <div style="margin-top:16px; padding:12px; border:1.5px dashed #0284c7; background:#f0f9ff; border-radius:6px; font-size:12px;">
-          <b>🔒 ডিজিটাল অঙ্গীকার:</b> আমি ঘোষণা করছি যে, বিদ্যালয়ের শেখ রাসেল কম্পিউটার ল্যাব ও ইন্টারনেটের সকল সুযোগ সুবিধার যথাযথ মর্যাদা রক্ষা করব এবং কোনো প্রকার অননুমোদিত কাজ বা সাইবার অপরাধে লিপ্ত হব না।
+          <b>🔒 ডিজিটাল অঙ্গীকার:</b> আমি ঘোষণা করছি যে, বিদ্যালয়ের আইসিটিডি ডিজিটাল ল্যাব ও ইন্টারনেটের সকল সুযোগ সুবিধার যথাযথ মর্যাদা রক্ষা করব এবং কোনো প্রকার অননুমোদিত কাজ বা সাইবার অপরাধে লিপ্ত হব না।
           <div style="margin-top:8px; display:flex; justify-content:space-between;">
             <span>শিক্ষার্থীর নাম: .................................................</span>
             <span>শ্রেণি: ................. শাখা: ................ রোল: ..............</span>
@@ -1325,7 +1325,7 @@ export function IctClubMasterSection({
         </table>
 
         <div style="margin-top:20px; padding:10px 14px; background:#f0f9ff; border:1px solid #bae6fd; border-radius:6px; font-size:12px; color:#334155;">
-          <b>নির্দেশনা:</b> এই রসিদটি যত্নসহকারে সংরক্ষণ করুন। সদস্যপদ চূড়ান্ত অনুমোদনের পর ক্লাবের পরিচয়পত্র (ID Card) ও শেখ রাসেল ডিজিটাল ল্যাব এক্সেস কার্ড প্রদান করা হবে।
+          <b>নির্দেশনা:</b> এই রসিদটি যত্নসহকারে সংরক্ষণ করুন। সদস্যপদ চূড়ান্ত অনুমোদনের পর ক্লাবের পরিচয়পত্র (ID Card) ও আইসিটিডি ডিজিটাল ল্যাব এক্সেস কার্ড প্রদান করা হবে।
         </div>
 
         ${ICT_CLUB_PRINT_SIGNATURES}
@@ -1949,7 +1949,7 @@ export function IctClubMasterSection({
       title: 'নতুন আইসিটি কার্যক্রম ' + toBn(activities.length + 1),
       focus: 'প্রযুক্তি প্রশিক্ষণ',
       time: 'প্রতি বুধবার বিকাল ৩:৩০ মি.',
-      venue: 'শেখ রাসেল ডিজিটাল ল্যাব',
+      venue: 'আইসিটিডি ডিজিটাল ল্যাব',
       details: 'কার্যক্রমের বিস্তারিত বিবরণ এখানে লিখুন...'
     };
     const updated = [...activities, newAct];
@@ -2241,7 +2241,7 @@ export function IctClubMasterSection({
       guardian_name: '',
       mobile: '',
       interests: 'কোডিং ও প্রোগ্রামিং (Python & Web)',
-      device_access: 'বিদ্যালয়ের শেখ রাসেল ল্যাবে অনুশীলন',
+      device_access: 'বিদ্যালয়ের আইসিটিডি ডিজিটাল ল্যাবে অনুশীলন',
       reason: ''
     });
     showToast(`✓ আবেদন জমা হয়েছে! ট্র্যাকিং নম্বর: ${trackingId}`);
@@ -2476,7 +2476,7 @@ export function IctClubMasterSection({
         )}
 
         <div style={{ fontSize: '12px', color: '#64748b', fontWeight: 600 }}>
-          মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • শেখ রাসেল ডিজিটাল ল্যাব কেন্দ্র
+          মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • আইসিটিডি ডিজিটাল ল্যাব কেন্দ্র
         </div>
       </div>
 
@@ -2517,7 +2517,7 @@ export function IctClubMasterSection({
         }}>
           <span>✨ স্মার্ট বাংলাদেশ ও প্রযুক্তি নেতৃত্বের প্রতীক</span>
           <span>•</span>
-          <span>শেখ রাসেল ল্যাব</span>
+          <span>আইসিটিডি ডিজিটাল ল্যাব</span>
         </div>
 
         <h1 style={{
@@ -2551,7 +2551,7 @@ export function IctClubMasterSection({
             🏛️ স্থাপিত: ২০২১ খ্রি.
           </span>
           <span style={{ background: 'rgba(255,255,255,0.18)', padding: '5px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700 }}>
-            🖥️ শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব
+            🖥️ আইসিটিডি ডিজিটাল ল্যাব
           </span>
           <span style={{ background: 'rgba(255,255,255,0.18)', padding: '5px 12px', borderRadius: '6px', fontSize: '12px', fontWeight: 700 }}>
             🐍 পাইথন, স্ক্র্যাচ ও এইচটিএমএল বুটক্যাম্প
@@ -4365,7 +4365,7 @@ export function IctClubMasterSection({
                   onChange={e => setMemberForm({ ...memberForm, device_access: e.target.value })}
                   style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                 >
-                  <option value="বিদ্যালয়ের শেখ রাসেল ল্যাবে অনুশীলন">বিদ্যালয়ের শেখ রাসেল ল্যাবে অনুশীলন করব</option>
+                  <option value="বিদ্যালয়ের আইসিটিডি ডিজিটাল ল্যাবে অনুশীলন">বিদ্যালয়ের আইসিটিডি ডিজিটাল ল্যাবে অনুশীলন করব</option>
                   <option value="বাড়িতে কম্পিউটার ও ল্যাপটপ আছে">বাড়িতে কম্পিউটার ও ল্যাপটপ আছে</option>
                   <option value="স্মার্টফোনে কোডিং অনুশীলন করি">স্মার্টফোনে কোডিং অনুশীলন করি</option>
                 </select>
@@ -4663,7 +4663,7 @@ export function IctClubMasterSection({
               ✍️ শিক্ষার্থী ডিজিটাল ও ল্যাব নিরাপত্তা অঙ্গীকারনামা:
             </h3>
             <p style={{ margin: '0 0 12px 0', fontSize: '13px', color: '#475569', lineHeight: '1.5' }}>
-              শেখ রাসেল ল্যাব ব্যবহারের পূর্বে প্রতিটি শিক্ষার্থীকে এই অঙ্গীকারনামা পূরণ ও স্বাক্ষর করতে হবে।
+              আইসিটিডি ডিজিটাল ল্যাব ব্যবহারের পূর্বে প্রতিটি শিক্ষার্থীকে এই অঙ্গীকারনামা পূরণ ও স্বাক্ষর করতে হবে।
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', marginBottom: '12px' }}>
@@ -5954,7 +5954,7 @@ export function IctClubMasterSection({
                     type="text"
                     value={activityEditForm.venue}
                     onChange={e => setActivityEditForm({ ...activityEditForm, venue: e.target.value })}
-                    placeholder="যেমন: শেখ রাসেল ডিজিটাল কম্পিউটার ল্যাব"
+                    placeholder="যেমন: আইসিটিডি ডিজিটাল ল্যাব"
                     style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                   />
                 </div>
