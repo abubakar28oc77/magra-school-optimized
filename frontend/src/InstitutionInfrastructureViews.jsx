@@ -439,6 +439,7 @@ function createStandardRoomTabConfig({
   };
 }
 
+const isBuildingDimFeature = (ef) => /দৈর্ঘ্য|প্রস্থ|length|width/i.test(String(ef?.label || ''));
 const BUILDING_TAB_CONFIGS = {
   buildings: {
     listKey: 'buildings',
@@ -453,15 +454,21 @@ const BUILDING_TAB_CONFIGS = {
       { key: 'type', label: 'ভবনের ধরন' },
       { key: 'built_year', label: 'নির্মাণ বছর' },
       { key: 'floors_display', label: 'তলা (মোট / ফাউন্ডেশন)', render: (r) => `${toBn(r.current_floors)} তলা (ফাউ: ${toBn(r.foundation_floors)})`, printRows: (r) => [['মোট তলা', `${toBn(r.current_floors)} তলা`], ['ফাউন্ডেশন', `${toBn(r.foundation_floors)} তলা`], ['মোট কক্ষ', `${toBn(r.total_rooms)} টি`]] },
-      { key: 'area_sqft', label: 'ভূমির আয়তন (বর্গফুট)', render: (r) => `${toBn(r.area_sqft)} বর্গফুট` },
+      { key: 'area_sqft', label: 'ভূমির আয়তন (বর্গফুট)', render: (r) => {
+        const dims = (Array.isArray(r.extra_features) ? r.extra_features : []).filter(isBuildingDimFeature).map(ef => `${ef.label}: ${ef.value || '—'}`);
+        return `${dims.length ? dims.join(' × ') + ' = ' : ''}${toBn(r.area_sqft)} বর্গফুট`;
+      }, printRows: (r) => [
+        ...(Array.isArray(r.extra_features) ? r.extra_features.filter(isBuildingDimFeature).map(ef => [ef.label || 'পরিমাপ', ef.value || '—']) : []),
+        ['আয়তন', `${toBn(r.area_sqft)} বর্গফুট`]
+      ] },
       { key: 'agency', label: 'অর্থায়নের উৎস' },
       { key: 'well_maintained', label: 'রক্ষণাবেক্ষণ ও সুবিধা', render: (r) => {
-        const extra = Array.isArray(r.extra_features) ? r.extra_features.map(ef => `${ef.label || 'ফিচার'}: ${ef.value || 'হ্যাঁ'}`).join(' • ') : '';
+        const extra = Array.isArray(r.extra_features) ? r.extra_features.filter(ef => !isBuildingDimFeature(ef)).map(ef => `${ef.label || 'ফিচার'}: ${ef.value || 'হ্যাঁ'}`).join(' • ') : '';
         return `রক্ষ: ${r.well_maintained || '—'} • RAMP: ${r.ramp_access || '—'}${extra ? ' • ' + extra : ''}`;
       }, printRows: (r) => [
         ['রক্ষণাবেক্ষণ', r.well_maintained || '—'],
         ['RAMP সুবিধা', r.ramp_access || '—'],
-        ...(Array.isArray(r.extra_features) ? r.extra_features.map(ef => [ef.label || 'ফিচার', ef.value || 'হ্যাঁ']) : [])
+        ...(Array.isArray(r.extra_features) ? r.extra_features.filter(ef => !isBuildingDimFeature(ef)).map(ef => [ef.label || 'ফিচার', ef.value || 'হ্যাঁ']) : [])
       ] },
       { key: 'floor_constructions', label: 'তলা নির্মাণ', render: (r) => `${toBn((r.floor_constructions || []).length)} টি ধাপ`, printRows: (r) => (Array.isArray(r.floor_constructions) && r.floor_constructions.length ? r.floor_constructions.map((fc, idx) => [`ধাপ ${toBn(idx + 1)}`, `${fc.floor_range || '—'} (${fc.year || '—'})`]) : [['তলা নির্মাণ', 'কোনো ধাপ নেই']]) },
       { key: 'condition', label: 'ভবনের অবস্থা' }
@@ -2529,6 +2536,50 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
     printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, true);
   };
 
+  const renderExtraFeatureInputs = () => (
+    cfg.allowCustomFeatures && Array.isArray(draft.extra_features) && draft.extra_features.map((ef, idx) => (
+      <div key={ef.id || `ef-${idx}`}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
+          <label style={{ ...labelStyle, marginBottom: 0, color: '#065f46' }}>
+            {ef.label}:
+          </label>
+          <button
+            type="button"
+            onClick={() => setDraft(prev => ({ ...prev, extra_features: prev.extra_features.filter((_, i) => i !== idx) }))}
+            style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', borderRadius: '4px', padding: '0 5px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', lineHeight: 1.5 }}
+            title={`"${ef.label}" ফিচারটি মুছুন`}
+          >
+            🗑️ মুছুন
+          </button>
+        </div>
+        <input
+          type="text"
+          style={inputStyle}
+          value={ef.value ?? ''}
+          onChange={e => {
+            const val = e.target.value;
+            setDraft(prev => {
+              const nextEf = (prev.extra_features || []).map((item, i) => i === idx ? { ...item, value: val } : item);
+              const next = { ...prev, extra_features: nextEf };
+              if (tab === 'buildings') {
+                const pureUnitNum = (s) => /^\s*[0-9০-৯.]+\s*(?:ফুট|ফু\.|ft)?\s*$/i.test(String(s || ''));
+                const lenEf = nextEf.find(x => /দৈর্ঘ্য|length/i.test(String(x?.label || '')));
+                const widEf = nextEf.find(x => /প্রস্থ|width/i.test(String(x?.label || '')));
+                if (lenEf && widEf && pureUnitNum(lenEf.value) && pureUnitNum(widEf.value)) {
+                  const l = toNum(lenEf.value);
+                  const w = toNum(widEf.value);
+                  if (l > 0 && w > 0) next.area_sqft = Math.round(l * w);
+                }
+              }
+              return next;
+            });
+          }}
+        />
+      </div>
+    ))
+  );
+  const placeExtraBeforeBuildingArea = tab === 'buildings' && !(cfg.allowFieldHide && Array.isArray(draft.hidden_fields) && draft.hidden_fields.includes('area_sqft'));
+
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
@@ -2683,7 +2734,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
                 </div>
               );
             }
-            return (
+            const fieldBox = (
               <div key={f.key} style={f.fullWidth ? { gridColumn: '1 / -1' } : undefined}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
                   <label style={{ ...labelStyle, marginBottom: 0, color: f.required ? '#991b1b' : '#334155' }}>
@@ -2757,33 +2808,17 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
                 )}
               </div>
             );
+            if (placeExtraBeforeBuildingArea && f.key === 'area_sqft') {
+              return (
+                <React.Fragment key={f.key}>
+                  {renderExtraFeatureInputs()}
+                  {fieldBox}
+                </React.Fragment>
+              );
+            }
+            return fieldBox;
           })}
-          {cfg.allowCustomFeatures && Array.isArray(draft.extra_features) && draft.extra_features.map((ef, idx) => (
-            <div key={ef.id || `ef-${idx}`}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
-                <label style={{ ...labelStyle, marginBottom: 0, color: '#065f46' }}>
-                  {ef.label}:
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setDraft(prev => ({ ...prev, extra_features: prev.extra_features.filter((_, i) => i !== idx) }))}
-                  style={{ background: '#fee2e2', color: '#b91c1c', border: '1px solid #fca5a5', borderRadius: '4px', padding: '0 5px', fontSize: '10px', fontWeight: 700, cursor: 'pointer', lineHeight: 1.5 }}
-                  title={`"${ef.label}" ফিচারটি মুছুন`}
-                >
-                  🗑️ মুছুন
-                </button>
-              </div>
-              <input
-                type="text"
-                style={inputStyle}
-                value={ef.value ?? ''}
-                onChange={e => {
-                  const nextEf = draft.extra_features.map((item, i) => i === idx ? { ...item, value: e.target.value } : item);
-                  setDraft(prev => ({ ...prev, extra_features: nextEf }));
-                }}
-              />
-            </div>
-          ))}
+          {!placeExtraBeforeBuildingArea && renderExtraFeatureInputs()}
         </div>
 
         {cfg.allowFieldHide && Array.isArray(draft.hidden_fields) && draft.hidden_fields.length > 0 && (
