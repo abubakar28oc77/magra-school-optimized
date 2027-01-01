@@ -444,6 +444,9 @@ const BUILDING_TAB_CONFIGS = {
     listKey: 'buildings',
     title: 'ভবনের বিস্তারিত তথ্য',
     addLabel: '+ নতুন ভবন যুক্ত করুন',
+    allowCustomFeatures: true,
+    allowFieldHide: true,
+    hasInlineExtraColumn: true,
     columns: [
       { key: 'code', label: 'ভবন নম্বর ও নাম', render: (r) => `${r.code || '—'} — ${r.name || ''}`, printRows: (r) => [['ভবন নম্বর', r.code || '—'], ['ভবনের নাম', r.name || '—'], ...(r.remarks ? [['ব্যবহার', r.remarks]] : [])] },
       { key: 'ownership', label: 'মালিকানা' },
@@ -452,7 +455,14 @@ const BUILDING_TAB_CONFIGS = {
       { key: 'floors_display', label: 'তলা (মোট / ফাউন্ডেশন)', render: (r) => `${toBn(r.current_floors)} তলা (ফাউ: ${toBn(r.foundation_floors)})`, printRows: (r) => [['মোট তলা', `${toBn(r.current_floors)} তলা`], ['ফাউন্ডেশন', `${toBn(r.foundation_floors)} তলা`], ['মোট কক্ষ', `${toBn(r.total_rooms)} টি`]] },
       { key: 'area_sqft', label: 'ভূমির আয়তন (বর্গফুট)', render: (r) => `${toBn(r.area_sqft)} বর্গফুট` },
       { key: 'agency', label: 'অর্থায়নের উৎস' },
-      { key: 'well_maintained', label: 'রক্ষণাবেক্ষণ ও RAMP', render: (r) => `রক্ষ: ${r.well_maintained || '—'} • RAMP: ${r.ramp_access || '—'}`, printRows: (r) => [['রক্ষণাবেক্ষণ', r.well_maintained || '—'], ['RAMP সুবিধা', r.ramp_access || '—']] },
+      { key: 'well_maintained', label: 'রক্ষণাবেক্ষণ ও সুবিধা', render: (r) => {
+        const extra = Array.isArray(r.extra_features) ? r.extra_features.map(ef => `${ef.label || 'ফিচার'}: ${ef.value || 'হ্যাঁ'}`).join(' • ') : '';
+        return `রক্ষ: ${r.well_maintained || '—'} • RAMP: ${r.ramp_access || '—'}${extra ? ' • ' + extra : ''}`;
+      }, printRows: (r) => [
+        ['রক্ষণাবেক্ষণ', r.well_maintained || '—'],
+        ['RAMP সুবিধা', r.ramp_access || '—'],
+        ...(Array.isArray(r.extra_features) ? r.extra_features.map(ef => [ef.label || 'ফিচার', ef.value || 'হ্যাঁ']) : [])
+      ] },
       { key: 'floor_constructions', label: 'তলা নির্মাণ', render: (r) => `${toBn((r.floor_constructions || []).length)} টি ধাপ`, printRows: (r) => (Array.isArray(r.floor_constructions) && r.floor_constructions.length ? r.floor_constructions.map((fc, idx) => [`ধাপ ${toBn(idx + 1)}`, `${fc.floor_range || '—'} (${fc.year || '—'})`]) : [['তলা নির্মাণ', 'কোনো ধাপ নেই']]) },
       { key: 'condition', label: 'ভবনের অবস্থা' }
     ],
@@ -490,7 +500,8 @@ const BUILDING_TAB_CONFIGS = {
     defaultItem: {
       code: '', name: '', ownership: 'প্রতিষ্ঠানের নিজস্ব', foundation_floors: 2, well_maintained: 'হ্যাঁ',
       area_sqft: 2000, current_floors: 1, built_year: '২০২৬', type: 'পাকা (RCC)', condition: 'ভালো / ব্যবহারযোগ্য',
-      agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', ramp_access: 'হ্যাঁ', total_rooms: 4, remarks: '', images: [], floor_constructions: []
+      agency: 'শিক্ষা প্রকৌশল অধিদপ্তর (EED)', ramp_access: 'হ্যাঁ', total_rooms: 4, remarks: '', images: [], floor_constructions: [],
+      hidden_fields: [], extra_features: []
     },
     summarize: (rows) => [
       { label: 'মোট ভবন সংখ্যা', value: `${toBn(rows.length)} টি` },
@@ -1130,6 +1141,7 @@ function buildSingleBuildingReportHtml(b, bld) {
           <th>ভালভাবে রক্ষণাবেক্ষণ ও RAMP</th><td>রক্ষ: ${escHtml(b.well_maintained || '—')} • RAMP: ${escHtml(b.ramp_access || '—')}</td>
           <th>মন্তব্য / ব্যবহার</th><td>${escHtml(b.remarks || '—')}</td>
         </tr>
+        ${Array.isArray(b.extra_features) && b.extra_features.length ? `<tr><th>অতিরিক্ত ফিচার / সুবিধা</th><td colspan="5">${b.extra_features.map(ef => `<b>${escHtml(ef.label || 'ফিচার')}:</b> ${escHtml(ef.value || 'হ্যাঁ')}`).join(' • ')}</td></tr>` : ''}
       </tbody>
     </table>
     ${fcs.length ? `
@@ -2798,7 +2810,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
             <div style={{ fontWeight: 800, fontSize: '12.5px', color: '#065f46', marginBottom: '8px' }}>
               ➕ নতুন ফিচার / সরঞ্জাম যুক্ত করুন (যোগ করলে উপরের ফরমে যুক্ত হবে):
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 180px auto', gap: '8px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: tab === 'buildings' ? '1fr 1fr auto' : '1fr 1fr 180px auto', gap: '8px' }}>
               <input
                 type="text"
                 placeholder="নতুন ফিচারের নাম"
@@ -2813,18 +2825,20 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
                 value={featDraft.value}
                 onChange={e => { const v = e.target.value; setFeatDraft(prev => ({ ...prev, value: v })); }}
               />
-              <select
-                style={inputStyle}
-                value={featDraft.section || 'auto'}
-                onChange={e => { const v = e.target.value; setFeatDraft(prev => ({ ...prev, section: v })); }}
-                title="প্রিন্ট টেবিলের কোন কলামে দেখাবেন"
-              >
-                <option value="auto">স্বয়ংক্রিয় কলাম</option>
-                <option value="size">দৈর্ঘ্য × প্রস্থ (আয়তনের নিচে)</option>
-                <option value="furniture">আসবাবপত্র কলাম (উপরে)</option>
-                <option value="it">আইটি ও অবকাঠামো / যন্ত্রপাতি কলাম</option>
-                <option value="utilities">সুবিধা ও অতিরিক্ত কলাম</option>
-              </select>
+              {tab !== 'buildings' && (
+                <select
+                  style={inputStyle}
+                  value={featDraft.section || 'auto'}
+                  onChange={e => { const v = e.target.value; setFeatDraft(prev => ({ ...prev, section: v })); }}
+                  title="প্রিন্ট টেবিলের কোন কলামে দেখাবেন"
+                >
+                  <option value="auto">স্বয়ংক্রিয় কলাম</option>
+                  <option value="size">দৈর্ঘ্য × প্রস্থ (আয়তনের নিচে)</option>
+                  <option value="furniture">আসবাবপত্র কলাম (উপরে)</option>
+                  <option value="it">আইটি ও অবকাঠামো / যন্ত্রপাতি কলাম</option>
+                  <option value="utilities">সুবিধা ও অতিরিক্ত কলাম</option>
+                </select>
+              )}
               <button
                 type="button"
                 onClick={addExtraFeature}

@@ -962,7 +962,7 @@ export function getStoredInstitutionData() {
         });
       };
       merged.building_details = {
-        buildings: ensureRowArrays(savedBld.buildings, defBld.buildings, ['images', 'floor_constructions']),
+        buildings: ensureRowArrays(savedBld.buildings, defBld.buildings, ['images', 'floor_constructions', 'hidden_fields', 'extra_features']),
         classrooms: ensureRowArrays(savedBld.classrooms, defBld.classrooms, ['board_types', 'class_sections', 'benches', 'hidden_fields', 'extra_features']),
         science_labs: ensureRowArrays(savedBld.science_labs, defBld.science_labs, ['hidden_fields', 'extra_features']),
         library_rooms: ensureRowArrays(savedBld.library_rooms, defBld.library_rooms, ['book_categories', 'benches', 'hidden_fields', 'extra_features']),
