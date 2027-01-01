@@ -293,9 +293,13 @@ function resolveDrinkingWater(infra = {}) {
 const isFieldHidden = (r, key) => Array.isArray(r?.hidden_fields) && r.hidden_fields.includes(key);
 const visibleKeyPairs = (r, items) => items.filter(([, , key]) => !isFieldHidden(r, key));
 const FURNITURE_FEATURE_RE = /টেবিল|চেয়ার|সোফা|আলমারি|কেবিনেট|বেঞ্চ|ডেস্ক|তাক|র‍্যাক|পোডিয়াম|ডাইস|আসবাব/i;
+const SIZE_CAPACITY_FEATURE_RE = /ধারণক্ষমতা|আসন|ক্ষেত্রফল|আয়তন|দৈর্ঘ্য|প্রস্থ|capacity/i;
 const getExtraFeatureSection = (ef) => {
-  if (ef?.section === 'furniture' || ef?.section === 'it' || ef?.section === 'utilities') return ef.section;
-  return FURNITURE_FEATURE_RE.test(String(ef?.label || '')) ? 'furniture' : 'utilities';
+  if (['furniture', 'it', 'utilities', 'size', 'devices'].includes(ef?.section)) return ef.section;
+  const lbl = String(ef?.label || '');
+  if (SIZE_CAPACITY_FEATURE_RE.test(lbl)) return 'size';
+  if (FURNITURE_FEATURE_RE.test(lbl)) return 'furniture';
+  return 'utilities';
 };
 const getExtraFeaturesBySection = (r, section) =>
   (Array.isArray(r?.extra_features) ? r.extra_features : []).filter(ef => getExtraFeatureSection(ef) === section);
@@ -327,9 +331,15 @@ function createStandardRoomTabConfig({
         return items.length ? items.map(([, v]) => v).join(' • ') : '—';
       }, printRows: (r) => visibleKeyPairs(r, [['ভবন', r.building_name || '—', 'building_name'], ['তলা', r.floor || '—', 'floor']]).map(([k, v]) => [k, v]) },
       { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ ও আসন', render: (r) => {
-        const items = visibleKeyPairs(r, [['দৈ', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্র', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft'], ['আসন', `${toBn(r.seat_capacity ?? 0)} জন`, 'seat_capacity']]);
-        return items.length ? items.map(([k, v]) => `${k}: ${v}`).join(' • ') : '—';
-      }, printRows: (r) => visibleKeyPairs(r, [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft'], ['আসন', `${toBn(r.seat_capacity ?? 0)} জন`, 'seat_capacity']]).map(([k, v]) => [k, v]) },
+        const items = visibleKeyPairs(r, [['দৈ', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্র', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft'], ['আসন', `${toBn(r.seat_capacity ?? 0)} জন`, 'seat_capacity']]).map(([k, v]) => `${k}: ${v}`);
+        const sizeExtra = getExtraFeaturesBySection(r, 'size').map(ef => `${ef.label || 'বিবরণ'}: ${ef.value || '—'}`);
+        const all = [...items, ...sizeExtra];
+        return all.length ? all.join(' • ') : '—';
+      }, printRows: (r) => {
+        const std = visibleKeyPairs(r, [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft'], ['আসন', `${toBn(r.seat_capacity ?? 0)} জন`, 'seat_capacity']]).map(([k, v]) => [k, v]);
+        const sizeExtra = getExtraFeaturesBySection(r, 'size').map(ef => [ef.label || 'বিবরণ', ef.value || '—']);
+        return [...std, ...sizeExtra];
+      } },
       { key: 'furniture', label: 'আসবাবপত্র (টেবিল/চেয়ার/আলমারি)', render: (r) => {
         const furnExtra = getExtraFeaturesBySection(r, 'furniture').map(ef => `${ef.label || 'আসবাব'}: ${ef.value || 'হ্যাঁ'}`);
         const items = visibleKeyPairs(r, [['টে', toBn(r.table_count ?? 0), 'table_count'], ['চে', toBn(r.chair_count ?? 0), 'chair_count'], ['ডে', toBn(r.desk_count ?? 0), 'desk_count'], ['আল', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কে', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তাক', toBn(r.shelf_count ?? 0), 'shelf_count']]).map(([k, v]) => `${k}:${v}`);
@@ -710,27 +720,39 @@ const BUILDING_TAB_CONFIGS = {
       { key: 'building_name', label: 'ভবন ও তলা', render: (r) => r.building_name ? `${r.building_name}${r.floor ? ' (' + r.floor + ')' : ''}` : (r.floor || '—'), printRows: (r) => visibleKeyPairs(r, [['ভবন', r.building_name || '—', 'building_name'], ['তলা', r.floor || '—', 'floor']]).map(([k, v]) => [k, v]) },
       { key: 'lab_type', label: 'কম্পিউটার ল্যাবের ধরন' },
       { key: 'size', label: 'দৈর্ঘ্য × প্রস্থ', render: (r) => {
-        const parts = visibleKeyPairs(r, [['দৈ', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্র', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft']]);
-        return parts.length ? parts.map(([k, v]) => `${k}: ${v}`).join(' • ') : '—';
-      }, printRows: (r) => visibleKeyPairs(r, [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft']]).map(([k, v]) => [k, v]) },
+        const parts = visibleKeyPairs(r, [['দৈ', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্র', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft']]).map(([k, v]) => `${k}: ${v}`);
+        const sizeExtra = getExtraFeaturesBySection(r, 'size').map(ef => `${ef.label || 'বিবরণ'}: ${ef.value || '—'}`);
+        const all = [...parts, ...sizeExtra];
+        return all.length ? all.join(' • ') : '—';
+      }, printRows: (r) => {
+        const std = visibleKeyPairs(r, [['দৈর্ঘ্য', `${toBn(r.length_ft)} ফু.`, 'length_ft'], ['প্রস্থ', `${toBn(r.width_ft)} ফু.`, 'width_ft'], ['আয়তন', `${toBn(r.area_sqft)} ব.ফু.`, 'area_sqft']]).map(([k, v]) => [k, v]);
+        const sizeExtra = getExtraFeaturesBySection(r, 'size').map(ef => [ef.label || 'বিবরণ', ef.value || '—']);
+        return [...std, ...sizeExtra];
+      } },
       { key: 'pcs', label: 'কম্পিউটার/ল্যাপটপ ও সচল', render: (r) => {
         const items = visibleKeyPairs(r, [['ডে', toBn(r.desktop_count ?? 0), 'desktop_count'], ['ল্যা', toBn(r.laptop_count ?? 0), 'laptop_count'], ['সচল', toBn(r.active_devices ?? 0), 'active_devices']]);
         return items.length ? items.map(([k, v]) => `${k}: ${v}`).join(' • ') : '—';
       }, printRows: (r) => visibleKeyPairs(r, [['ডেস্কটপ', toBn(r.desktop_count ?? 0), 'desktop_count'], ['ল্যাপটপ', toBn(r.laptop_count ?? 0), 'laptop_count'], ['সচল', toBn(r.active_devices ?? 0), 'active_devices']]).map(([k, v]) => [k, v]) },
       { key: 'devices', label: 'অন্যান্য যন্ত্রপাতি', render: (r) => {
         const std = visibleKeyPairs(r, [['প্রিন্টার', toBn(r.printers_count ?? 0), 'printers_count'], ['IPS', toBn(r.ips_count ?? 0), 'ips_count'], ['মডেম', toBn(r.modem_count ?? 0), 'modem_count']]);
-        const extra = Array.isArray(r.extra_features) ? r.extra_features.map(ef => `${ef.label || 'ফিচার'}: ${ef.value || 'হ্যাঁ'}`) : [];
+        const extra = (Array.isArray(r.extra_features) ? r.extra_features : []).filter(ef => !['size', 'furniture'].includes(getExtraFeatureSection(ef))).map(ef => `${ef.label || 'ফিচার'}: ${ef.value || 'হ্যাঁ'}`);
         const all = [...std.map(([k, v]) => `${k}: ${v}`), ...extra];
         return all.length ? all.join(', ') : '—';
       }, printRows: (r) => {
         const std = visibleKeyPairs(r, [['প্রিন্টার', toBn(r.printers_count ?? 0), 'printers_count'], ['আইপিএস', toBn(r.ips_count ?? 0), 'ips_count'], ['মডেম', toBn(r.modem_count ?? 0), 'modem_count']]).map(([k, v]) => [k, v]);
-        const extra = Array.isArray(r.extra_features) ? r.extra_features.map(ef => [ef.label || 'ফিচার', ef.value || 'হ্যাঁ']) : [];
+        const extra = (Array.isArray(r.extra_features) ? r.extra_features : []).filter(ef => !['size', 'furniture'].includes(getExtraFeatureSection(ef))).map(ef => [ef.label || 'ফিচার', ef.value || 'হ্যাঁ']);
         return [...std, ...extra];
       } },
       { key: 'furniture', label: 'আসবাবপত্র', render: (r) => {
-        const items = visibleKeyPairs(r, [['চে', toBn(r.chair_count ?? 0), 'chair_count'], ['টে', toBn(r.table_count ?? 0), 'table_count'], ['ডে', toBn(r.desk_count ?? 0), 'desk_count'], ['আল', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কে', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তা', toBn(r.shelf_count ?? 0), 'shelf_count']]);
-        return items.length ? items.map(([k, v]) => `${k}:${v}`).join(', ') : '—';
-      }, printRows: (r) => visibleKeyPairs(r, [['চেয়ার', toBn(r.chair_count ?? 0), 'chair_count'], ['টেবিল', toBn(r.table_count ?? 0), 'table_count'], ['ডেস্ক', toBn(r.desk_count ?? 0), 'desk_count'], ['আলমারি', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কেবিনেট', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তাক', toBn(r.shelf_count ?? 0), 'shelf_count']]).map(([k, v]) => [k, v]) },
+        const furnExtra = getExtraFeaturesBySection(r, 'furniture').map(ef => `${ef.label || 'আসবাব'}: ${ef.value || 'হ্যাঁ'}`);
+        const items = visibleKeyPairs(r, [['চে', toBn(r.chair_count ?? 0), 'chair_count'], ['টে', toBn(r.table_count ?? 0), 'table_count'], ['ডে', toBn(r.desk_count ?? 0), 'desk_count'], ['আল', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কে', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তা', toBn(r.shelf_count ?? 0), 'shelf_count']]).map(([k, v]) => `${k}:${v}`);
+        const all = [...furnExtra, ...items];
+        return all.length ? all.join(', ') : '—';
+      }, printRows: (r) => {
+        const furnExtra = getExtraFeaturesBySection(r, 'furniture').map(ef => [ef.label || 'আসবাব', ef.value || 'হ্যাঁ']);
+        const std = visibleKeyPairs(r, [['চেয়ার', toBn(r.chair_count ?? 0), 'chair_count'], ['টেবিল', toBn(r.table_count ?? 0), 'table_count'], ['ডেস্ক', toBn(r.desk_count ?? 0), 'desk_count'], ['আলমারি', toBn(r.almirah_count ?? 0), 'almirah_count'], ['কেবিনেট', toBn(r.cabinet_count ?? 0), 'cabinet_count'], ['তাক', toBn(r.shelf_count ?? 0), 'shelf_count']]).map(([k, v]) => [k, v]);
+        return [...furnExtra, ...std];
+      } },
       { key: 'fixtures', label: 'বিদ্যুৎ/বোর্ড/লাইট/ফ্যান/ঝুড়ি', render: (r) => {
         const items = visibleKeyPairs(r, [['বি', r.has_electricity || '—', 'has_electricity'], ['বো', r.has_board || '—', 'has_board'], ['লা', toBn(r.light_count ?? 0), 'light_count'], ['ফ্যা', toBn(r.fan_count ?? 0), 'fan_count'], ['ঝু', r.has_dustbin || '—', 'has_dustbin']]);
         return items.length ? items.map(([k, v]) => `${k}:${v}`).join(' • ') : '—';
@@ -2782,24 +2804,25 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
                 placeholder="নতুন ফিচারের নাম"
                 style={inputStyle}
                 value={featDraft.label}
-                onChange={e => setFeatDraft({ ...featDraft, label: e.target.value })}
+                onChange={e => { const v = e.target.value; setFeatDraft(prev => ({ ...prev, label: v })); }}
               />
               <input
                 type="text"
                 placeholder="সংখ্যা বা বিবরণ (যেমন: ১টি / হ্যাঁ / সচল)"
                 style={inputStyle}
                 value={featDraft.value}
-                onChange={e => setFeatDraft({ ...featDraft, value: e.target.value })}
+                onChange={e => { const v = e.target.value; setFeatDraft(prev => ({ ...prev, value: v })); }}
               />
               <select
                 style={inputStyle}
                 value={featDraft.section || 'auto'}
-                onChange={e => setFeatDraft({ ...featDraft, section: e.target.value })}
+                onChange={e => { const v = e.target.value; setFeatDraft(prev => ({ ...prev, section: v })); }}
                 title="প্রিন্ট টেবিলের কোন কলামে দেখাবেন"
               >
                 <option value="auto">স্বয়ংক্রিয় কলাম</option>
+                <option value="size">দৈর্ঘ্য × প্রস্থ (আয়তনের নিচে)</option>
                 <option value="furniture">আসবাবপত্র কলাম (উপরে)</option>
-                <option value="it">আইটি ও অবকাঠামো কলাম</option>
+                <option value="it">আইটি ও অবকাঠামো / যন্ত্রপাতি কলাম</option>
                 <option value="utilities">সুবিধা ও অতিরিক্ত কলাম</option>
               </select>
               <button

@@ -138,6 +138,16 @@ export function stripFakeLabDefaults(devices = [], computerLabs = []) {
 }
 
 /**
+ * Return true for custom room metadata (capacity/dimensions/furniture/utilities)
+ * that belongs in Building Details room info rather than the hardware Stock Register.
+ */
+export function isNonEquipmentLabFeature(ef) {
+  if (!ef || !ef.label) return true;
+  if (['size', 'furniture', 'utilities'].includes(ef.section)) return true;
+  return /ধারণক্ষমতা|আসন|ক্ষেত্রফল|আয়তন|দৈর্ঘ্য|প্রস্থ|capacity|টেবিল|চেয়ার|সোফা|আলমারি|কেবিনেট|বেঞ্চ|ডেস্ক|তাক|র‍্যাক/i.test(String(ef.label));
+}
+
+/**
  * Extract desired per-category active equipment slots from Building Details `computer_labs`.
  */
 export function extractDesiredLabEquipment(computerLabs = []) {
@@ -167,7 +177,7 @@ export function extractDesiredLabEquipment(computerLabs = []) {
 
     if (Array.isArray(lab.extra_features)) {
       lab.extra_features.forEach((ef) => {
-        if (!ef || !ef.label) return;
+        if (isNonEquipmentLabFeature(ef)) return;
         const cnt = parseFeatureCount(ef.value);
         if (cnt <= 0) return;
         const cat = mapFeatureLabelToCategory(ef.label);
@@ -364,12 +374,12 @@ export function buildUpdatedComputerLabsFromDevices(computerLabs, allDevices) {
   // Keep non-numeric / non-equipment extras if any, update mapped equipment extras, append new dynamic ones
   const handledExtraCats = new Set();
   existingExtras.forEach((ef) => {
-    const mapped = mapFeatureLabelToCategory(ef.label);
     const prevNum = parseFeatureCount(ef.value);
-    if (prevNum <= 0) {
+    if (isNonEquipmentLabFeature(ef) || prevNum <= 0) {
       nextExtras.push(ef);
       return;
     }
+    const mapped = mapFeatureLabelToCategory(ef.label);
     const cnt = countCat(mapped);
     handledExtraCats.add(mapped);
     if (cnt > 0) {
