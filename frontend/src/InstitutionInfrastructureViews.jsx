@@ -60,25 +60,36 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
     return;
   }
   const todayBn = new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' });
+  const initialMode = landscape ? 'landscape' : 'portrait';
   win.document.write(`<!DOCTYPE html>
 <html lang="bn">
 <head>
   <meta charset="UTF-8" />
   <title>${escHtml(reportTitle)}</title>
+  <style id="page-orientation-style">@page { size: A4 ${initialMode}; margin: ${landscape ? '6mm 7mm' : '8mm 9mm'}; }</style>
   <style>
-    @page { size: A4 ${landscape ? 'landscape' : 'portrait'}; margin: ${landscape ? '6mm 7mm' : '10mm'}; }
     html, body { font-family: 'SolaimanLipi', 'Kalpurush', 'Noto Sans Bengali', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; font-size: 11.5px; }
     ${SCHOOL_PAD_STYLES}
-    ${landscape ? `
-    .print-sheet { min-height: 188mm; display: flex; flex-direction: column; box-sizing: border-box; }
+    .print-orientation-bar { position: fixed; top: 8px; right: 12px; z-index: 9999; display: flex; gap: 6px; align-items: center; background: rgba(255,255,255,0.96); border: 1.5px solid #047857; border-radius: 8px; padding: 5px 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+    .print-orientation-bar button { border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; padding: 4px 10px; border-radius: 5px; font-weight: 700; font-size: 11.5px; cursor: pointer; font-family: inherit; }
+    .print-orientation-bar button.active { background: #047857; color: #ffffff; border-color: #047857; }
+    @media print { .print-orientation-bar { display: none !important; } }
+    .print-sheet { display: flex; flex-direction: column; box-sizing: border-box; }
     .print-body { flex: 1 0 auto; display: flex; flex-direction: column; }
-    .pad-logo-img { width: 66px !important; height: 66px !important; }
-    .pad-title-bn { font-size: 21.5px !important; line-height: 1.1 !important; }
-    .pad-location-bn, .pad-estd-bn { font-size: 11.5px !important; line-height: 1.18 !important; }
-    .pad-contact-email, .pad-contact-web, .pad-code-item { font-size: 10.5px !important; line-height: 1.18 !important; }
-    .pad-eiin-title { font-size: 12px !important; }
-    .pad-bottom-double-line { margin: 3px 0 4px !important; }
-    ` : ''}
+    body.mode-landscape .print-sheet { min-height: 188mm; }
+    body.mode-portrait .print-sheet { min-height: 277mm; }
+    body.mode-landscape .pad-logo-img { width: 66px !important; height: 66px !important; }
+    body.mode-landscape .pad-title-bn { font-size: 21.5px !important; line-height: 1.1 !important; }
+    body.mode-landscape .pad-location-bn, body.mode-landscape .pad-estd-bn { font-size: 11.5px !important; line-height: 1.18 !important; }
+    body.mode-landscape .pad-contact-email, body.mode-landscape .pad-contact-web, body.mode-landscape .pad-code-item { font-size: 10.5px !important; line-height: 1.18 !important; }
+    body.mode-landscape .pad-eiin-title { font-size: 12px !important; }
+    body.mode-landscape .pad-bottom-double-line { margin: 3px 0 4px !important; }
+    body.mode-portrait .pad-logo-img { width: 60px !important; height: 60px !important; }
+    body.mode-portrait .pad-title-bn { font-size: 19px !important; line-height: 1.12 !important; }
+    body.mode-portrait .pad-location-bn, body.mode-portrait .pad-estd-bn { font-size: 10.5px !important; line-height: 1.18 !important; }
+    body.mode-portrait .pad-contact-email, body.mode-portrait .pad-contact-web, body.mode-portrait .pad-code-item { font-size: 9.5px !important; line-height: 1.18 !important; }
+    body.mode-portrait .pad-eiin-title { font-size: 11px !important; }
+    body.mode-portrait .pad-bottom-double-line { margin: 3px 0 4px !important; }
     .report-badge { text-align: center; margin: 4px 0 2px; }
     .report-badge span { display: inline-block; background: #ecfdf5; border: 1.5px solid #047857; color: #065f46; padding: 3px 16px; border-radius: 20px; font-weight: 800; font-size: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .report-sub { text-align: center; color: #475569; font-size: 10.5px; margin-bottom: 5px; }
@@ -86,17 +97,23 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
     .kpi-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 8px; background: #f8fafc; text-align: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .kpi-box b { display: block; font-size: 12px; color: #065f46; }
     .kpi-box small { font-size: 9.5px; color: #475569; font-weight: 700; }
+    body.mode-portrait .kpi-box { padding: 3.5px 5px; }
+    body.mode-portrait .kpi-box b { font-size: 10.5px; }
+    body.mode-portrait .kpi-box small { font-size: 8.8px; }
     .sec-title { font-size: 12px; font-weight: 800; color: #065f46; margin: 8px 0 4px; border-left: 4px solid #047857; padding-left: 8px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 4px; page-break-inside: auto; }
     table.kv-report-table { table-layout: fixed; width: 100%; }
     th, td { border: 1px solid #cbd5e1; padding: 4.5px 5px; text-align: left; vertical-align: middle; font-size: 9.8px; }
     table.kv-report-table th, table.kv-report-table td { overflow-wrap: break-word; word-break: break-word; }
     th { background: #ecfdf5; color: #065f46; font-weight: 800; font-size: 9.5px; line-height: 1.2; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body.mode-portrait th, body.mode-portrait td { padding: 3.2px 3.5px; font-size: 8.5px; }
+    body.mode-portrait th { font-size: 8.2px; line-height: 1.15; }
     tr { page-break-inside: avoid; }
     td.kv-cell { padding: 0 !important; vertical-align: top; }
     .kv-cell-inner { display: flex; flex-direction: column; width: 100%; }
     .cell-kv-list { flex: 1 1 auto; display: flex; flex-direction: column; width: 100%; }
     .cell-kv-row { flex: 1 1 auto; display: flex; justify-content: space-between; align-items: center; gap: 4px; padding: 3px 5px; border-bottom: 1px solid #cbd5e1; font-size: 9.5px; line-height: 1.2; }
+    body.mode-portrait .cell-kv-row { padding: 2.2px 3.5px; gap: 2px; font-size: 8.1px; line-height: 1.15; }
     .cell-kv-row:last-child { border-bottom: none; }
     .cell-kv-k { color: #334155; font-weight: 700; min-width: 0; }
     .cell-kv-v { color: #0f172a; font-weight: 700; text-align: right; min-width: 0; }
@@ -107,12 +124,19 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
     table.kv-report-roomy .cell-kv-extra { padding: 5px 7px; font-size: 10px; line-height: 1.3; }
     table.kv-report-roomy-sm th { padding: 5.5px 6px; font-size: 10px; }
     table.kv-report-roomy-sm .cell-kv-row { padding: 5px 6px; font-size: 10px; line-height: 1.28; min-height: 23px; box-sizing: border-box; }
-    .sign-footer { display: flex; justify-content: space-between; margin-top: ${landscape ? 'auto' : '28px'}; padding: ${landscape ? '12px 24px 6px' : '24px 24px 14px'}; page-break-inside: avoid; }
-    .sign-col { text-align: center; min-width: 190px; border-top: 1px solid #334155; padding-top: 5px; font-weight: 700; font-size: 11px; line-height: 1.35; }
+    .sign-footer { display: flex; justify-content: space-between; gap: 16px; margin-top: auto; padding: 44px 20px 10px; page-break-inside: avoid; break-inside: avoid; }
+    body.mode-portrait .sign-footer { gap: 10px; padding: 48px 12px 12px; }
+    .sign-col { text-align: center; min-width: 195px; border-top: 1px solid #334155; padding-top: 6px; font-weight: 700; font-size: 11px; line-height: 1.35; }
+    body.mode-portrait .sign-col { min-width: 155px; font-size: 10.2px; }
     .page-break-block { page-break-before: always; break-before: page; }
   </style>
 </head>
-<body>
+<body class="mode-${initialMode}">
+  <div class="print-orientation-bar">
+    <span style="font-size:11px;font-weight:800;color:#065f46;">পেজ:</span>
+    <button type="button" id="btn-portrait" class="${!landscape ? 'active' : ''}" onclick="switchPrintMode('portrait')">▯ A4 Portrait</button>
+    <button type="button" id="btn-landscape" class="${landscape ? 'active' : ''}" onclick="switchPrintMode('landscape')">▭ A4 Landscape</button>
+  </div>
   <div class="print-sheet">
     ${SCHOOL_PAD_HEADER_HTML}
     <div class="report-badge"><span>${escHtml(reportTitle)}</span></div>
@@ -143,6 +167,18 @@ function printEmisPadReport(reportTitle, subtitle, bodyHtml, landscape = false) 
           }
         }
       }
+    }
+    function switchPrintMode(mode) {
+      var isLand = mode === 'landscape';
+      document.body.className = 'mode-' + mode;
+      var styleEl = document.getElementById('page-orientation-style');
+      if (styleEl) styleEl.textContent = '@page { size: A4 ' + mode + '; margin: ' + (isLand ? '6mm 7mm' : '8mm 9mm') + '; }';
+      var bp = document.getElementById('btn-portrait');
+      var bl = document.getElementById('btn-landscape');
+      if (bp) bp.className = isLand ? '' : 'active';
+      if (bl) bl.className = isLand ? 'active' : '';
+      equalizeKvRows();
+      window.print();
     }
     equalizeKvRows();
     window.addEventListener('beforeprint', equalizeKvRows);
@@ -1243,7 +1279,7 @@ function buildSingleBuildingReportHtml(b, bld) {
   return summaryHtml + emptyNote;
 }
 
-function printBuildingWiseReport(bld, selectedKey) {
+function printBuildingWiseReport(bld, selectedKey, landscape = true) {
   const list = Array.isArray(bld?.buildings) ? bld.buildings : [];
   if (!list.length) {
     alert('প্রিন্ট করার জন্য কোনো ভবনের তথ্য পাওয়া যায়নি।');
@@ -1258,15 +1294,53 @@ function printBuildingWiseReport(bld, selectedKey) {
         ${buildSingleBuildingReportHtml(b, bld)}
       </div>
     `).join('');
-    printEmisPadReport('সকল ভবনের পৃথক ভবনভিত্তিক পূর্ণাঙ্গ প্রতিবেদন', `মোট ভবন: ${toBn(list.length)} টি`, html, true);
+    printEmisPadReport('সকল ভবনের পৃথক ভবনভিত্তিক পূর্ণাঙ্গ প্রতিবেদন', `মোট ভবন: ${toBn(list.length)} টি`, html, landscape);
     return;
   }
   const target = list.find(b => (b.id || b.code) === selectedKey) || list[0];
   const titleLabel = target.code && target.name ? `${target.code} — ${target.name}` : (target.name || target.code || '');
-  printEmisPadReport(`ভবনভিত্তিক বিস্তারিত প্রতিবেদন — ${titleLabel}`, `ভবনের নিজস্ব তথ্য ও সংশ্লিষ্ট সকল কক্ষের বিবরণ`, buildSingleBuildingReportHtml(target, bld), true);
+  printEmisPadReport(`ভবনভিত্তিক বিস্তারিত প্রতিবেদন — ${titleLabel}`, `ভবনের নিজস্ব তথ্য ও সংশ্লিষ্ট সকল কক্ষের বিবরণ`, buildSingleBuildingReportHtml(target, bld), landscape);
 }
 
-function BuildingWisePrintBar({ bld, selectedId, onChangeId }) {
+function PrintOrientationToggle({ value, onChange }) {
+  return (
+    <div
+      role="group"
+      aria-label="প্রিন্ট পেজ ওরিয়েন্টেশন"
+      style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '2px' }}
+    >
+      {[
+        { key: 'portrait', label: '▯ A4 Portrait' },
+        { key: 'landscape', label: '▭ A4 Landscape' }
+      ].map(opt => {
+        const active = value === opt.key;
+        return (
+          <button
+            key={opt.key}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(opt.key)}
+            style={{
+              background: active ? '#047857' : 'transparent',
+              color: active ? '#ffffff' : '#334155',
+              border: 'none',
+              borderRadius: '4px',
+              padding: '4px 8px',
+              fontSize: '11.5px',
+              fontWeight: active ? 800 : 700,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function BuildingWisePrintBar({ bld, selectedId, onChangeId, landscape = true }) {
   const list = Array.isArray(bld?.buildings) ? bld.buildings : [];
   const activeId = (selectedId === '__ALL__' || list.some(b => (b.id || b.code) === selectedId))
     ? selectedId
@@ -1290,7 +1364,7 @@ function BuildingWisePrintBar({ bld, selectedId, onChangeId }) {
       <button
         type="button"
         className="btn mini"
-        onClick={() => printBuildingWiseReport(bld, activeId)}
+        onClick={() => printBuildingWiseReport(bld, activeId, landscape)}
         style={{ background: '#7c3aed', color: '#ffffff', fontWeight: 700, whiteSpace: 'nowrap' }}
         title="নির্বাচিত ভবনের নিজস্ব তথ্য ও সংশ্লিষ্ট সব কক্ষ একত্রে প্রিন্ট করুন"
       >
@@ -1424,6 +1498,7 @@ function buildInfrastructurePrintHtml(infra) {
 // ===========================================================================
 export function InfrastructurePublicView({ data }) {
   const [tab, setTab] = useState('land');
+  const [printOrientation, setPrintOrientation] = useState('portrait');
   const infra = data || {};
   const land = infra.land || {};
   const landT = computeLandTotals(land);
@@ -1439,13 +1514,16 @@ export function InfrastructurePublicView({ data }) {
     <div className="submenu-content">
       <div className="modal-hero-badge" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <span>🏗️ বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা</span>
-        <button
-          type="button"
-          onClick={() => printEmisPadReport('বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা প্রতিবেদন', 'ভূমি, স্যানিটেশন/শৌচাগার, পানীয় জল, ওয়াশ ব্লক ও অন্যান্য সুযোগ-সুবিধা', buildInfrastructurePrintHtml(infra), false)}
-          style={{ background: '#ffffff', color: '#065f46', border: '1.5px solid #047857', borderRadius: '6px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
-        >
-          🖨️ বিদ্যালয়ের প্যাডে প্রিন্ট / PDF
-        </button>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <PrintOrientationToggle value={printOrientation} onChange={setPrintOrientation} />
+          <button
+            type="button"
+            onClick={() => printEmisPadReport('বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা প্রতিবেদন', 'ভূমি, স্যানিটেশন/শৌচাগার, পানীয় জল, ওয়াশ ব্লক ও অন্যান্য সুযোগ-সুবিধা', buildInfrastructurePrintHtml(infra), printOrientation === 'landscape')}
+            style={{ background: '#ffffff', color: '#065f46', border: '1.5px solid #047857', borderRadius: '6px', padding: '5px 12px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
+          >
+            🖨️ বিদ্যালয়ের প্যাডে প্রিন্ট / PDF
+          </button>
+        </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px', marginBottom: '14px' }}>
@@ -1727,6 +1805,8 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
   const tab = lockedTab || tabState;
   const [expandedId, setExpandedId] = useState(null);
   const [printBldId, setPrintBldId] = useState('');
+  const [printOrientation, setPrintOrientation] = useState('landscape');
+  const isLandscape = printOrientation === 'landscape';
   const bld = data || {};
   const cfg = BUILDING_TAB_CONFIGS[tab] || BUILDING_TAB_CONFIGS.buildings;
   const rows = Array.isArray(bld[cfg.listKey]) ? bld[cfg.listKey] : [];
@@ -1738,7 +1818,7 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
       const list = Array.isArray(bld[c.listKey]) ? bld[c.listKey] : [];
       return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list, t.key)}`;
     }).join('');
-    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, মাল্টিমিডিয়া ক্লাসরুম, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, true);
+    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, মাল্টিমিডিয়া ক্লাসরুম, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, isLandscape);
   };
 
   return (
@@ -1746,9 +1826,10 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
       <div className="modal-hero-badge" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
         <span>{lockedTab ? `💻 ${cfg.title}` : '🏢 ভবনের বিস্তারিত তথ্য'}</span>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <PrintOrientationToggle value={printOrientation} onChange={setPrintOrientation} />
           <button
             type="button"
-            onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), true)}
+            onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), isLandscape)}
             style={{ background: '#ffffff', color: '#065f46', border: '1.5px solid #047857', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
           >
             {lockedTab ? '🖨️ বিদ্যালয়ের প্যাডে প্রিন্ট / PDF' : '🖨️ বর্তমান ট্যাব প্রিন্ট'}
@@ -1762,7 +1843,7 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
               >
                 📥 পূর্ণাঙ্গ ১৩-ট্যাব প্রিন্ট / PDF
               </button>
-              <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
+              <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} landscape={isLandscape} />
             </>
           )}
         </div>
@@ -1833,6 +1914,7 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
 // ===========================================================================
 export function InfrastructureAdminSection({ data, onChange, onSave, onReset, onPreview }) {
   const [tab, setTab] = useState('land');
+  const [printOrientation, setPrintOrientation] = useState('portrait');
   const infra = data || {};
   const land = infra.land || {};
   const landT = computeLandTotals(land);
@@ -1943,8 +2025,9 @@ export function InfrastructureAdminSection({ data, onChange, onSave, onReset, on
           <h3 style={{ margin: 0, color: '#065f46', fontSize: '17px' }}>🏗️ বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা</h3>
           <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>ভূমি, স্যানিটেশন/শৌচাগার, পানীয় জল, ওয়াশ ব্লক ও অন্যান্য অবকাঠামোগত তথ্য</p>
         </div>
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          <button type="button" className="btn mini" onClick={() => printEmisPadReport('বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা প্রতিবেদন', 'ভূমি, স্যানিটেশন/শৌচাগার, পানীয় জল, ওয়াশ ব্লক ও অন্যান্য সুযোগ-সুবিধা', buildInfrastructurePrintHtml(infra), false)} style={{ background: '#0f172a', color: '#fff' }}>🖨️ প্যাডে প্রিন্ট</button>
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <PrintOrientationToggle value={printOrientation} onChange={setPrintOrientation} />
+          <button type="button" className="btn mini" onClick={() => printEmisPadReport('বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা প্রতিবেদন', 'ভূমি, স্যানিটেশন/শৌচাগার, পানীয় জল, ওয়াশ ব্লক ও অন্যান্য সুযোগ-সুবিধা', buildInfrastructurePrintHtml(infra), printOrientation === 'landscape')} style={{ background: '#0f172a', color: '#fff' }}>🖨️ প্যাডে প্রিন্ট</button>
           <button type="button" className="btn mini" onClick={onPreview} style={{ background: '#0284c7', color: '#fff' }}>👁️ প্রিভিউ</button>
           <button type="button" className="btn mini" onClick={onReset} style={{ background: '#f1f5f9', color: '#475569' }}>🔄 রিসেট</button>
           <button type="button" className="btn mini" onClick={handleSaveInfra} style={{ background: '#059669', color: '#fff', fontWeight: 700 }}>💾 সংরক্ষণ</button>
@@ -2405,6 +2488,8 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
   const [draft, setDraft] = useState(() => init.draft);
   const [editingId, setEditingId] = useState(() => init.editingId);
   const [printBldId, setPrintBldId] = useState('');
+  const [printOrientation, setPrintOrientation] = useState('landscape');
+  const isLandscape = printOrientation === 'landscape';
   const [featDraft, setFeatDraft] = useState({ label: '', value: '', section: 'auto' });
 
   const hasMeaningfulNewDraft = (d) => {
@@ -2604,7 +2689,7 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
       const list = Array.isArray(bld[c.listKey]) ? bld[c.listKey] : [];
       return `<div class="sec-title">${toBn(idx + 1)}. ${escHtml(t.label)} (${toBn(list.length)} টি)</div>${renderTablePrintHtml(c, list, t.key)}`;
     }).join('');
-    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, মাল্টিমিডিয়া ক্লাসরুম, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, true);
+    printEmisPadReport('বিদ্যালয়ের ভবন ও কক্ষসমূহের পূর্ণাঙ্গ প্রতিবেদন', 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, মাল্টিমিডিয়া ক্লাসরুম, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুম', html, isLandscape);
   };
 
   const renderExtraFeatureInputs = () => (
@@ -2665,13 +2750,14 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
           </p>
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), true)} style={{ background: '#0f172a', color: '#fff' }}>
+          <PrintOrientationToggle value={printOrientation} onChange={setPrintOrientation} />
+          <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), isLandscape)} style={{ background: '#0f172a', color: '#fff' }}>
             {lockedTab ? '🖨️ ল্যাব প্রতিবেদন প্রিন্ট / PDF' : '🖨️ বর্তমান ট্যাব প্রিন্ট'}
           </button>
           {!lockedTab && (
             <>
               <button type="button" className="btn mini" onClick={printAllTabsHtml} style={{ background: '#1e3a8a', color: '#fff' }}>📥 ১৩-ট্যাব পূর্ণাঙ্গ প্রিন্ট</button>
-              <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} />
+              <BuildingWisePrintBar bld={bld} selectedId={printBldId} onChangeId={setPrintBldId} landscape={isLandscape} />
             </>
           )}
           <button type="button" className="btn mini" onClick={onPreview} style={{ background: '#0284c7', color: '#fff' }}>👁️ প্রিভিউ</button>
