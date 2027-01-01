@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { requestApi } from './apiClient';
-import { SyncedComputerLabPublicView } from './InstitutionInfrastructureViews';
+import { SyncedComputerLabPublicView, PrintOrientationToggle, openLabStockRegisterPrintWindow } from './InstitutionInfrastructureViews';
 import { getStoredInstitutionData } from './defaultInstitutionData';
 import { reconcileLabDevicesFromRooms, getAllEquipmentCategories, stripFakeLabDefaults } from './labStockSync';
 
@@ -287,6 +287,7 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
   const [scoutUnitFilter, setScoutUnitFilter] = useState('সব');
   const [labSearch, setLabSearch] = useState('');
   const [labRegisterView, setLabRegisterView] = useState('active'); // 'active' | 'repairable' | 'scrap'
+  const [labStockPrintOrientation, setLabStockPrintOrientation] = useState('portrait'); // 'portrait' | 'landscape'
   const [labCatFilter, setLabCatFilter] = useState('all');
   const [dynamicContent, setDynamicContent] = useState([]);
   const [adminStorage, setAdminStorage] = useState(null);
@@ -1389,147 +1390,12 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
         }).filter(c => c.total > 0);
 
         // Public official print report generator
-        const handlePrintPublicLabReport = (targetRegister = labRegisterView) => {
-          const targetDevs = allDevs.filter(d => (d.registerType || 'active') === targetRegister);
-          const memoNum = `মপাউবি/আইসিটি-ল্যাব/${targetRegister.toUpperCase()}/২০২৬/${Math.floor(100 + Math.random() * 900)}`;
-          const todayBn = new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' });
-
-          const titles = {
-            active: { title: '১ম বুক: সচল ষ্টক রেজিষ্টার প্রতিবেদন', subject: 'কম্পিউটার ল্যাবের সকল সচল ও সক্রিয় যন্ত্রপাতির অফিশিয়াল স্টক বিবরণী প্রসঙ্গে।' },
-            repairable: { title: '২য় বুক: মেরামতযোগ্য যন্ত্রপাতির ষ্টক রেজিষ্টার বিবরণী', subject: 'কম্পিউটার ল্যাবের ত্রুটিযুক্ত ও তাৎক্ষণিক মেরামতযোগ্য যন্ত্রপাতির বিবরণ ও সুপারিশ প্রসঙ্গে।' },
-            scrap: { title: '৩য় বুক: অচল ও অমেরামতযোগ্য যন্ত্রপাতির স্থায়ী ষ্টক রেজিষ্টার', subject: 'কম্পিউটার ল্যাবের স্থায়ীভাবে অচল ও নিলামযোগ্য যন্ত্রপাতির কন্ডেমনেশন রেজিস্টার প্রসঙ্গে।' }
-          };
-          const curMeta = titles[targetRegister] || titles.active;
-
-          const w = window.open('', '_blank', 'width=1100,height=850');
-          if (!w) {
-            alert('পপ-আপ উইন্ডো ব্লক করা রয়েছে। ব্রাউজারের পপ-আপ অনুমোদন করে পুনরায় চেষ্টা করুন।');
-            return;
-          }
-
-          const rows = targetDevs.map((d, idx) => `
-            <tr style="border-bottom: 1px solid #cbd5e1; page-break-inside: avoid; background: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
-              <td style="padding: 7px 8px; text-align: center; font-weight: 700; font-size: 11px;">${idx + 1}</td>
-              <td style="padding: 7px 8px; font-weight: 800; color: #0f766e; font-size: 11px; white-space: nowrap;">${d.assetTag || 'MP-ICT-' + (idx + 1)}</td>
-              <td style="padding: 7px 8px;">
-                <div style="font-weight: 800; font-size: 12px; color: #0f172a;">${d.name || 'ডিভাইস'}</div>
-                <div style="font-size: 10.5px; color: #64748b;">${d.model || '—'}</div>
-              </td>
-              <td style="padding: 7px 8px; font-weight: 700; color: #0369a1; font-size: 11px;">${d.category || 'অন্যান্য'}</td>
-              <td style="padding: 7px 8px; font-size: 10.5px; color: #334155; line-height: 1.4;">
-                ${d.deviceName ? `<div><b>Device name:</b> ${d.deviceName}</div>` : ''}
-                ${d.cpu ? `<div><b>Processor:</b> ${d.cpu}</div>` : ''}
-                ${d.ram || d.storage ? `<div><b>Installed RAM / Storage:</b> ${d.ram || '—'}${d.storage ? ` • ${d.storage}` : ''}</div>` : ''}
-                ${d.systemType ? `<div><b>System type:</b> ${d.systemType}</div>` : ''}
-                ${d.deviceId ? `<div><b>Device ID:</b> ${d.deviceId}</div>` : ''}
-                ${d.productId ? `<div><b>Product ID:</b> ${d.productId}</div>` : ''}
-                ${(d.osEdition || d.osVersion || d.osBuild || d.osInstalledOn) ? `<div><b>Windows:</b> ${[d.osEdition, d.osVersion ? `v${d.osVersion}` : '', d.osBuild ? `Build ${d.osBuild}` : '', d.osInstalledOn ? `Installed ${d.osInstalledOn}` : ''].filter(Boolean).join(' • ')}</div>` : ''}
-                ${d.ip && d.ip !== 'N/A' ? `<div><b>IP:</b> ${d.ip}</div>` : ''}
-              </td>
-              <td style="padding: 7px 8px; font-size: 10.5px; color: #475569;">
-                <div>${d.source || '—'}</div>
-                ${d.procurementYear ? `<div style="font-size: 9.5px; color: #94a3b8;">সাল: ${d.procurementYear}</div>` : ''}
-              </td>
-              <td style="padding: 7px 8px; font-size: 11px; font-weight: 600; color: #334155;">${d.desk || 'ল্যাব রুম'}</td>
-              <td style="padding: 7px 8px; font-size: 10.5px;">
-                ${targetRegister === 'active' ? `
-                  <span style="display: inline-block; background: #ecfdf5; color: #065f46; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 10px;">● ${d.condition || 'সক্রিয়'}</span>
-                ` : targetRegister === 'repairable' ? `
-                  <div style="color: #b45309; font-weight: 700; font-size: 10.5px;">⚠️ ${d.defectDetails || 'ত্রুটি বিদ্যমান'}</div>
-                  <div style="font-size: 9.5px; color: #64748b; margin-top: 2px;">প্রেরণ: ${d.sentForRepairDate || '—'} • খরচ: ${d.estimatedCost || '—'}</div>
-                ` : `
-                  <div style="color: #b91c1c; font-weight: 700; font-size: 10.5px;">🚫 ${d.condemnReason || 'অচল'}</div>
-                  <div style="font-size: 9.5px; color: #64748b; margin-top: 2px;">তারিখ: ${d.condemnDate || '—'} • অবস্থা: ${d.disposalStatus || 'সংরক্ষিত'}</div>
-                `}
-              </td>
-            </tr>
-          `).join('');
-
-          const doc = `
-            <!DOCTYPE html>
-            <html lang="bn">
-            <head>
-              <meta charset="utf-8">
-              <title>${curMeta.title} — মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</title>
-              <style>
-                @page { size: A4 portrait; margin: 12mm 10mm 15mm 10mm; }
-                body { font-family: 'Segoe UI', sans-serif; color: #0f172a; margin: 0; padding: 16px; }
-                .no-print { background: #f0fdfa; border: 1px solid #99f6e4; padding: 10px 16px; border-radius: 8px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
-                .btn-p { background: #0f766e; color: #fff; border: none; padding: 8px 18px; border-radius: 6px; font-weight: 800; font-size: 13px; cursor: pointer; }
-                .header-box { text-align: center; border-bottom: 2px solid #0f766e; padding-bottom: 8px; margin-bottom: 12px; }
-                .school-title { margin: 3px 0 2px; font-size: 22px; color: #0f766e; font-weight: 900; }
-                table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 14px; }
-                th { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 8px; font-weight: 800; text-align: left; }
-                td { border: 1px solid #cbd5e1; }
-                .sig-row { display: flex; justify-content: space-between; margin-top: 50px; padding: 0 20px; page-break-inside: avoid; }
-                .sig-box { text-align: center; min-width: 200px; border-top: 1px dashed #64748b; padding-top: 6px; font-size: 12px; }
-                @media print { .no-print { display: none !important; } body { padding: 0; } }
-              </style>
-            </head>
-            <body>
-              <div class="no-print">
-                <span style="font-weight: 700; color: #0f766e; font-size: 13px;">🖨️ কম্পিউটার ল্যাব অফিশিয়াল প্রাতিষ্ঠানিক প্রতিবেদন প্রস্তুত।</span>
-                <button class="btn-p" onclick="window.print()">🖨️ এখনই প্রিন্ট করুন / Save as PDF</button>
-              </div>
-              <div class="header-box">
-                <div style="font-size: 12px; color: #475569; font-weight: 700;">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার অনুমোদিত</div>
-                <h1 class="school-title">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</h1>
-                <div style="font-size: 12px; color: #334155;">পোস্ট: মগড়া, উপজেলা: কালিহাতী / টাঙ্গাইল সদর, জেলা: টাঙ্গাইল • স্থাপিত: ১৯৫৮ • EIIN: 114290</div>
-                <div style="font-weight: 800; font-size: 13.5px; color: #0f766e; margin-top: 3px;">💻 শেখ রাসেল ডিজিটাল ল্যাব ও কম্পিউটার সেন্টার</div>
-                <div style="display: inline-block; background: #ecfdf5; color: #059669; border: 1px solid #059669; padding: 3px 14px; border-radius: 20px; font-weight: 800; font-size: 13px; margin-top: 4px;">${curMeta.title}</div>
-              </div>
-              <div style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 10px; padding: 6px 8px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
-                <div><b>স্মারক নংঃ</b> ${memoNum}</div>
-                <div><b>প্রতিবেদনের তারিখ:</b> ${todayBn} খ্রি.</div>
-              </div>
-              <div style="background: #ffffff; border-left: 3px solid #0f766e; padding: 6px 10px; margin-bottom: 12px; font-size: 12px;">
-                <div><b>বরাবর:</b> প্রধান শিক্ষক, মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়, টাঙ্গাইল সদর, টাঙ্গাইল।</div>
-                <div style="margin-top: 3px;"><b>বিষয়:</b> <span style="font-weight: 800;">${curMeta.subject}</span></div>
-              </div>
-              <table>
-                <thead>
-                  <tr>
-                    <th style="width: 30px; text-align: center;">ক্র.</th>
-                    <th style="width: 95px;">Asset Tag ID</th>
-                    <th>যন্ত্রপাতির নাম ও মডেল</th>
-                    <th style="width: 85px;">ক্যাটাগরি</th>
-                    <th>স্পেসিফিকেশন ও বিবরণ</th>
-                    <th style="width: 120px;">উৎস ও সাল</th>
-                    <th style="width: 85px;">অবস্থান</th>
-                    <th style="width: 140px;">বর্তমান অবস্থা / মন্তব্য</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${rows || '<tr><td colspan="8" style="text-align: center; padding: 12px;">কোনো তথ্য পাওয়া যায়নি।</td></tr>'}
-                </tbody>
-              </table>
-              <div style="display: flex; gap: 12px; margin-bottom: 24px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 12px; font-size: 11.5px;">
-                <div><b>সারসংক্ষেপ:</b> মোট যন্ত্রপাতি: <b>${allDevs.length}</b> টি</div>
-                <div style="color: #059669;">🟢 সচল স্টক: <b>${activeDevs.length}</b> টি</div>
-                <div style="color: #d97706;">🟡 মেরামতযোগ্য স্টক: <b>${repairDevs.length}</b> টি</div>
-                <div style="color: #dc2626;">🔴 অচল ও স্ক্র্যাপ স্টক: <b>${scrapDevs.length}</b> টি</div>
-                <div style="margin-left: auto; color: #64748b;">প্রদর্শিত: <b>${targetDevs.length}</b> টি</div>
-              </div>
-              <div class="sig-row">
-                <div class="sig-box">
-                  <b>মুহাম্মদ আবুবকর সিদ্দিক</b><br>
-                  সহকারী শিক্ষক (তথ্য ও যোগাযোগ প্রযুক্তি)<br>
-                  ও ল্যাব ইনচার্জ<br>
-                  মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়
-                </div>
-                <div class="sig-box">
-                  <b>প্রধান শিক্ষক</b><br>
-                  মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়<br>
-                  টাঙ্গাইল সদর, টাঙ্গাইল।
-                </div>
-              </div>
-              <script>window.onload = function() { setTimeout(function() { window.print(); }, 400); };</script>
-            </body>
-            </html>
-          `;
-          w.document.open();
-          w.document.write(doc);
-          w.document.close();
+        const handlePrintPublicLabReport = (targetRegister = labRegisterView, orientation = labStockPrintOrientation) => {
+          openLabStockRegisterPrintWindow({
+            allDevs,
+            targetRegister,
+            landscape: orientation === 'landscape'
+          });
         };
 
         return (
@@ -1754,11 +1620,12 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
                     />
                   </div>
 
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '12px', color: '#64748b' }}>প্রদর্শিত: <b>{filteredDevices.length}</b> টি</span>
+                    <PrintOrientationToggle value={labStockPrintOrientation} onChange={setLabStockPrintOrientation} />
                     <button
                       type="button"
-                      onClick={() => handlePrintPublicLabReport(labRegisterView)}
+                      onClick={() => handlePrintPublicLabReport(labRegisterView, labStockPrintOrientation)}
                       style={{
                         padding: '7px 14px',
                         background: '#0f766e',

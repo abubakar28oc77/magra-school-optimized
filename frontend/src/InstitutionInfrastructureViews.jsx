@@ -1302,7 +1302,7 @@ function printBuildingWiseReport(bld, selectedKey, landscape = true) {
   printEmisPadReport(`ভবনভিত্তিক বিস্তারিত প্রতিবেদন — ${titleLabel}`, `ভবনের নিজস্ব তথ্য ও সংশ্লিষ্ট সকল কক্ষের বিবরণ`, buildSingleBuildingReportHtml(target, bld), landscape);
 }
 
-function PrintOrientationToggle({ value, onChange }) {
+export function PrintOrientationToggle({ value, onChange }) {
   return (
     <div
       role="group"
@@ -3179,4 +3179,355 @@ export function SyncedComputerLabPublicView() {
   }, []);
 
   return <BuildingDetailsPublicView data={instData.building_details} lockedTab="computer_labs" />;
+}
+
+/**
+ * Shared official stock register print / PDF generator for Computer Lab (1st/2nd/3rd books).
+ * Supports both A4 Portrait and A4 Landscape with in-toolbar and in-popup switching.
+ */
+export function openLabStockRegisterPrintWindow({
+  allDevs = [],
+  targetRegister = 'active',
+  landscape = false,
+  locationText = '',
+  inchargeText = '',
+  schoolSubExtra = '',
+  includeFormalIntro = false
+}) {
+  const devs = Array.isArray(allDevs) ? allDevs : [];
+  const targetDevs = devs.filter(d => (d.registerType || 'active') === targetRegister);
+  const activeCount = devs.filter(d => (d.registerType || 'active') === 'active').length;
+  const repairCount = devs.filter(d => d.registerType === 'repairable').length;
+  const scrapCount = devs.filter(d => d.registerType === 'scrap').length;
+  const totalCount = devs.length;
+
+  const bookTitles = {
+    active: {
+      title: '১ম বুক: সচল ষ্টক রেজিষ্টার প্রতিবেদন (Active Equipment Register)',
+      subject: 'কম্পিউটার ল্যাবের সকল সচল যন্ত্রপাতি ও ডিজিটাল সরঞ্জামাদির অফিশিয়াল স্টক রেজিস্টার বিবরণী পেশ প্রসঙ্গে।',
+      badgeColor: '#059669',
+      badgeBg: '#ecfdf5'
+    },
+    repairable: {
+      title: '২য় বুক: মেরামতযোগ্য যন্ত্রপাতির ষ্টক রেজিষ্টার বিবরণী (Repairable Equipment Register)',
+      subject: 'কম্পিউটার ল্যাবের ত্রুটিযুক্ত ও তাৎক্ষণিক মেরামতযোগ্য যন্ত্রপাতির বিবরণ, প্রাক্কলিত বাজেট ও সুপারিশ পেশ প্রসঙ্গে।',
+      badgeColor: '#d97706',
+      badgeBg: '#fffbeb'
+    },
+    scrap: {
+      title: '৩য় বুক: অচল ও অমেরামতযোগ্য যন্ত্রপাতির স্থায়ী ষ্টক রেজিষ্টার (Condemned & Scrap Register)',
+      subject: 'কম্পিউটার ল্যাবের স্থায়ীভাবে অচল, প্রযুক্তিগতভাবে বাতিল ও নিলামযোগ্য যন্ত্রপাতির চূড়ান্ত কন্ডেমনেশন রেজিস্টার প্রসঙ্গে।',
+      badgeColor: '#dc2626',
+      badgeBg: '#fef2f2'
+    }
+  };
+
+  const currentMeta = bookTitles[targetRegister] || bookTitles.active;
+  const memoNum = `মপাউবি/আইসিটি-ল্যাব/${String(targetRegister).toUpperCase()}/২০২৬/${Math.floor(100 + Math.random() * 900)}`;
+  const todayBn = new Date().toLocaleDateString('bn-BD', { year: 'numeric', month: 'long', day: 'numeric' });
+  const initialMode = landscape ? 'landscape' : 'portrait';
+
+  const w = window.open('', '_blank', 'width=1100,height=850');
+  if (!w) {
+    alert('পপ-আপ উইন্ডো ব্লক করা রয়েছে। ব্রাউজারের পপ-আপ অনুমোদন করে পুনরায় চেষ্টা করুন।');
+    return;
+  }
+
+  const tableRows = targetDevs.map((d, idx) => `
+    <tr style="border-bottom: 1px solid #cbd5e1; page-break-inside: avoid; background: ${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+      <td class="col-sl" style="text-align: center; font-weight: 700;">${idx + 1}</td>
+      <td class="col-tag" style="font-weight: 800; color: #0f766e;">${escHtml(d.assetTag || 'MP-ICT-' + (idx + 1))}</td>
+      <td>
+        <div style="font-weight: 800; color: #0f172a;">${escHtml(d.name || 'ডিভাইস')}</div>
+        <div style="font-size: 9.5px; color: #64748b;">${escHtml(d.model || '—')}</div>
+      </td>
+      <td style="font-weight: 700; color: #0369a1;">${escHtml(d.category || 'অন্যান্য')}</td>
+      <td class="col-spec" style="color: #334155; line-height: 1.38;">
+        ${d.deviceName ? `<div><b>Device name:</b> ${escHtml(d.deviceName)}</div>` : ''}
+        ${d.cpu ? `<div><b>Processor:</b> ${escHtml(d.cpu)}</div>` : ''}
+        ${d.ram || d.storage ? `<div><b>RAM / Storage:</b> ${escHtml(d.ram || '—')}${d.storage ? ` • ${escHtml(d.storage)}` : ''}</div>` : ''}
+        ${d.systemType ? `<div><b>System type:</b> ${escHtml(d.systemType)}</div>` : ''}
+        ${d.deviceId ? `<div><b>Device ID:</b> ${escHtml(d.deviceId)}</div>` : ''}
+        ${d.productId ? `<div><b>Product ID:</b> ${escHtml(d.productId)}</div>` : ''}
+        ${(d.osEdition || d.osVersion || d.osBuild || d.osInstalledOn) ? `<div><b>Windows:</b> ${escHtml([d.osEdition, d.osVersion ? `v${d.osVersion}` : '', d.osBuild ? `Build ${d.osBuild}` : '', d.osInstalledOn ? `Installed ${d.osInstalledOn}` : ''].filter(Boolean).join(' • '))}</div>` : ''}
+        ${d.ip && d.ip !== 'N/A' ? `<div><b>IP:</b> ${escHtml(d.ip)}</div>` : ''}
+      </td>
+      <td style="color: #475569;">
+        <div>${escHtml(d.source || '—')}</div>
+        ${d.procurementYear ? `<div style="font-size: 9px; color: #94a3b8;">সাল: ${escHtml(d.procurementYear)}</div>` : ''}
+      </td>
+      <td style="font-weight: 600; color: #334155;">${escHtml(d.desk || 'ল্যাব রুম')}</td>
+      <td>
+        ${targetRegister === 'active' ? `
+          <span style="display: inline-block; background: #ecfdf5; color: #065f46; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 9.5px;">● ${escHtml(d.condition || 'সক্রিয়')}</span>
+        ` : targetRegister === 'repairable' ? `
+          <div style="color: #b45309; font-weight: 700;">⚠️ ${escHtml(d.defectDetails || 'ত্রুটি বিদ্যমান')}</div>
+          <div style="font-size: 9px; color: #64748b; margin-top: 2px;">প্রেরণ: ${escHtml(d.sentForRepairDate || '—')} • খরচ: ${escHtml(d.estimatedCost || '—')}</div>
+          ${d.serviceCenter ? `<div style="font-size: 9px; color: #0284c7;">সার্ভিস: ${escHtml(d.serviceCenter)}</div>` : ''}
+        ` : `
+          <div style="color: #b91c1c; font-weight: 700;">🚫 ${escHtml(d.condemnReason || 'অচল')}</div>
+          <div style="font-size: 9px; color: #64748b; margin-top: 2px;">তারিখ: ${escHtml(d.condemnDate || '—')}</div>
+          <div style="font-size: 9px; color: #475569; font-weight: 600;">অবস্থা: ${escHtml(d.disposalStatus || 'সংরক্ষিত')}</div>
+        `}
+      </td>
+    </tr>
+  `).join('');
+
+  const htmlContent = `<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <title>${escHtml(currentMeta.title)} — মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</title>
+  <style id="lab-page-orientation-style">
+    @page { size: A4 ${initialMode}; margin: ${landscape ? '8mm 9mm 10mm 9mm' : '10mm 8mm 13mm 8mm'}; }
+  </style>
+  <style>
+    body {
+      font-family: 'Segoe UI', 'SutonnyMJ', 'Nikosh', 'SolaimanLipi', sans-serif;
+      color: #0f172a;
+      margin: 0;
+      padding: 16px;
+      background: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .no-print {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      padding: 10px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn-print {
+      background: #0f766e;
+      color: #ffffff;
+      border: none;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-mode {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      padding: 6px 11px;
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-mode.active {
+      background: #047857;
+      color: #ffffff;
+      border-color: #047857;
+    }
+    .header-box {
+      text-align: center;
+      border-bottom: 2px solid #0f766e;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+    }
+    .school-gov { font-size: 12px; color: #475569; font-weight: 700; letter-spacing: 0.5px; }
+    .school-title { margin: 3px 0 2px; font-size: 22px; color: #0f766e; font-weight: 900; letter-spacing: 0.3px; }
+    .school-sub { margin: 0 0 4px; font-size: 12px; color: #334155; }
+    .lab-title-badge {
+      display: inline-block;
+      background: ${currentMeta.badgeBg};
+      color: ${currentMeta.badgeColor};
+      border: 1px solid ${currentMeta.badgeColor};
+      padding: 3px 14px;
+      border-radius: 20px;
+      font-weight: 800;
+      font-size: 12.5px;
+      margin-top: 4px;
+    }
+    .meta-bar {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #1e293b;
+      margin-bottom: 8px;
+      padding: 6px 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+    }
+    .subject-box {
+      background: #ffffff;
+      border-left: 3px solid #0f766e;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+      font-size: 11.5px;
+      color: #1e293b;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+      margin-bottom: 12px;
+    }
+    th {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 7px;
+      font-weight: 800;
+      color: #0f172a;
+      text-align: left;
+    }
+    td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 7px;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    body.mode-portrait table { table-layout: fixed; font-size: 9px; }
+    body.mode-portrait th { padding: 5px 4px; font-size: 8.8px; }
+    body.mode-portrait td { padding: 4.5px 4px; font-size: 8.8px; }
+    body.mode-portrait .th-sl { width: 24px !important; }
+    body.mode-portrait .th-tag { width: 68px !important; }
+    body.mode-portrait .th-cat { width: 58px !important; }
+    body.mode-portrait .th-src { width: 78px !important; }
+    body.mode-portrait .th-loc { width: 62px !important; }
+    body.mode-portrait .th-st { width: 72px !important; }
+    .matrix-summary {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 11px;
+    }
+    .sig-row {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 48px;
+      padding: 10px 20px 6px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .sig-box {
+      text-align: center;
+      min-width: 190px;
+      border-top: 1px dashed #64748b;
+      padding-top: 6px;
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { padding: 0; }
+    }
+  </style>
+</head>
+<body class="mode-${initialMode}">
+  <div class="no-print">
+    <span style="font-weight: 700; color: #0f766e; font-size: 12.5px;">
+      🖨️ কম্পিউটার ল্যাব অফিশিয়াল প্রাতিষ্ঠানিক প্রতিবেদন প্রস্তুত।
+    </span>
+    <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+      <button type="button" id="lab-btn-portrait" class="btn-mode ${!landscape ? 'active' : ''}" onclick="switchLabPrintMode('portrait')">▯ A4 Portrait-এ প্রিন্ট</button>
+      <button type="button" id="lab-btn-landscape" class="btn-mode ${landscape ? 'active' : ''}" onclick="switchLabPrintMode('landscape')">▭ A4 Landscape-এ প্রিন্ট</button>
+      <button type="button" class="btn-print" onclick="window.print()">🖨️ এখনই প্রিন্ট করুন / Save as PDF</button>
+    </div>
+  </div>
+
+  <div class="header-box">
+    <div class="school-gov">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার অনুমোদিত • শিক্ষা ও তথ্য মন্ত্রণালয়</div>
+    <h1 class="school-title">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</h1>
+    <div class="school-sub">পোস্ট: মগড়া, উপজেলা: কালিহাতী / টাঙ্গাইল সদর, জেলা: টাঙ্গাইল • স্থাপিত: ১৯৫৮ • EIIN: 114290${escHtml(schoolSubExtra)}</div>
+    <div style="font-weight: 800; font-size: 13.5px; color: #0f766e; margin-top: 3px;">💻 শেখ রাসেল ডিজিটাল ল্যাব ও কম্পিউটার সেন্টার${locationText ? ` (${escHtml(locationText)})` : ''}</div>
+    ${inchargeText ? `<div style="font-size: 11.5px; color: #334155; margin-top: 2px;">দায়িত্বপ্রাপ্ত: ${escHtml(inchargeText)}</div>` : ''}
+    <div class="lab-title-badge">${escHtml(currentMeta.title)}</div>
+  </div>
+
+  <div class="meta-bar">
+    <div><b>স্মারক নংঃ</b> ${escHtml(memoNum)}</div>
+    <div><b>প্রতিবেদনের তারিখ:</b> ${escHtml(todayBn)} খ্রি.</div>
+  </div>
+
+  <div class="subject-box">
+    <div><b>বরাবর:</b> প্রধান শিক্ষক, মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়, টাঙ্গাইল সদর, টাঙ্গাইল।</div>
+    <div style="margin-top: 3px;"><b>বিষয়:</b> <span style="font-weight: 800;">${escHtml(currentMeta.subject)}</span></div>
+    ${includeFormalIntro ? `
+      <div style="margin-top: 3px; font-size: 11px; color: #475569;">
+        মহোদয়, আপনার সদয় অবগতি ও প্রয়োজনীয় প্রাতিষ্ঠানিক কার্যক্রমের নিমিত্তে আমাদের বিদ্যালয়ের কম্পিউটার ল্যাব ও আইসিটি সেন্টারের হালনাগাদ সংরক্ষিত তথ্যের ভিত্তিতে প্রস্তুতকৃত বিবরণী ছক নিম্নে পেশ করা হলো:
+      </div>
+    ` : ''}
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th class="th-sl" style="width: 30px; text-align: center;">ক্র.</th>
+        <th class="th-tag" style="width: 92px;">Asset Tag ID</th>
+        <th>যন্ত্রপাতির নাম ও মডেল</th>
+        <th class="th-cat" style="width: 80px;">ক্যাটাগরি</th>
+        <th>স্পেসিফিকেশন ও বিবরণ</th>
+        <th class="th-src" style="width: 115px;">উৎস ও প্রাপ্তির সাল</th>
+        <th class="th-loc" style="width: 82px;">অবস্থান</th>
+        <th class="th-st" style="width: 125px;">বর্তমান অবস্থা / মন্তব্য</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${tableRows || '<tr><td colspan="8" style="text-align: center; padding: 12px; color: #64748b;">এই রেজিস্টার বুকে কোনো তথ্য সংরক্ষিত নেই।</td></tr>'}
+    </tbody>
+  </table>
+
+  <div class="matrix-summary">
+    <div><b>সারসংক্ষেপ ট্যালি:</b> মোট রেজিস্টারভুক্ত যন্ত্রপাতি: <b>${totalCount}</b> টি</div>
+    <div style="color: #059669;">🟢 সচল স্টক: <b>${activeCount}</b> টি</div>
+    <div style="color: #d97706;">🟡 মেরামতযোগ্য স্টক: <b>${repairCount}</b> টি</div>
+    <div style="color: #dc2626;">🔴 অচল ও স্ক্র্যাপ স্টক: <b>${scrapCount}</b> টি</div>
+    <div style="margin-left: auto; color: #64748b;">এই পৃষ্ঠায় প্রদর্শিত: <b>${targetDevs.length}</b> টি</div>
+  </div>
+
+  <div class="sig-row">
+    <div class="sig-box">
+      <b>মুহাম্মদ আবুবকর সিদ্দিক</b><br>
+      সহকারী শিক্ষক (তথ্য ও যোগাযোগ প্রযুক্তি)<br>
+      ও ল্যাব ইনচার্জ<br>
+      মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়
+    </div>
+    <div class="sig-box">
+      <b>প্রধান শিক্ষক</b><br>
+      মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়<br>
+      টাঙ্গাইল সদর, টাঙ্গাইল।
+    </div>
+  </div>
+
+  <script>
+    function switchLabPrintMode(mode) {
+      var isLand = mode === 'landscape';
+      document.body.className = 'mode-' + mode;
+      var styleEl = document.getElementById('lab-page-orientation-style');
+      if (styleEl) {
+        styleEl.textContent = '@page { size: A4 ' + mode + '; margin: ' + (isLand ? '8mm 9mm 10mm 9mm' : '10mm 8mm 13mm 8mm') + '; }';
+      }
+      var bp = document.getElementById('lab-btn-portrait');
+      var bl = document.getElementById('lab-btn-landscape');
+      if (bp) bp.className = isLand ? 'btn-mode' : 'btn-mode active';
+      if (bl) bl.className = isLand ? 'btn-mode active' : 'btn-mode';
+      window.print();
+    }
+    window.onload = function() {
+      setTimeout(function() { window.print(); }, 350);
+    };
+  </script>
+</body>
+</html>`;
+
+  w.document.open();
+  w.document.write(htmlContent);
+  w.document.close();
 }
