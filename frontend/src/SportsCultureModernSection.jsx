@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { requestApi } from './apiClient';
-import { SyncedComputerLabPublicView, PrintOrientationToggle, openLabStockRegisterPrintWindow } from './InstitutionInfrastructureViews';
+import { SyncedComputerLabPublicView, SyncedMultimediaClassroomPublicView, getSyncedMultimediaRoomsList, PrintOrientationToggle, openLabStockRegisterPrintWindow } from './InstitutionInfrastructureViews';
 import { getStoredInstitutionData } from './defaultInstitutionData';
 import { reconcileLabDevicesFromRooms, getAllEquipmentCategories, stripFakeLabDefaults } from './labStockSync';
 
@@ -1798,7 +1798,11 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
       {/* ======================= 6. MULTIMEDIA CLASSROOM (মাল্টিমিডিয়া ক্লাস) ======================= */}
       {activeCategory === 'multimedia' && (() => {
         const multimediaSchedule = adminStorage?.multimedia?.schedule?.length ? adminStorage.multimedia.schedule : MOCK_MULTIMEDIA_SCHEDULE;
-        const multimediaRooms = adminStorage?.multimedia?.rooms?.length ? adminStorage.multimedia.rooms : MOCK_MULTIMEDIA_ROOMS;
+        const syncedMmRooms = getSyncedMultimediaRoomsList(instStorage);
+        const multimediaRooms = syncedMmRooms.length ? syncedMmRooms : (adminStorage?.multimedia?.rooms?.length ? adminStorage.multimedia.rooms : MOCK_MULTIMEDIA_ROOMS);
+        const totalMmProjectors = syncedMmRooms.reduce((s, r) => s + Number(r.projector_count || 0), 0);
+        const totalMmDevices = syncedMmRooms.reduce((s, r) => s + Number(r.laptop_count || 0) + Number(r.desktop_count || 0), 0);
+        const syncedMmIncharge = syncedMmRooms[0]?.incharge || 'মুহাম্মদ আবুবকর সিদ্দিক';
         const multimediaLogs = adminStorage?.multimedia?.logs?.length ? adminStorage.multimedia.logs : [];
         const multimediaProjects = adminStorage?.multimedia?.projects?.length ? adminStorage.multimedia.projects : [];
 
@@ -1842,8 +1846,8 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
               </div>
               <div class="header">
                 <div style="font-size: 12px; color: #475569; font-weight: 700;">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার অনুমোদিত • শিক্ষা মন্ত্রণালয়</div>
-                <div class="title">মাগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
-                <div class="sub">পোঃ মাগড়া, উপজেলা ও জেলা: টাঙ্গাইল | EIIN: 114290 | কোড: 4501 | স্থাপিত: ১৯১৯ খ্রি.</div>
+                <div class="title">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
+                <div class="sub">পোঃ মগড়া, উপজেলা ও জেলা: টাঙ্গাইল | EIIN: 114290 | বিদ্যালয় কোড: 4501 | স্থাপিত: ১৯৫৮ খ্রি.</div>
                 <div style="display: inline-block; background: #f3e8ff; color: #581c87; font-weight: 800; font-size: 13px; padding: 3px 14px; border-radius: 14px; margin-top: 6px;">
                   🖥️ মাল্টিমিডিয়া ক্লাসরুম মনিটরিং ও শিক্ষক পারফরম্যান্স প্রতিবেদন
                 </div>
@@ -1947,22 +1951,24 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
               <div style={{ background: '#fdf4ff', border: '1px solid #f5d0fe', borderRadius: '10px', padding: '14px' }}>
                 <div style={{ fontSize: '12px', color: '#86198f', fontWeight: 600 }}>স্মার্ট মাল্টিমিডিয়া ক্লাসরুম</div>
                 <div style={{ fontSize: '22px', fontWeight: 800, color: '#701a75', margin: '4px 0' }}>{multimediaRooms.length} টি পূর্ণাঙ্গ রুম</div>
-                <div style={{ fontSize: '11.5px', color: '#a21caf' }}>বিজ্ঞান ভবন ও নতুন একাডেমিক ভবন</div>
+                <div style={{ fontSize: '11.5px', color: '#a21caf' }}>{multimediaRooms[0]?.name || 'বিজ্ঞান ভবন ও নতুন একাডেমিক ভবন'}</div>
               </div>
               <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '10px', padding: '14px' }}>
-                <div style={{ fontSize: '12px', color: '#1d4ed8', fontWeight: 600 }}>ডিসপ্লে ও প্রজেকশন</div>
-                <div style={{ fontSize: '20px', fontWeight: 800, color: '#1e3a8a', margin: '4px 0' }}>৪কে লেজার + ৭৫" স্মার্টবোর্ড</div>
-                <div style={{ fontSize: '11.5px', color: '#2563eb' }}>ইন্টারেক্টিভ টাচ ও হাই-লুমেন প্রজেকশন</div>
+                <div style={{ fontSize: '12px', color: '#1d4ed8', fontWeight: 600 }}>ডিসপ্লে ও যন্ত্রপাতি (সিঙ্কড)</div>
+                <div style={{ fontSize: '20px', fontWeight: 800, color: '#1e3a8a', margin: '4px 0' }}>
+                  {syncedMmRooms.length ? `প্রজেক্টর/টিভি ${totalMmProjectors} • কম্পি/ল্যাপটপ ${totalMmDevices}` : '৪কে লেজার + ৭৫" স্মার্টবোর্ড'}
+                </div>
+                <div style={{ fontSize: '11.5px', color: '#2563eb' }}>{multimediaRooms[0]?.sound || 'ইন্টারেক্টিভ টাচ ও হাই-লুমেন প্রজেকশন'}</div>
               </div>
               <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: '10px', padding: '14px' }}>
                 <div style={{ fontSize: '12px', color: '#15803d', fontWeight: 600 }}>ক্লাস ডেলিভারি হার</div>
                 <div style={{ fontSize: '20px', fontWeight: 800, color: '#14532d', margin: '4px 0' }}>{complianceRate}% কমপ্লায়েন্স</div>
-                <div style={{ fontSize: '11.5px', color: '#16a34a' }}>গৃহীত: {takenLogs} টি • মিসড: {missedLogs} টি</div>
+                <div style={{ fontSize: '11.5px', color: '#16a34a' }}>গৃহীত: {takenCount} টি • মিসড: {missedCount} টি</div>
               </div>
               <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', padding: '14px' }}>
-                <div style={{ fontSize: '12px', color: '#b45309', fontWeight: 600 }}>তত্ত্বাবধান ও আইসিটি ইনচার্জ</div>
-                <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#78350f', margin: '4px 0' }}>মুহাম্মদ আবুবকর সিদ্দিক</div>
-                <div style={{ fontSize: '11px', color: '#92400e' }}>সহকারী শিক্ষক, আইসিটি ও ল্যাব ইনচার্জ</div>
+                <div style={{ fontSize: '12px', color: '#b45309', fontWeight: 600 }}>তত্ত্বাবধান ও দায়িত্বপ্রাপ্ত শিক্ষক</div>
+                <div style={{ fontSize: '13.5px', fontWeight: 800, color: '#78350f', margin: '4px 0' }}>{syncedMmIncharge}</div>
+                <div style={{ fontSize: '11px', color: '#92400e' }}>প্রাতিষ্ঠানিক তথ্য → মাল্টিমিডিয়া ক্লাসরুম হতে সিঙ্কড</div>
               </div>
             </div>
 
@@ -2163,24 +2169,9 @@ export function SportsCultureModernSection({ category = '', menuKey = '', initia
               </div>
             )}
 
-            {/* Sub-tab 4: Classrooms */}
+            {/* Sub-tab 4: Classrooms (Synced Live with প্রাতিষ্ঠানিক তথ্য -> ভবনের বিস্তারিত তথ্য -> মাল্টিমিডিয়া ক্লাসরুম) */}
             {subTab === 'classrooms' && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
-                {multimediaRooms.map((room, idx) => (
-                  <div key={room.id || idx} style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '18px', boxShadow: '0 4px 10px rgba(0,0,0,0.03)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                      <span style={{ background: '#fae8ff', color: '#86198f', fontWeight: 800, padding: '3px 10px', borderRadius: '6px', fontSize: '11.5px' }}>{room.name}</span>
-                      <span style={{ fontSize: '12px', color: '#64748b' }}>ধারণক্ষমতা: <b>{room.capacity}</b></span>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12.5px', color: '#334155', marginTop: '10px' }}>
-                      <div><b>প্রজেকশন ও ডিসপ্লে:</b> {room.projector}</div>
-                      <div><b>সাউন্ড সিস্টেম:</b> {room.sound || room.audio}</div>
-                      <div><b>বিদ্যুৎ ব্যাকআপ:</b> {room.backup || room.power}</div>
-                      <div style={{ color: '#047857', fontWeight: 700 }}><b>রুম ইনচার্জ:</b> {room.incharge || 'মুহাম্মদ আবুবকর সিদ্দিক (ল্যাব ইনচার্জ)'}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <SyncedMultimediaClassroomPublicView />
             )}
           </div>
         );

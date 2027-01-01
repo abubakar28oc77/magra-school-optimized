@@ -4,7 +4,7 @@ import { requestApi } from './apiClient';
 import { getActiveAcademicYear, toBnDigitsYear, normalizeYearStr, resolveStudentsForYear } from './academicYearUtils';
 import { pushKeyToCloud } from './supabaseClient';
 import { getStoredInstitutionData, saveStoredInstitutionData } from './defaultInstitutionData';
-import { SyncedComputerLabAdminSection, PrintOrientationToggle, openLabStockRegisterPrintWindow } from './InstitutionInfrastructureViews';
+import { SyncedComputerLabAdminSection, SyncedMultimediaClassroomAdminSection, getSyncedMultimediaRoomsList, PrintOrientationToggle, openLabStockRegisterPrintWindow } from './InstitutionInfrastructureViews';
 import { reconcileLabDevicesFromRooms, buildUpdatedComputerLabsFromDevices, getAllEquipmentCategories, stripFakeLabDefaults } from './labStockSync';
 
 const STORAGE_KEY = 'magra_sports_culture_admin_v2';
@@ -1473,15 +1473,20 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     showNotification('রুটিন এন্ট্রি মুছে ফেলা হয়েছে।');
   };
 
+  const getMmRoomsOptions = () => {
+    const synced = getSyncedMultimediaRoomsList(syncedInstData);
+    return synced.length > 0 ? synced : (data.multimedia?.rooms || []);
+  };
+
   // ---------------- Multimedia Classroom Handlers ----------------
   const handleSaveMmSchedule = (e) => {
     e.preventDefault();
     const isEdit = !!mmScheduleForm.id;
-    const roomObj = (data.multimedia?.rooms || []).find(r => r.id === mmScheduleForm.roomId);
+    const roomObj = getMmRoomsOptions().find(r => r.id === mmScheduleForm.roomId);
     const newSch = {
       ...mmScheduleForm,
       id: mmScheduleForm.id || `ms-${Date.now().toString().slice(-4)}`,
-      roomName: roomObj ? roomObj.name : (mmScheduleForm.roomName || 'স্মার্ট ক্লাসরুম ১')
+      roomName: roomObj ? roomObj.name : (mmScheduleForm.roomName || 'ডিজিটাল মাল্টিমিডিয়া ক্লাসরুম')
     };
     const currentSch = data.multimedia?.schedule || [];
     const updated = isEdit ? currentSch.map(s => s.id === newSch.id ? newSch : s) : [...currentSch, newSch];
@@ -1501,11 +1506,11 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
   const handleSaveMmLog = (e) => {
     e.preventDefault();
     const isEdit = !!mmLogForm.id;
-    const roomObj = (data.multimedia?.rooms || []).find(r => r.id === mmLogForm.roomId);
+    const roomObj = getMmRoomsOptions().find(r => r.id === mmLogForm.roomId);
     const newLog = {
       ...mmLogForm,
       id: mmLogForm.id || `ml-${Date.now().toString().slice(-4)}`,
-      roomName: roomObj ? roomObj.name : (mmLogForm.roomName || 'স্মার্ট ক্লাসরুম ১')
+      roomName: roomObj ? roomObj.name : (mmLogForm.roomName || 'ডিজিটাল মাল্টিমিডিয়া ক্লাসরুম')
     };
     const currentLogs = data.multimedia?.logs || [];
     const updated = isEdit ? currentLogs.map(l => l.id === newLog.id ? newLog : l) : [newLog, ...currentLogs];
@@ -1962,7 +1967,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
     const allSchedules = data.multimedia?.schedule || [];
     const allLogs = data.multimedia?.logs || [];
     const allProjects = data.multimedia?.projects || [];
-    const allRooms = data.multimedia?.rooms || [];
+    const allRooms = getMmRoomsOptions();
 
     const takenCount = allLogs.filter(l => l.status === 'taken').length;
     const missedCount = allLogs.filter(l => l.status === 'missed').length;
@@ -2114,8 +2119,8 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
 
         <div class="header-box">
           <div class="school-gov">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার অনুমোদিত • শিক্ষা মন্ত্রণালয়</div>
-          <div class="school-title">মাগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
-          <div class="school-sub">পোঃ মাগড়া, উপজেলা ও জেলা: টাঙ্গাইল | EIIN: 114290 | বিদ্যালয় কোড: 4501 | স্থাপিত: ১৯১৯ খ্রি.</div>
+          <div class="school-title">মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয়</div>
+          <div class="school-sub">পোঃ মগড়া, উপজেলা ও জেলা: টাঙ্গাইল | EIIN: 114290 | বিদ্যালয় কোড: 4501 | স্থাপিত: ১৯৫৮ খ্রি.</div>
           <div class="report-badge">📊 মাল্টিমিডিয়া ক্লাসরুম মনিটরিং, এক্সিকিউশন ও শিক্ষক পারফরম্যান্স সামগ্রিক প্রতিবেদন</div>
         </div>
 
@@ -3847,13 +3852,16 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
       {/* 6. MULTIMEDIA CLASS TAB (মাল্টিমিডিয়া ক্লাস) */}
       {/* ========================================================================= */}
       {activeTab === 'multimedia' && (() => {
-        const rooms = data.multimedia?.rooms || [];
+        const rooms = getMmRoomsOptions();
         const schedules = data.multimedia?.schedule || [];
         const logs = data.multimedia?.logs || [];
         const projects = data.multimedia?.projects || [];
 
-        // KPI Calculations
+        // KPI Calculations (room specs synced live with প্রাতিষ্ঠানিক তথ্য -> ভবনের বিস্তারিত তথ্য -> মাল্টিমিডিয়া ক্লাসরুম)
         const totalRooms = rooms.length;
+        const totalProjectors = rooms.reduce((s, r) => s + Number(r.projector_count || 0), 0);
+        const totalLaptops = rooms.reduce((s, r) => s + Number(r.laptop_count || 0) + Number(r.desktop_count || 0), 0);
+        const syncedInchargeMm = rooms[0]?.incharge || 'মুহাম্মদ আবুবকর সিদ্দিক (সহকারী শিক্ষক, আইসিটি)';
         const totalRoutines = schedules.length;
         const totalLogs = logs.length;
         const takenLogs = logs.filter(l => l.status === 'taken').length;
@@ -3953,11 +3961,11 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                     </h3>
                   </div>
                   <div style={{ fontSize: '13px', color: '#c7d2fe', lineHeight: '1.5' }}>
-                    মাগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • স্মার্ট রুটিন, দৈনিক ক্লাস ট্র্যাকার (কে নিয়েছে/নেয়নি) ও শিক্ষক প্রজেক্ট পোর্টফোলিও
+                    মগড়া পালস্ ইউনিয়ন উচ্চ বিদ্যালয় • স্মার্ট রুটিন, দৈনিক ক্লাস ট্র্যাকার (কে নিয়েছে/নেয়নি), শিক্ষক প্রজেক্ট ও ক্লাসরুম অবকাঠামো সিঙ্ক
                   </div>
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(6px)', padding: '4px 12px', borderRadius: '20px', fontSize: '12px', marginTop: '8px', border: '1px solid rgba(255,255,255,0.2)' }}>
                     <span>👨‍🏫</span>
-                    <b>ল্যাব ও মাল্টিমিডিয়া ইনচার্জ:</b> মুহাম্মদ আবুবকর সিদ্দিক (সহকারী শিক্ষক, আইসিটি)
+                    <b>ল্যাব ও মাল্টিমিডিয়া ইনচার্জ:</b> {syncedInchargeMm}
                   </div>
                 </div>
 
@@ -4043,10 +4051,16 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
 
             {/* 4 KPI Summary Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginBottom: '20px' }}>
-              <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderLeft: '5px solid #4338ca', borderRadius: '12px', padding: '14px 16px' }}>
-                <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 700 }}>🏛️ সক্রিয় স্মার্ট ক্লাসরুম</div>
+              <div
+                onClick={() => setMmSubTab('rooms')}
+                style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderLeft: '5px solid #4338ca', borderRadius: '12px', padding: '14px 16px', cursor: 'pointer' }}
+                title="ক্লিক করে প্রাতিষ্ঠানিক তথ্যের সাথে সিঙ্কড মাল্টিমিডিয়া ক্লাসরুম ও সরঞ্জাম দেখুন/সম্পাদনা করুন"
+              >
+                <div style={{ fontSize: '11.5px', color: '#64748b', fontWeight: 700 }}>🏛️ সক্রিয় স্মার্ট ক্লাসরুম (সিঙ্কড)</div>
                 <div style={{ fontSize: '24px', fontWeight: 900, color: '#312e81', marginTop: '4px' }}>{totalRooms} টি রুম</div>
-                <div style={{ fontSize: '11px', color: '#4338ca', marginTop: '2px' }}>প্রজেক্টর ও সাউন্ড ইকুইপড</div>
+                <div style={{ fontSize: '11px', color: '#4338ca', marginTop: '2px' }}>
+                  প্রজেক্টর/টিভি {totalProjectors}টি • কম্পি/ল্যাপটপ {totalLaptops}টি
+                </div>
               </div>
 
               <div style={{ background: '#ffffff', border: '1px solid #e2e8f0', borderLeft: '5px solid #0284c7', borderRadius: '12px', padding: '14px 16px' }}>
@@ -4154,11 +4168,12 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                   gap: '6px'
                 }}
               >
-                <span>🏛️</span> ৪র্থ বিভাগ: স্মার্ট রুম প্রোফাইল ও সরঞ্জাম ({totalRooms})
+                <span>🏛️</span> ৪র্থ বিভাগ: ক্লাসরুম, সরঞ্জাম ও সুবিধাসমূহ ({totalRooms})
               </button>
             </div>
 
-            {/* Global Filter & Search Toolbar */}
+            {/* Global Filter & Search Toolbar (for Routine, Logs, Projects) */}
+            {mmSubTab !== 'rooms' && (
             <div style={{
               background: '#f8fafc',
               border: '1px solid #e2e8f0',
@@ -4239,6 +4254,7 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                 )}
               </div>
             </div>
+            )}
 
             {/* ================================================================= */}
             {/* PILLAR 1: ROOM-BASED CLASS ROUTINE (রুমভিত্তিক ক্লাস রুটিন) */}
@@ -4700,75 +4716,15 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
             )}
 
             {/* ================================================================= */}
-            {/* PILLAR 4: SMART ROOM PROFILES & EQUIPMENT SPECIFICATIONS */}
+            {/* PILLAR 4: SYNCED INSTITUTIONAL MULTIMEDIA CLASSROOM FEATURES & INFRASTRUCTURE */}
             {/* ================================================================= */}
             {mmSubTab === 'rooms' && (
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
-                  <div>
-                    <h4 style={{ margin: 0, fontSize: '15.5px', color: '#5b21b6', fontWeight: 800 }}>
-                      🏛️ মাল্টিমিডিয়া স্মার্ট ক্লাসরুম প্রোফাইল ও আধুনিক সরঞ্জামাদির বিবরণ
-                    </h4>
-                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                      কক্ষভিত্তিক ইন্টারেক্টিভ ডিসপ্লে, প্রজেক্টর, সাউন্ড সিস্টেম ও সেন্ট্রাল পাওয়ার ব্যাকআপ পরিকাঠামো
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMmRoomForm({
-                        id: '',
-                        name: '',
-                        projector: 'Epson 4K Laser Ultra HD',
-                        sound: 'Yamaha Dolby Audio System',
-                        backup: 'সেন্ট্রাল IPS ও জেনারেটর ব্যাকআপ',
-                        capacity: '৬৫ জন শিক্ষার্থী',
-                        status: 'সক্রিয়',
-                        incharge: 'মুহাম্মদ আবুবকর সিদ্দিক (ল্যাব ইনচার্জ)'
-                      });
-                      setShowMmRoomModal(true);
-                    }}
-                    style={{ padding: '8px 16px', background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 800, fontSize: '12.5px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
-                  >
-                    <span>➕</span> নতুন স্মার্ট রুম প্রোফাইল যোগ
-                  </button>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '14px' }}>
-                  {rooms.map(rm => (
-                    <div key={rm.id} style={{ background: '#faf5ff', border: '1px solid #e9d5ff', borderRadius: '12px', padding: '16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                      <div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                          <h4 style={{ margin: 0, fontSize: '16px', color: '#5b21b6', fontWeight: 800 }}>{rm.name}</h4>
-                          <span style={{ fontSize: '11px', background: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '4px', fontWeight: 700 }}>● {rm.status}</span>
-                        </div>
-                        <div style={{ fontSize: '12.5px', color: '#4c1d95', lineHeight: '1.8' }}>
-                          <div>📽️ <b>প্রজেক্টর / স্মার্ট ডিসপ্লে:</b> {rm.projector}</div>
-                          <div>🔊 <b>সাউন্ড সিস্টেম:</b> {rm.sound}</div>
-                          <div>⚡ <b>বিদ্যুৎ ব্যাকআপ:</b> {rm.backup}</div>
-                          <div>👥 <b>শিক্ষার্থী ধারণক্ষমতা:</b> {rm.capacity}</div>
-                          <div style={{ color: '#047857', fontWeight: 700, marginTop: '4px' }}>👨‍🏫 <b>রুম ইনচার্জ:</b> {rm.incharge || 'মুহাম্মদ আবুবকর সিদ্দিক'}</div>
-                        </div>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '12px', borderTop: '1px solid #ede9fe', paddingTop: '8px' }}>
-                        <button
-                          type="button"
-                          onClick={() => { setMmRoomForm(rm); setShowMmRoomModal(true); }}
-                          style={{ padding: '4px 10px', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '4px', fontSize: '11.5px', cursor: 'pointer' }}
-                        >
-                          ✏️ এডিট
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteMmRoom(rm.id)}
-                          style={{ padding: '4px 10px', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', borderRadius: '4px', fontSize: '11.5px', cursor: 'pointer' }}
-                        >
-                          🗑️ মুছুন
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div style={{ background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '14px', padding: '16px', boxShadow: '0 4px 14px rgba(91, 33, 182, 0.06)' }}>
+                <SyncedMultimediaClassroomAdminSection
+                  embedded={true}
+                  onPreview={onPreview}
+                  onToast={onToast || showNotification}
+                />
               </div>
             )}
           </div>
@@ -5936,14 +5892,14 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>স্মার্ট ক্লাসরুম নির্বাচন *</label>
                 <select
-                  value={mmScheduleForm.roomId || 'mmr-01'}
+                  value={mmScheduleForm.roomId || getMmRoomsOptions()[0]?.id || 'mmr-01'}
                   onChange={e => {
-                    const selRoom = (data.multimedia?.rooms || []).find(r => r.id === e.target.value);
-                    setMmScheduleForm({ ...mmScheduleForm, roomId: e.target.value, roomName: selRoom ? selRoom.name : 'স্মার্ট ক্লাসরুম ১' });
+                    const selRoom = getMmRoomsOptions().find(r => r.id === e.target.value);
+                    setMmScheduleForm({ ...mmScheduleForm, roomId: e.target.value, roomName: selRoom ? selRoom.name : 'ডিজিটাল মাল্টিমিডিয়া ক্লাসরুম' });
                   }}
                   style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px', fontWeight: 700 }}
                 >
-                  {(data.multimedia?.rooms || []).map(r => (
+                  {getMmRoomsOptions().map(r => (
                     <option key={r.id} value={r.id}>{r.name}</option>
                   ))}
                 </select>
@@ -6040,14 +5996,14 @@ export function SportsCultureAdminEngine({ initialSection = 'sports', selectedYe
                 <div>
                   <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>ক্লাসরুম</label>
                   <select
-                    value={mmLogForm.roomId || 'mmr-01'}
+                    value={mmLogForm.roomId || getMmRoomsOptions()[0]?.id || 'mmr-01'}
                     onChange={e => {
-                      const selRoom = (data.multimedia?.rooms || []).find(r => r.id === e.target.value);
-                      setMmLogForm({ ...mmLogForm, roomId: e.target.value, roomName: selRoom ? selRoom.name : 'স্মার্ট ক্লাসরুম ১' });
+                      const selRoom = getMmRoomsOptions().find(r => r.id === e.target.value);
+                      setMmLogForm({ ...mmLogForm, roomId: e.target.value, roomName: selRoom ? selRoom.name : 'ডিজিটাল মাল্টিমিডিয়া ক্লাসরুম' });
                     }}
                     style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }}
                   >
-                    {(data.multimedia?.rooms || []).map(r => (
+                    {getMmRoomsOptions().map(r => (
                       <option key={r.id} value={r.id}>{r.name}</option>
                     ))}
                   </select>

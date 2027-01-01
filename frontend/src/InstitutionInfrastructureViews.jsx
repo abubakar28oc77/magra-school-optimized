@@ -2104,12 +2104,18 @@ export function BuildingDetailsPublicView({ data, lockedTab = null }) {
   return (
     <div className="submenu-content">
       <div className="modal-hero-badge" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-        <span>{lockedTab ? `💻 ${cfg.title}` : '🏢 ভবনের বিস্তারিত তথ্য'}</span>
+        <span>
+          {lockedTab === 'multimedia_classrooms'
+            ? `📽️ ${cfg.title}`
+            : lockedTab
+              ? `💻 ${cfg.title}`
+              : '🏢 ভবনের বিস্তারিত তথ্য'}
+        </span>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
           <PrintOrientationToggle value={printOrientation} onChange={setPrintOrientation} />
           <button
             type="button"
-            onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), isLandscape, tab === 'computer_labs' ? { interactiveResize: true, layoutKey: 'computer_labs_room' } : undefined)}
+            onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), isLandscape, ['computer_labs', 'multimedia_classrooms'].includes(tab) ? { interactiveResize: true, layoutKey: `${tab}_room` } : undefined)}
             style={{ background: '#ffffff', color: '#065f46', border: '1.5px solid #047857', borderRadius: '6px', padding: '5px 11px', fontSize: '12px', fontWeight: 800, cursor: 'pointer' }}
           >
             {lockedTab ? '🖨️ বিদ্যালয়ের প্যাডে প্রিন্ট / PDF' : '🖨️ বর্তমান ট্যাব প্রিন্ট'}
@@ -3021,18 +3027,28 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '8px' }}>
         <div>
           <h3 style={{ margin: 0, color: '#065f46', fontSize: '17px' }}>
-            {lockedTab === 'computer_labs' ? '💻 কম্পিউটার ল্যাবের বিবরণ ও অবকাঠামো ব্যবস্থাপনা' : '🏢 ভবনের বিস্তারিত তথ্য'}
+            {lockedTab === 'multimedia_classrooms'
+              ? '📽️ মাল্টিমিডিয়া ক্লাসরুমের বিবরণ ও অবকাঠামো ব্যবস্থাপনা'
+              : lockedTab === 'computer_labs'
+                ? '💻 কম্পিউটার ল্যাবের বিবরণ ও অবকাঠামো ব্যবস্থাপনা'
+                : '🏢 ভবনের বিস্তারিত তথ্য'}
           </h3>
           <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#64748b' }}>
-            {lockedTab === 'computer_labs'
-              ? 'ল্যাব কক্ষ, কম্পিউটার/ল্যাপটপ, যন্ত্রপাতি, আসবাবপত্র ও নতুন ফিচার এন্ট্রি ও সম্পাদনা (ভবনের বিস্তারিত তথ্যের সাথে সরাসরি যুক্ত)'
-              : 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, মাল্টিমিডিয়া ক্লাসরুম, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা'}
+            {lockedTab === 'multimedia_classrooms'
+              ? 'মাল্টিমিডিয়া কক্ষ, প্রজেক্টর/স্মার্ট টিভি, কম্পিউটার/ল্যাপটপ, যন্ত্রপাতি, আসবাবপত্র ও নতুন ফিচার এন্ট্রি ও সম্পাদনা (ভবনের বিস্তারিত তথ্যের সাথে সরাসরি যুক্ত)'
+              : lockedTab === 'computer_labs'
+                ? 'ল্যাব কক্ষ, কম্পিউটার/ল্যাপটপ, যন্ত্রপাতি, আসবাবপত্র ও নতুন ফিচার এন্ট্রি ও সম্পাদনা (ভবনের বিস্তারিত তথ্যের সাথে সরাসরি যুক্ত)'
+                : 'ভবন, প্রধান শিক্ষকের অফিসরুম, শিক্ষক মিলনায়তন, ছাত্রী কমনরুম, শ্রেণিকক্ষ, বিজ্ঞানাগার, গ্রন্থাগার, কম্পিউটার ল্যাব, মাল্টিমিডিয়া ক্লাসরুম, অডিটোরিয়াম, ল্যাংগুয়েজ ক্লাব, স্টোররুম ও অন্যান্য রুমের সম্পূর্ণ তথ্য এন্ট্রি ও সম্পাদনা'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
           <PrintOrientationToggle value={printOrientation} onChange={setPrintOrientation} />
-          <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), isLandscape, tab === 'computer_labs' ? { interactiveResize: true, layoutKey: 'computer_labs_room' } : undefined)} style={{ background: '#0f172a', color: '#fff' }}>
-            {lockedTab ? '🖨️ ল্যাব প্রতিবেদন প্রিন্ট / PDF' : '🖨️ বর্তমান ট্যাব প্রিন্ট'}
+          <button type="button" className="btn mini" onClick={() => printEmisPadReport(cfg.title, `মোট এন্ট্রি: ${toBn(rows.length)} টি`, renderTablePrintHtml(cfg, rows, tab), isLandscape, ['computer_labs', 'multimedia_classrooms'].includes(tab) ? { interactiveResize: true, layoutKey: `${tab}_room` } : undefined)} style={{ background: '#0f172a', color: '#fff' }}>
+            {lockedTab === 'multimedia_classrooms'
+              ? '🖨️ ক্লাসরুম প্রতিবেদন প্রিন্ট / PDF'
+              : lockedTab
+                ? '🖨️ ল্যাব প্রতিবেদন প্রিন্ট / PDF'
+                : '🖨️ বর্তমান ট্যাব প্রিন্ট'}
           </button>
           {!lockedTab && (
             <>
@@ -3369,9 +3385,9 @@ export function BuildingDetailsAdminSection({ data, onChange, onSave, onReset, o
 }
 
 // ===========================================================================
-// 3. Synced Standalone Computer Lab Admin & Public Views (for Sports & Culture)
+// 3. Synced Standalone Lab & Multimedia Views (for Sports & Culture)
 // ===========================================================================
-export function SyncedComputerLabAdminSection({ onPreview, onToast, embedded = false }) {
+function SyncedBuildingTabAdminSection({ lockedTab, listKey, entityLabel, onPreview, onToast, embedded = false }) {
   const [instData, setInstData] = useState(getStoredInstitutionData);
   const [resetVersion, setResetVersion] = useState(0);
 
@@ -3401,31 +3417,31 @@ export function SyncedComputerLabAdminSection({ onPreview, onToast, embedded = f
     const ok = saveStoredInstitutionData(toSave);
     if (typeof onToast === 'function') {
       onToast(ok
-        ? '✓ কম্পিউটার ল্যাবের তথ্য সংরক্ষিত হয়েছে এবং ভবনের বিস্তারিত ও ভিউ পেজে সিঙ্ক হয়েছে!'
+        ? `✓ ${entityLabel} তথ্য সংরক্ষিত হয়েছে এবং ভবনের বিস্তারিত ও ভিউ পেজে সিঙ্ক হয়েছে!`
         : '❌ তথ্য সংরক্ষণে ত্রুটি দেখা দিয়েছে। মেমোরি খালি করে পুনরায় চেষ্টা করুন।');
     }
   };
 
   const handleReset = () => {
-    if (!confirm('আপনি কি কম্পিউটার ল্যাবের তথ্য ডিফল্ট অবস্থায় ফিরিয়ে নিতে চান?')) return;
+    if (!confirm(`আপনি কি ${entityLabel} তথ্য ডিফল্ট অবস্থায় ফিরিয়ে নিতে চান?`)) return;
     const freshInst = getStoredInstitutionData();
     const nextBld = {
       ...(freshInst.building_details || {}),
-      computer_labs: JSON.parse(JSON.stringify(DEFAULT_INSTITUTION_DATA.building_details.computer_labs))
+      [listKey]: JSON.parse(JSON.stringify(DEFAULT_INSTITUTION_DATA.building_details?.[listKey] || []))
     };
     const toSave = { ...freshInst, building_details: nextBld };
     setInstData(toSave);
     saveStoredInstitutionData(toSave);
     setResetVersion((v) => v + 1);
     if (typeof onToast === 'function') {
-      onToast('✓ কম্পিউটার ল্যাবের তথ্য ডিফল্ট অবস্থায় ফিরিয়ে আনা হয়েছে।');
+      onToast(`✓ ${entityLabel} তথ্য ডিফল্ট অবস্থায় ফিরিয়ে আনা হয়েছে।`);
     }
   };
 
   const inner = (
     <BuildingDetailsAdminSection
       key={resetVersion}
-      lockedTab="computer_labs"
+      lockedTab={lockedTab}
       data={instData.building_details}
       onChange={handleChange}
       onSave={handleSave}
@@ -3443,7 +3459,7 @@ export function SyncedComputerLabAdminSection({ onPreview, onToast, embedded = f
   );
 }
 
-export function SyncedComputerLabPublicView() {
+function SyncedBuildingTabPublicView({ lockedTab }) {
   const [instData, setInstData] = useState(getStoredInstitutionData);
 
   useEffect(() => {
@@ -3458,7 +3474,51 @@ export function SyncedComputerLabPublicView() {
     return () => window.removeEventListener('magra_institution_change', onSync);
   }, []);
 
-  return <BuildingDetailsPublicView data={instData.building_details} lockedTab="computer_labs" />;
+  return <BuildingDetailsPublicView data={instData.building_details} lockedTab={lockedTab} />;
+}
+
+export function SyncedComputerLabAdminSection(props) {
+  return <SyncedBuildingTabAdminSection {...props} lockedTab="computer_labs" listKey="computer_labs" entityLabel="কম্পিউটার ল্যাবের" />;
+}
+
+export function SyncedComputerLabPublicView() {
+  return <SyncedBuildingTabPublicView lockedTab="computer_labs" />;
+}
+
+export function SyncedMultimediaClassroomAdminSection(props) {
+  return <SyncedBuildingTabAdminSection {...props} lockedTab="multimedia_classrooms" listKey="multimedia_classrooms" entityLabel="মাল্টিমিডিয়া ক্লাসরুমের" />;
+}
+
+export function SyncedMultimediaClassroomPublicView() {
+  return <SyncedBuildingTabPublicView lockedTab="multimedia_classrooms" />;
+}
+
+export function getSyncedMultimediaRoomsList(instData) {
+  const rawList = instData?.building_details?.multimedia_classrooms;
+  if (!Array.isArray(rawList) || rawList.length === 0) return [];
+  return rawList.map((rm, idx) => {
+    const extraParts = Array.isArray(rm.extra_features)
+      ? rm.extra_features.map(ef => `${String(ef.label || 'ফিচার').replace(/[:ঃ]+\s*$/, '')}: ${ef.value || 'হ্যাঁ'}`)
+      : [];
+    const loc = rm.building_name ? ` (${rm.building_name}${rm.floor ? ', ' + rm.floor : ''})` : (rm.floor ? ` (${rm.floor})` : '');
+    return {
+      id: rm.id || `mmc-${idx + 1}`,
+      room_no: rm.room_no || '',
+      rawName: rm.name || 'মাল্টিমিডিয়া ক্লাসরুম',
+      name: `${rm.room_no ? `কক্ষ ${rm.room_no} — ` : ''}${rm.name || 'মাল্টিমিডিয়া ক্লাসরুম'}${loc}`,
+      projector: `প্রজেক্টর / স্মার্ট টিভি ${toBn(rm.projector_count ?? 0)}টি • ডেস্কটপ ${toBn(rm.desktop_count ?? 0)} • ল্যাপটপ ${toBn(rm.laptop_count ?? 0)} (সচল ${toBn(rm.active_devices ?? 0)})`,
+      sound: `বোর্ড: ${rm.has_board || 'হ্যাঁ'} • মডেম ${toBn(rm.modem_count ?? 0)} • প্রিন্টার ${toBn(rm.printers_count ?? 0)}`,
+      backup: `বিদ্যুৎ: ${rm.has_electricity || 'হ্যাঁ'} • IPS ${toBn(rm.ips_count ?? 0)} • ফ্যান ${toBn(rm.fan_count ?? 0)} • লাইট ${toBn(rm.light_count ?? 0)}`,
+      capacity: `${rm.area_sqft ? `${toBn(rm.area_sqft)} ব.ফু.` : '—'} • ডেস্ক ${toBn(rm.desk_count ?? 0)} • চেয়ার ${toBn(rm.chair_count ?? 0)}`,
+      status: rm.condition || 'উত্তম',
+      incharge: rm.incharge || 'সিনিয়র শিক্ষক (আইসিটি / মাল্টিমিডিয়া)',
+      projector_count: toNum(rm.projector_count),
+      laptop_count: toNum(rm.laptop_count),
+      desktop_count: toNum(rm.desktop_count),
+      active_devices: toNum(rm.active_devices),
+      extra_features: extraParts
+    };
+  });
 }
 
 /**
