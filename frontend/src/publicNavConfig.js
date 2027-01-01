@@ -22,8 +22,6 @@ export const publicNavConfig = [
   ['public.nav.sport.culture','সাংস্কৃতিক অনুষ্ঠান','#culture'],
   ['public.nav.sport.achievements','অর্জন ও পুরস্কার','#achievements'],
   ['public.nav.sport.tour','শিক্ষা সফর','#tour'],
-  ['public.nav.sport.lab','কম্পিউটার ল্যাব','#computer-lab'],
-  ['public.nav.sport.multimedia','মাল্টিমিডিয়া ক্লাস','#multimedia'],
   ['public.nav.sport.scouts','স্কাউট/গার্লস গাইড','#scouts'],
   ['public.nav.sport.inter','আন্তঃবিদ্যালয় ক্রীড়া','#inter-school-sports'],
   ['public.nav.sport.milad','মিলাদ-মাহফিল','#milad'],
@@ -98,6 +96,12 @@ export const publicNavConfig = [
   ['public.nav.eservice.stipend_hsp','সমন্বিত উপবৃত্তি পোর্টাল (HSP)','#stipend-hsp'],
   ['public.nav.eservice.emis_mpo','মাউশি EMIS ও এমপিও','#emis-mpo'],
   ['public.nav.eservice.testimonial_verify','অনলাইন প্রশংসাপত্র ও প্রত্যয়ন যাচাই','#testimonial-verify']
+ ]},
+ {key:'public.nav.ict',label:'তথ্য ও প্রযুক্তি বিভাগ',highlight:true,children:[
+  ['public.nav.sport.lab','কম্পিউটার ল্যাব','#computer-lab'],
+  ['public.nav.sport.multimedia','মাল্টিমিডিয়া ক্লাস','#multimedia'],
+  ['public.nav.sport.ict','মগড়া স্কুল আইসিটি ক্লাব','#ict-club'],
+  ['public.nav.ict.teacher','আইসিটি শিক্ষক ও ইনচার্জ','#contact-ict']
  ]},
  {key:'public.nav.contact',label:'যোগাযোগ',children:[
   ['public.nav.contact.head','প্রধান শিক্ষক','#contact-head'],['public.nav.contact.assistant','সহকারী প্রধান শিক্ষক','#contact-assistant'],['public.nav.contact.ict','আইসিটি শিক্ষক','#contact-ict'],['public.nav.contact.office','অফিস সহকারী','#contact-office'],['public.nav.contact.all','যোগাযোগ ও ঠিকানা','#contact']

@@ -1056,6 +1056,7 @@ export function SubmenuDetailModal({ menuKey, title, onClose, onNavigateRole }) 
     const isPersonnelOrContact =
       Boolean(
         menuKey?.startsWith('public.nav.contact') ||
+        menuKey === 'public.nav.ict.teacher' ||
         menuKey?.startsWith('public.nav.staff') ||
         title?.includes('শিক্ষক') ||
         title?.includes('কর্মচারী') ||
@@ -3904,6 +3905,7 @@ function renderTeacherEducationTable(teacher, themeColor = '#047857', badgeBg = 
       // B.1. ICT Teacher (আইসিটি শিক্ষক)
       if (
         menuKey === 'public.nav.contact.ict' || 
+        menuKey === 'public.nav.ict.teacher' ||
         menuKey === 'public.nav.staff.ict' || 
         title === 'আইসিটি শিক্ষক' || 
         title?.includes('আইসিটি শিক্ষক')
