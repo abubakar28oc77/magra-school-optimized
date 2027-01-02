@@ -264,6 +264,71 @@ export function resolveDistinguishedStudents(allStudents = []) {
 }
 import logo from '../public/school-logo.png';
 import building from '../public/school-building.jpg';
+import heroIctLab from '../public/hero-ict-lab.jpg';
+import heroCampusField from '../public/hero-campus-field.jpg';
+import heroLibraryStudy from '../public/hero-library-study.jpg';
+
+const HERO_SLIDES_STORAGE_KEY = 'magra_hero_slides_v1';
+const DEFAULT_HERO_SLIDES = [
+  {
+    id: 'slide-1',
+    image: building,
+    title: 'মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়',
+    subtitle: 'মগড়া, কালিহাতি, টাংগাইল • প্রতিষ্ঠিত ১৯৪৬ খ্রি.',
+    badge: '🏛️ মূল একাডেমিক ক্যাম্পাস'
+  },
+  {
+    id: 'slide-2',
+    image: heroCampusField,
+    title: 'সবুজ শ্যামল ক্যাম্পাস ও খেলার মাঠ',
+    subtitle: 'মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয় • সুস্থ দেহ ও মননশীল শিক্ষার পরিবেশ',
+    badge: '🌿 ক্যাম্পাস ও ক্রীড়া প্রাঙ্গণ'
+  },
+  {
+    id: 'slide-3',
+    image: heroIctLab,
+    title: 'আইসিটিডি ডিজিটাল ল্যাব ও স্মার্ট শিক্ষা',
+    subtitle: 'আধুনিক কম্পিউটার প্রশিক্ষণ, কোডিং ও মাল্টিমিডিয়া ক্লাসরুম',
+    badge: '💻 তথ্য ও প্রযুক্তি বিভাগ'
+  },
+  {
+    id: 'slide-4',
+    image: heroLibraryStudy,
+    title: 'সমৃদ্ধ গ্রন্থাগার ও জ্ঞানচর্চা কেন্দ্র',
+    subtitle: 'পাঠ্যবই, সাহিত্য ও সৃজনশীল জ্ঞান অর্জনের আধুনিক পাঠাগার',
+    badge: '📚 বিদ্যালয় গ্রন্থাগার'
+  }
+];
+const HERO_ASSET_MAP = {
+  'slide-1': building,
+  'slide-2': heroCampusField,
+  'slide-3': heroIctLab,
+  'slide-4': heroLibraryStudy
+};
+function getHeroSliderConfig() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HERO_SLIDES_STORAGE_KEY) || 'null');
+    if (raw && Array.isArray(raw.slides) && raw.slides.length > 0) {
+      const normalized = raw.slides.map((s, idx) => ({
+        id: s.id || `slide-${idx + 1}`,
+        image: s.image || HERO_ASSET_MAP[s.id] || building,
+        title: s.title || 'মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়',
+        subtitle: s.subtitle || 'মগড়া, কালিহাতি, টাংগাইল • প্রতিষ্ঠিত ১৯৪৬ খ্রি.',
+        badge: s.badge || ''
+      }));
+      return {
+        slides: normalized,
+        intervalMs: Number(raw.intervalMs) >= 1500 ? Number(raw.intervalMs) : 4500,
+        autoPlay: raw.autoPlay !== false
+      };
+    }
+  } catch {}
+  return {
+    slides: DEFAULT_HERO_SLIDES.map(s => ({ ...s })),
+    intervalMs: 4500,
+    autoPlay: true
+  };
+}
 
 const leadership = [['সভাপতি', 'নেয়ামুল হক খান'], ['প্রধান শিক্ষক', 'মুহাম্মদ শফিকুল ইসলাম'], ['সহকারী প্রধান শিক্ষক', 'তাপসী সরকার'], ['আইসিটি শিক্ষক', 'মুহাম্মদ আবুবকর সিদ্দিক']];
 const modules = [['ড্যাশবোর্ড', 'dashboard'], ['শিক্ষার্থী', 'students'], ['শিক্ষক ও কর্মচারী', 'staff'], ['ভর্তি', 'admission'], ['উপস্থিতি', 'attendance'], ['পরীক্ষা ও ফলাফল', 'results'], ['রুটিন', 'routine'], ['ফি ও হিসাব', 'finance'], ['লাইব্রেরি', 'library'], ['নোটিশ', 'notice'], ['নোটিফিকেশন', 'notifications'], ['ডিজিটাল লার্নিং', 'learning'], ['অ্যাসাইনমেন্ট', 'assignment'], ['অনলাইন পরীক্ষা', 'online_exam'], ['রিপোর্ট', 'reports'], ['ডকুমেন্ট ও প্রিন্ট', 'documents'], ['ইউজার ও রোল', 'users'], ['সহশিক্ষা ও অর্জন', 'content'], ['সেটিংস', 'settings']];
@@ -1358,6 +1423,34 @@ function Home() {
     ['MPO Teachers Verify', 'https://emis.gov.bd/']
   ];
 
+  const [sliderConfig, setSliderConfig] = useState(() => getHeroSliderConfig());
+  const [heroSlideIndex, setHeroSlideIndex] = useState(0);
+  const [isHeroPaused, setIsHeroPaused] = useState(false);
+
+  useEffect(() => {
+    const refreshSlider = () => {
+      const nextCfg = getHeroSliderConfig();
+      setSliderConfig(nextCfg);
+      setHeroSlideIndex(prev => prev >= nextCfg.slides.length ? 0 : prev);
+    };
+    window.addEventListener('magra_hero_slides_changed', refreshSlider);
+    window.addEventListener('storage', refreshSlider);
+    return () => {
+      window.removeEventListener('magra_hero_slides_changed', refreshSlider);
+      window.removeEventListener('storage', refreshSlider);
+    };
+  }, []);
+
+  useEffect(() => {
+    const count = sliderConfig?.slides?.length || 0;
+    if (count <= 1 || sliderConfig?.autoPlay === false || isHeroPaused) return;
+    const ms = Math.max(1500, Number(sliderConfig?.intervalMs) || 4500);
+    const timer = setInterval(() => {
+      setHeroSlideIndex(prev => (prev + 1) % count);
+    }, ms);
+    return () => clearInterval(timer);
+  }, [sliderConfig, isHeroPaused]);
+
   const [leadershipVer, setLeadershipVer] = useState(0);
   const [teachersVer, setTeachersVer] = useState(0);
   useEffect(() => {
@@ -1609,13 +1702,70 @@ function Home() {
     <main id="main-content">
       <section id="home" className="ref-hero-wrap">
         <div className="ref-container">
-          <div className="ref-hero">
-            <img src={building} alt="মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়ের ভবন" />
-            <div className="ref-hero-caption">
-              <h2>মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়</h2>
-              <p>মগড়া, কালিহাতি, টাংগাইল • প্রতিষ্ঠিত ১৯৪৬ খ্রি.</p>
-            </div>
-          </div>
+          {(() => {
+            const slides = sliderConfig?.slides?.length ? sliderConfig.slides : DEFAULT_HERO_SLIDES;
+            const activeIdx = ((heroSlideIndex % slides.length) + slides.length) % slides.length;
+            const activeSlide = slides[activeIdx] || slides[0];
+            return (
+              <div
+                className="ref-hero"
+                role="region"
+                aria-roledescription="carousel"
+                aria-label="বিদ্যালয় ক্যাম্পাস স্লাইডার"
+                onMouseEnter={() => setIsHeroPaused(true)}
+                onMouseLeave={() => setIsHeroPaused(false)}
+              >
+                {slides.map((sl, idx) => (
+                  <div key={sl.id || idx} className={'ref-hero-slide ' + (idx === activeIdx ? 'active' : '')} aria-hidden={idx !== activeIdx}>
+                    <img
+                      src={sl.image || building}
+                      alt={sl.title || 'মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়ের ভবন'}
+                      onError={(e) => { if (e.currentTarget.src !== building) e.currentTarget.src = building; }}
+                    />
+                  </div>
+                ))}
+                <div className="ref-hero-caption">
+                  {activeSlide.badge && <span className="ref-hero-badge">{activeSlide.badge}</span>}
+                  <h2>{activeSlide.title || 'মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়'}</h2>
+                  <p>{activeSlide.subtitle || 'মগড়া, কালিহাতি, টাংগাইল • প্রতিষ্ঠিত ১৯৪৬ খ্রি.'}</p>
+                </div>
+                {slides.length > 1 && (
+                  <>
+                    <div className="ref-hero-counter" aria-live="polite">{toBn(activeIdx + 1)} / {toBn(slides.length)}</div>
+                    <button
+                      type="button"
+                      className="ref-hero-nav ref-hero-prev"
+                      aria-label="পূর্ববর্তী স্লাইড"
+                      onClick={() => setHeroSlideIndex(prev => (prev - 1 + slides.length) % slides.length)}
+                    >
+                      ❮
+                    </button>
+                    <button
+                      type="button"
+                      className="ref-hero-nav ref-hero-next"
+                      aria-label="পরবর্তী স্লাইড"
+                      onClick={() => setHeroSlideIndex(prev => (prev + 1) % slides.length)}
+                    >
+                      ❯
+                    </button>
+                    <div className="ref-hero-dots" role="tablist" aria-label="স্লাইডার সূচক">
+                      {slides.map((sl, idx) => (
+                        <button
+                          key={sl.id || idx}
+                          type="button"
+                          role="tab"
+                          aria-selected={idx === activeIdx}
+                          aria-label={`স্লাইড ${toBn(idx + 1)}: ${sl.title || ''}`}
+                          className={'ref-hero-dot ' + (idx === activeIdx ? 'active' : '')}
+                          onClick={() => setHeroSlideIndex(idx)}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })()}
           <div className="ref-ticker" role="region" aria-label="সর্বশেষ গুরুত্বপূর্ণ নোটিশ স্ক্রোলিং">
             <b style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
               <span style={{ fontSize: '13px' }}>🚨</span> সর্বশেষ:
@@ -3646,7 +3796,7 @@ function Admin() {
 }
 
 const adminEn = {
-  'সারাংশ': 'Summary', 'একাডেমিক': 'Academic', 'প্রশাসন': 'Administration', 'শিক্ষা': 'Learning', 'রিপোর্ট ও ডকুমেন্ট': 'Reports & Documents', 'অফিস সহকারী': 'Office Assistant', 'অফিস সহকারী ডেস্ক': 'Office Assistant Desk', 'গ্রন্থাগার': 'Library', 'কনটেন্ট ও সুবিধা': 'Content & Facilities', 'যোগাযোগ': 'Communication', 'নিরাপত্তা': 'Security', 'ড্যাশবোর্ড': 'Dashboard', 'শিক্ষার্থী': 'Students', 'শিক্ষার্থী তালিকা': 'Student Directory', 'নতুন শিক্ষার্থী এন্ট্রি': 'New Student Entry', 'শিক্ষার্থী অনুসন্ধান': 'Student Search', 'ভোটার তালিকা': 'Voter List', 'শিক্ষক ভোটার তালিকা': 'Teacher Voter List', 'গ্রামভিত্তিক তালিকা': 'Village-wise List', 'শিক্ষক ও কর্মচারী': 'Teachers & Staff', 'শিক্ষকবৃন্দের তালিকা': 'Teachers List', 'নতুন শিক্ষক এন্ট্রি': 'New Teacher Entry', 'কর্মচারীর তালিকা': 'Staff List', 'নতুন কর্মচারী এন্ট্রি': 'New Staff Entry', 'ভর্তি': 'Admission', 'ভর্তি আবেদন': 'Admission Applications', 'ভর্তি পরীক্ষা': 'Admission Test', 'নির্বাচন ও ভর্তি': 'Selection & Enrollment', 'উপস্থিতি': 'Attendance', 'দৈনিক উপস্থিতি': 'Daily Attendance', 'উপস্থিতি রিপোর্ট': 'Attendance Reports', 'অভিভাবক সতর্কতা': 'Guardian Alerts', 'পরীক্ষা ও ফলাফল': 'Exams & Results', 'পরীক্ষা ও বিষয় সেটআপ': 'Exam & Subject Setup', 'মার্ক এন্ট্রি': 'Marks Entry', 'ফলাফল প্রসেসিং': 'Result Processing', 'মার্কশিট ও প্রগ্রেস রিপোর্ট': 'Marksheet & Progress Report', 'মার্কশিট ও প্রোগ্রেস রিপোর্ট': 'Marksheet & Progress Report', 'ট্যাবুলেশন শিট': 'Tabulation Sheet', 'মেধা তালিকা': 'Merit List', 'প্রমোশন': 'Promotion', 'প্রমোশন ও SSC ফরমপূরণ': 'Promotion & SSC Form Fill-up', 'শিক্ষার্থী প্রমোশন': 'Student Promotion', 'রুটিন': 'Routine', 'রুটিন ও সময়সূচি': 'Routine & Schedule', 'ক্লাস রুটিন': 'Class Routine', 'পরীক্ষার রুটিন': 'Exam Routine', 'শিক্ষক সময়সূচি': 'Teacher Schedule', 'প্রিন্ট ও PDF রুটিন': 'Print & PDF Routine', 'ফি ও হিসাব': 'Fees & Accounts', 'শিক্ষার্থী ফি আদায়': 'Student Fee Collection', '১২ মাসের আদায় খাতা': '12-Month Fee Ledger', 'রশিদ ও ইতিহাস': 'Receipts & History', 'শিক্ষার্থী ফি আদায়ের ইতিহাস ও রশিদ': 'Student Fee Collection History & Receipts', 'ফি জমার হিসাব ও ইতিহাস': 'Fee Deposit History & Ledger', 'বিদ্যালয়ের আয়': 'School Income', 'বিদ্যালয়ের ব্যয়': 'School Expense', 'বার্ষিক বাজেট': 'Annual Budget', 'ক্যাশ বুক ও বিবরণী': 'Cash Book & Statement', 'ফি রেট সেটিংস': 'Fee Rate Settings', 'শ্রেণি শিক্ষক নির্ধারণ': 'Class Teacher Assignment', 'লাইব্রেরি': 'Library', 'বই ক্যাটালগ ও রেজিস্টার': 'Book Catalog & Inventory', 'বই ইস্যু ও জমার হিসাব': 'Book Issue & Return', 'বকেয়া/অনাদায়ী তালিকা': 'Overdue List', 'সাপ্তাহিক ও মাসিক রিপোর্ট': 'Weekly & Monthly Reports', 'নষ্ট ও বাতিল বই রেজিস্টার': 'Damaged & Discarded Register', 'ডিজিটাল লার্নিং': 'Digital Learning', 'ডিজিটাল কনটেন্ট': 'Digital Content', 'সিলেবাস': 'Syllabus', 'শিক্ষার্থী অগ্রগতি': 'Student Progress', 'প্রশ্নব্যাংক': 'Question Bank', '১-ক্লিকে প্রশ্ন তৈরী': '1-Click Question Generator', 'OMR Evaluator ও শিট': 'OMR Evaluator & Sheet', 'অধ্যায়ভিত্তিক প্রশ্নভাণ্ডার': 'Chapter Question Bank', 'সংরক্ষিত প্রশ্নপত্র': 'Saved Exam Papers', 'মডেল প্রশ্ন': 'Model Questions', 'অ্যাসাইনমেন্ট': 'Assignments', 'মূল্যায়ন': 'Evaluation', 'অনলাইন পরীক্ষা': 'Online Exams', 'পরীক্ষা সেটআপ': 'Exam Setup', 'পরীক্ষার ফলাফল': 'Exam Results', 'AI শিক্ষা': 'AI Education', 'AI বিশ্লেষণ': 'AI Analytics', 'শিক্ষার্থীর গাইড': 'Student Guide', 'AI শিক্ষা ও সহকারী': 'AI Education & Assistant', 'AI সহকারী ও কোপাইলট': 'AI Assistant & Copilot', 'রিপোর্ট': 'Reports', 'ডকুমেন্ট ও প্রিন্ট': 'Documents & Print', 'প্রশংসাপত্র': 'Commendation Certificate', 'ছাড়পত্র (TC)': 'Transfer Certificate (TC)', 'প্রত্যয়ন পত্র': 'Bonafide Certificate', 'সহশিক্ষা ও অর্জন': 'School Life & Achievements', 'কম্পিউটার ল্যাব': 'Computer Lab', 'মাল্টিমিডিয়া ক্লাসরুম': 'Multimedia Classroom', 'স্কাউট ও গার্লস গাইড': 'Scouts & Girls Guide', 'আন্তঃবিদ্যালয় ক্রীড়া': 'Inter-School Sports', 'ক্রীড়া ও সংস্কৃতি': 'Sports & Culture', 'তথ্য ও প্রযুক্তি বিভাগ': 'ICT Department', 'ক্লাব ও সংগঠন (৩টি ক্লাব)': 'Clubs & Organizations (3 Clubs)', 'মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব': 'Magra School Math & Science Club', 'মগড়া স্কুল আইসিটি ক্লাব': 'Magra School ICT Club', 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব': 'Magra School Language, Literature & Debating Club', 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব': 'Science, Math & Tech Club', 'সাহিত্য ও বিতর্ক ক্লাব': 'Literature & Debating Club', 'ডিবেটিং ক্লাব': 'Debate Club', 'বিজ্ঞান ক্লাব': 'Science Club', 'আইসিটি ও কোডিং ক্লাব': 'ICT & Coding Club', 'ভাষা ও সাহিত্য ক্লাব': 'Language & Literature Club', 'সকল ক্লাব ও সংগঠন': 'All Clubs & Organizations', 'মিলাদ-মাহফিল': 'Milad Mahfil', 'পূজা': 'Puja Festival', 'নবীনবরণ ও বিদায় অনুষ্ঠান': 'Freshers Reception & Farewell Ceremony', 'নবীনবরন ও বিদায় অনুষ্ঠান': 'Freshers Reception & Farewell Ceremony', 'বিদ্যালয় তথ্য': 'School Information', 'প্রাতিষ্ঠানিক তথ্য': 'Institutional Info', 'বিদ্যালয় পরিচিতি': 'School Profile', 'বিদ্যালয়ের ইতিহাস': 'School History', 'পরিচালনা পর্ষদ': 'Governing Body', 'বিদ্যালয়ের দাতা সদস্য': 'School Donor Members', 'দাতা সদস্য': 'Donor Members', 'এককালীন দাতা সদস্য': 'One-time Donors', 'আজীবন দাতা সদস্য': 'Life Donors', 'বিধি বিধান': 'Rules & Regulations', 'আচরন বিধি': 'Code of Conduct', 'মুখ্য পরিকল্পনা': 'Master Plan', 'বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা': 'Infrastructure Facilities', 'ভবনের বিস্তারিত তথ্য': 'Building Details', 'পাঠাগার/লাইব্রেরী': 'Library', 'পাঠ্যক্রম': 'Curriculum', 'পাঠ্যতালিকা': 'Syllabus', 'প্রকাশনা': 'Publications', 'ছাত্রাবাস': 'Hostel', 'পরিবহণ সুবিধা': 'Transport Facilities', 'ক্লাব ও সংগঠন': 'Clubs & Organizations', 'ইভেন্ট ও অংশগ্রহণকারী': 'Events & Participants', 'অর্জন ও পুরস্কার': 'Achievements & Awards', 'পরিবহন': 'Transport', 'হোস্টেল': 'Hostel', 'নোটিশ': 'Notices', 'নোটিশ ব্যবস্থাপনা': 'Notice Management', '+ নতুন নোটিশ প্রকাশ': '+ Publish Notice', 'গ্যালারি ও মিডিয়া': 'Gallery & Media', 'ফটো গ্যালারি ও অ্যালবাম': 'Photo Gallery & Albums', 'ভিডিও গ্যালারি ও প্লেলিস্ট': 'Video Gallery & Playlists', 'অনলাইন ক্লাস আপলোড': 'Online Class Upload', 'টিউটোরিয়াল একাডেমি': 'Tutorial Academy', 'ক্যাম্পাস ও স্মৃতি': 'Campus & Memories', 'অডিও ও সাংস্কৃতিক গান': 'Audio & Songs', 'নোটিফিকেশন': 'Notifications', 'ইউজার ও রোল': 'Users & Roles', 'ব্যবহারকারী': 'Users', 'রোল ও অনুমতি': 'Roles & Permissions', 'সেশন ও নিরাপত্তা': 'Sessions & Security', 'সেটিংস': 'Settings', 'বাণী ও ফটো সেটিংস': 'Leadership Speeches & Photos', 'পাসওয়ার্ড পরিবর্তন': 'Change Password', 'ফিচার কন্ট্রোল': 'Feature Control', 'সিস্টেম Feature ON/OFF': 'System Feature ON/OFF', 'View Site Menu ON/OFF': 'View Site Menu ON/OFF', 'নতুন Feature যোগ': 'Add New Feature', 'উপকমিটি পরিষদ': 'Subcommittees Council', 'অর্থ উপকমিটি': 'Finance Subcommittee', 'ক্রয় উপকমিটি': 'Purchase Subcommittee', 'উন্নয়ন উপকমিটি': 'Development Subcommittee', 'টিউশন ফি ও সেশন চার্জ আদায় উপকমিটি': 'Fee & Session Charge Collection Subcommittee', 'অভ্যন্তরীন পরীক্ষা কার্যক্রম পরিচালনা উপকমিটি': 'Internal Examination Conducting Subcommittee', 'অভ্যন্তরীন অডিট উপকমিটি': 'Internal Audit Subcommittee', 'বাৎসরিক বাজেট প্রণয়ন উপকমিটি': 'Annual Budget Preparation Subcommittee', 'বার্ষিক ক্রীড়া প্রতিযোগিতা আয়োজন ও পরিচালনা উপকমিটি': 'Annual Sports Organizing & Management Subcommittee', 'সহঃশিক্ষা কার্যক্রম পরিচালনা উপকমিটি': 'Co-Curricular Activities Subcommittee', 'ক্লাব ও সংগঠন পরিচালনা উপকমিটি': 'Clubs & Organizations Management Subcommittee', 'বিদ্যালয়ের শৃংখলা উপকমিটি': 'School Discipline Subcommittee', 'যৌন হয়রানি প্রতিরোধ উপকমিটি': 'Sexual Harassment Prevention Subcommittee', 'ই-সেবা ও পোর্টাল': 'E-Services & Portals', 'ই-সেবা কেন্দ্র': 'E-Service Center', 'সকল ই-সেবা পোর্টাল': 'All E-Service Portals', 'অভিযোগ প্রতিকার (GRS)': 'Grievance Redress (GRS)', 'নাম ও বয়স সংশোধন': 'Name & Age Correction', 'eSIF ও eFF হাব': 'eSIF & eFF Hub', 'সরকারি সার্কুলার': 'Government Circulars'
+  'সারাংশ': 'Summary', 'একাডেমিক': 'Academic', 'প্রশাসন': 'Administration', 'শিক্ষা': 'Learning', 'রিপোর্ট ও ডকুমেন্ট': 'Reports & Documents', 'অফিস সহকারী': 'Office Assistant', 'অফিস সহকারী ডেস্ক': 'Office Assistant Desk', 'গ্রন্থাগার': 'Library', 'কনটেন্ট ও সুবিধা': 'Content & Facilities', 'যোগাযোগ': 'Communication', 'নিরাপত্তা': 'Security', 'ড্যাশবোর্ড': 'Dashboard', 'শিক্ষার্থী': 'Students', 'শিক্ষার্থী তালিকা': 'Student Directory', 'নতুন শিক্ষার্থী এন্ট্রি': 'New Student Entry', 'শিক্ষার্থী অনুসন্ধান': 'Student Search', 'ভোটার তালিকা': 'Voter List', 'শিক্ষক ভোটার তালিকা': 'Teacher Voter List', 'গ্রামভিত্তিক তালিকা': 'Village-wise List', 'শিক্ষক ও কর্মচারী': 'Teachers & Staff', 'শিক্ষকবৃন্দের তালিকা': 'Teachers List', 'নতুন শিক্ষক এন্ট্রি': 'New Teacher Entry', 'কর্মচারীর তালিকা': 'Staff List', 'নতুন কর্মচারী এন্ট্রি': 'New Staff Entry', 'ভর্তি': 'Admission', 'ভর্তি আবেদন': 'Admission Applications', 'ভর্তি পরীক্ষা': 'Admission Test', 'নির্বাচন ও ভর্তি': 'Selection & Enrollment', 'উপস্থিতি': 'Attendance', 'দৈনিক উপস্থিতি': 'Daily Attendance', 'উপস্থিতি রিপোর্ট': 'Attendance Reports', 'অভিভাবক সতর্কতা': 'Guardian Alerts', 'পরীক্ষা ও ফলাফল': 'Exams & Results', 'পরীক্ষা ও বিষয় সেটআপ': 'Exam & Subject Setup', 'মার্ক এন্ট্রি': 'Marks Entry', 'ফলাফল প্রসেসিং': 'Result Processing', 'মার্কশিট ও প্রগ্রেস রিপোর্ট': 'Marksheet & Progress Report', 'মার্কশিট ও প্রোগ্রেস রিপোর্ট': 'Marksheet & Progress Report', 'ট্যাবুলেশন শিট': 'Tabulation Sheet', 'মেধা তালিকা': 'Merit List', 'প্রমোশন': 'Promotion', 'প্রমোশন ও SSC ফরমপূরণ': 'Promotion & SSC Form Fill-up', 'শিক্ষার্থী প্রমোশন': 'Student Promotion', 'রুটিন': 'Routine', 'রুটিন ও সময়সূচি': 'Routine & Schedule', 'ক্লাস রুটিন': 'Class Routine', 'পরীক্ষার রুটিন': 'Exam Routine', 'শিক্ষক সময়সূচি': 'Teacher Schedule', 'প্রিন্ট ও PDF রুটিন': 'Print & PDF Routine', 'ফি ও হিসাব': 'Fees & Accounts', 'শিক্ষার্থী ফি আদায়': 'Student Fee Collection', '১২ মাসের আদায় খাতা': '12-Month Fee Ledger', 'রশিদ ও ইতিহাস': 'Receipts & History', 'শিক্ষার্থী ফি আদায়ের ইতিহাস ও রশিদ': 'Student Fee Collection History & Receipts', 'ফি জমার হিসাব ও ইতিহাস': 'Fee Deposit History & Ledger', 'বিদ্যালয়ের আয়': 'School Income', 'বিদ্যালয়ের ব্যয়': 'School Expense', 'বার্ষিক বাজেট': 'Annual Budget', 'ক্যাশ বুক ও বিবরণী': 'Cash Book & Statement', 'ফি রেট সেটিংস': 'Fee Rate Settings', 'শ্রেণি শিক্ষক নির্ধারণ': 'Class Teacher Assignment', 'লাইব্রেরি': 'Library', 'বই ক্যাটালগ ও রেজিস্টার': 'Book Catalog & Inventory', 'বই ইস্যু ও জমার হিসাব': 'Book Issue & Return', 'বকেয়া/অনাদায়ী তালিকা': 'Overdue List', 'সাপ্তাহিক ও মাসিক রিপোর্ট': 'Weekly & Monthly Reports', 'নষ্ট ও বাতিল বই রেজিস্টার': 'Damaged & Discarded Register', 'ডিজিটাল লার্নিং': 'Digital Learning', 'ডিজিটাল কনটেন্ট': 'Digital Content', 'সিলেবাস': 'Syllabus', 'শিক্ষার্থী অগ্রগতি': 'Student Progress', 'প্রশ্নব্যাংক': 'Question Bank', '১-ক্লিকে প্রশ্ন তৈরী': '1-Click Question Generator', 'OMR Evaluator ও শিট': 'OMR Evaluator & Sheet', 'অধ্যায়ভিত্তিক প্রশ্নভাণ্ডার': 'Chapter Question Bank', 'সংরক্ষিত প্রশ্নপত্র': 'Saved Exam Papers', 'মডেল প্রশ্ন': 'Model Questions', 'অ্যাসাইনমেন্ট': 'Assignments', 'মূল্যায়ন': 'Evaluation', 'অনলাইন পরীক্ষা': 'Online Exams', 'পরীক্ষা সেটআপ': 'Exam Setup', 'পরীক্ষার ফলাফল': 'Exam Results', 'AI শিক্ষা': 'AI Education', 'AI বিশ্লেষণ': 'AI Analytics', 'শিক্ষার্থীর গাইড': 'Student Guide', 'AI শিক্ষা ও সহকারী': 'AI Education & Assistant', 'AI সহকারী ও কোপাইলট': 'AI Assistant & Copilot', 'রিপোর্ট': 'Reports', 'ডকুমেন্ট ও প্রিন্ট': 'Documents & Print', 'প্রশংসাপত্র': 'Commendation Certificate', 'ছাড়পত্র (TC)': 'Transfer Certificate (TC)', 'প্রত্যয়ন পত্র': 'Bonafide Certificate', 'সহশিক্ষা ও অর্জন': 'School Life & Achievements', 'কম্পিউটার ল্যাব': 'Computer Lab', 'মাল্টিমিডিয়া ক্লাসরুম': 'Multimedia Classroom', 'স্কাউট ও গার্লস গাইড': 'Scouts & Girls Guide', 'আন্তঃবিদ্যালয় ক্রীড়া': 'Inter-School Sports', 'ক্রীড়া ও সংস্কৃতি': 'Sports & Culture', 'তথ্য ও প্রযুক্তি বিভাগ': 'ICT Department', 'ক্লাব ও সংগঠন (৩টি ক্লাব)': 'Clubs & Organizations (3 Clubs)', 'মগড়া স্কুল গণিত ও বিজ্ঞান ক্লাব': 'Magra School Math & Science Club', 'মগড়া স্কুল আইসিটি ক্লাব': 'Magra School ICT Club', 'মগড়া স্কুল ভাষা সাহিত্য ও বিতর্ক ক্লাব': 'Magra School Language, Literature & Debating Club', 'বিজ্ঞান, গণিত ও প্রযুক্তি ক্লাব': 'Science, Math & Tech Club', 'সাহিত্য ও বিতর্ক ক্লাব': 'Literature & Debating Club', 'ডিবেটিং ক্লাব': 'Debate Club', 'বিজ্ঞান ক্লাব': 'Science Club', 'আইসিটি ও কোডিং ক্লাব': 'ICT & Coding Club', 'ভাষা ও সাহিত্য ক্লাব': 'Language & Literature Club', 'সকল ক্লাব ও সংগঠন': 'All Clubs & Organizations', 'মিলাদ-মাহফিল': 'Milad Mahfil', 'পূজা': 'Puja Festival', 'নবীনবরণ ও বিদায় অনুষ্ঠান': 'Freshers Reception & Farewell Ceremony', 'নবীনবরন ও বিদায় অনুষ্ঠান': 'Freshers Reception & Farewell Ceremony', 'বিদ্যালয় তথ্য': 'School Information', 'প্রাতিষ্ঠানিক তথ্য': 'Institutional Info', 'বিদ্যালয় পরিচিতি': 'School Profile', 'বিদ্যালয়ের ইতিহাস': 'School History', 'পরিচালনা পর্ষদ': 'Governing Body', 'বিদ্যালয়ের দাতা সদস্য': 'School Donor Members', 'দাতা সদস্য': 'Donor Members', 'এককালীন দাতা সদস্য': 'One-time Donors', 'আজীবন দাতা সদস্য': 'Life Donors', 'বিধি বিধান': 'Rules & Regulations', 'আচরন বিধি': 'Code of Conduct', 'মুখ্য পরিকল্পনা': 'Master Plan', 'বিদ্যালয়ের অবকাঠামোগত সুযোগ-সুবিধা': 'Infrastructure Facilities', 'ভবনের বিস্তারিত তথ্য': 'Building Details', 'পাঠাগার/লাইব্রেরী': 'Library', 'পাঠ্যক্রম': 'Curriculum', 'পাঠ্যতালিকা': 'Syllabus', 'প্রকাশনা': 'Publications', 'ছাত্রাবাস': 'Hostel', 'পরিবহণ সুবিধা': 'Transport Facilities', 'ক্লাব ও সংগঠন': 'Clubs & Organizations', 'ইভেন্ট ও অংশগ্রহণকারী': 'Events & Participants', 'অর্জন ও পুরস্কার': 'Achievements & Awards', 'পরিবহন': 'Transport', 'হোস্টেল': 'Hostel', 'নোটিশ': 'Notices', 'নোটিশ ব্যবস্থাপনা': 'Notice Management', '+ নতুন নোটিশ প্রকাশ': '+ Publish Notice', 'গ্যালারি ও মিডিয়া': 'Gallery & Media', 'ফটো গ্যালারি ও অ্যালবাম': 'Photo Gallery & Albums', 'ভিডিও গ্যালারি ও প্লেলিস্ট': 'Video Gallery & Playlists', 'অনলাইন ক্লাস আপলোড': 'Online Class Upload', 'টিউটোরিয়াল একাডেমি': 'Tutorial Academy', 'ক্যাম্পাস ও স্মৃতি': 'Campus & Memories', 'অডিও ও সাংস্কৃতিক গান': 'Audio & Songs', 'নোটিফিকেশন': 'Notifications', 'ইউজার ও রোল': 'Users & Roles', 'ব্যবহারকারী': 'Users', 'রোল ও অনুমতি': 'Roles & Permissions', 'সেশন ও নিরাপত্তা': 'Sessions & Security', 'সেটিংস': 'Settings', 'বাণী ও ফটো সেটিংস': 'Leadership Speeches & Photos', 'হোমপেজ স্লাইডার': 'Homepage Slider', 'পাসওয়ার্ড পরিবর্তন': 'Change Password', 'ফিচার কন্ট্রোল': 'Feature Control', 'সিস্টেম Feature ON/OFF': 'System Feature ON/OFF', 'View Site Menu ON/OFF': 'View Site Menu ON/OFF', 'নতুন Feature যোগ': 'Add New Feature', 'উপকমিটি পরিষদ': 'Subcommittees Council', 'অর্থ উপকমিটি': 'Finance Subcommittee', 'ক্রয় উপকমিটি': 'Purchase Subcommittee', 'উন্নয়ন উপকমিটি': 'Development Subcommittee', 'টিউশন ফি ও সেশন চার্জ আদায় উপকমিটি': 'Fee & Session Charge Collection Subcommittee', 'অভ্যন্তরীন পরীক্ষা কার্যক্রম পরিচালনা উপকমিটি': 'Internal Examination Conducting Subcommittee', 'অভ্যন্তরীন অডিট উপকমিটি': 'Internal Audit Subcommittee', 'বাৎসরিক বাজেট প্রণয়ন উপকমিটি': 'Annual Budget Preparation Subcommittee', 'বার্ষিক ক্রীড়া প্রতিযোগিতা আয়োজন ও পরিচালনা উপকমিটি': 'Annual Sports Organizing & Management Subcommittee', 'সহঃশিক্ষা কার্যক্রম পরিচালনা উপকমিটি': 'Co-Curricular Activities Subcommittee', 'ক্লাব ও সংগঠন পরিচালনা উপকমিটি': 'Clubs & Organizations Management Subcommittee', 'বিদ্যালয়ের শৃংখলা উপকমিটি': 'School Discipline Subcommittee', 'যৌন হয়রানি প্রতিরোধ উপকমিটি': 'Sexual Harassment Prevention Subcommittee', 'ই-সেবা ও পোর্টাল': 'E-Services & Portals', 'ই-সেবা কেন্দ্র': 'E-Service Center', 'সকল ই-সেবা পোর্টাল': 'All E-Service Portals', 'অভিযোগ প্রতিকার (GRS)': 'Grievance Redress (GRS)', 'নাম ও বয়স সংশোধন': 'Name & Age Correction', 'eSIF ও eFF হাব': 'eSIF & eFF Hub', 'সরকারি সার্কুলার': 'Government Circulars'
 };
 const ADMIN_NAV_GROUPS = [
   { group: 'সারাংশ', items: [{ k: 'dashboard', n: 'ড্যাশবোর্ড', e: 'Dashboard', i: '📊' }] },
@@ -3688,7 +3838,7 @@ const ADMIN_NAV_GROUPS = [
       { k: 'eservice', n: 'ই-সেবা কেন্দ্র', i: '🌐', subs: [['all', 'সকল ই-সেবা পোর্টাল'], ['grs', 'অভিযোগ প্রতিকার (GRS)'], ['correction', 'নাম ও বয়স সংশোধন'], ['esif_eff', 'eSIF ও eFF হাব'], ['circulars', 'সরকারি সার্কুলার']] }
     ]
   },
-  { group: 'নিরাপত্তা', items: [{ k: 'users', n: 'ইউজার ও রোল', i: '👥', subs: [['accounts', 'ব্যবহারকারী'], ['roles', 'রোল ও অনুমতি'], ['provision', 'Profile → Login'], ['sessions', 'সেশন ও নিরাপত্তা']] }, { k: 'settings', n: 'সেটিংস', i: '⚙️', subs: [['leadership', 'বাণী ও ফটো সেটিংস'], ['password', 'পাসওয়ার্ড পরিবর্তন']] }, { k: 'feature_control', n: 'ফিচার কন্ট্রোল', i: '🧩', subs: [['system', 'সিস্টেম Feature ON/OFF'], ['public', 'View Site Menu ON/OFF'], ['custom', 'নতুন Feature যোগ']] }] }
+  { group: 'নিরাপত্তা', items: [{ k: 'users', n: 'ইউজার ও রোল', i: '👥', subs: [['accounts', 'ব্যবহারকারী'], ['roles', 'রোল ও অনুমতি'], ['provision', 'Profile → Login'], ['sessions', 'সেশন ও নিরাপত্তা']] }, { k: 'settings', n: 'সেটিংস', i: '⚙️', subs: [['leadership', 'বাণী ও ফটো সেটিংস'], ['hero_slider', 'হোমপেজ স্লাইডার'], ['password', 'পাসওয়ার্ড পরিবর্তন']] }, { k: 'feature_control', n: 'ফিচার কন্ট্রোল', i: '🧩', subs: [['system', 'সিস্টেম Feature ON/OFF'], ['public', 'View Site Menu ON/OFF'], ['custom', 'নতুন Feature যোগ']] }] }
 ];
 
 function Dashboard({ data }) { const d = data || {}; return <><div className="stats adminstats"><div><b>{d.students ?? '—'}</b><span>সক্রিয় শিক্ষার্থী</span></div><div><b>{d.teachers ?? '—'}</b><span>সক্রিয় শিক্ষক</span></div><div><b>{d.notices ?? '—'}</b><span>প্রকাশিত নোটিশ</span></div><div><b>{d.users ?? '—'}</b><span>সক্রিয় ব্যবহারকারী</span></div></div><div className="dash-grid"><article><h2>V118 সিস্টেম স্ট্যাটাস</h2><p>শিক্ষার্থী, শিক্ষক, attendance, result, learning, portal ও official document workflows সক্রিয় আছে।</p></article><article><h2>Pilot Ready</h2><p>লাইভ পর্যবেক্ষণ ইঞ্জিন, ডেটাবেস ফলব্যাক এবং RBAC পোর্টাল সক্রিয়।</p></article><article><h2>নিরাপত্তা</h2><p>RBAC, JWT session, password hashing, audit log ও rate limiting চালু আছে।</p></article></div></> }
@@ -8019,7 +8169,7 @@ function UsersPanel({ sub }) {
 }
 
 function SettingsPanelWrapper({ sub, setSub }) {
-  const currentSub = sub === 'password' ? 'password' : 'leadership';
+  const currentSub = sub === 'password' ? 'password' : sub === 'hero_slider' ? 'hero_slider' : 'leadership';
   return <div>
     <div className="tabs" style={{ marginBottom: '20px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
       <button
@@ -8032,6 +8182,14 @@ function SettingsPanelWrapper({ sub, setSub }) {
       </button>
       <button
         type="button"
+        className={currentSub === 'hero_slider' ? 'active' : ''}
+        onClick={() => setSub('hero_slider')}
+        style={{ padding: '10px 18px', fontSize: '15px', fontWeight: 700, borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+      >
+        <span>🎞️</span> হোমপেজ স্লাইডার (Hero Slider)
+      </button>
+      <button
+        type="button"
         className={currentSub === 'password' ? 'active' : ''}
         onClick={() => setSub('password')}
         style={{ padding: '10px 18px', fontSize: '15px', fontWeight: 700, borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
@@ -8039,8 +8197,177 @@ function SettingsPanelWrapper({ sub, setSub }) {
         <span>🔑</span> পাসওয়ার্ড পরিবর্তন (Change Password)
       </button>
     </div>
-    {currentSub === 'password' ? <ChangePassword /> : <LeadershipSettingsPanel sub={sub} />}
+    {currentSub === 'password' ? <ChangePassword /> : currentSub === 'hero_slider' ? <HeroSliderSettingsPanel /> : <LeadershipSettingsPanel sub={sub} />}
   </div>;
+}
+
+function HeroSliderSettingsPanel() {
+  const [cfg, setCfg] = useState(() => getHeroSliderConfig());
+  const [newSlide, setNewSlide] = useState({ title: '', subtitle: '', badge: '', image: '' });
+  const [msg, setMsg] = useState('');
+
+  const persist = (nextCfg, noticeText = '✓ হোমপেজ স্লাইডার সংরক্ষিত হয়েছে ও ভিউ পেজে আপডেট হয়েছে!') => {
+    setCfg(nextCfg);
+    try {
+      localStorage.setItem(HERO_SLIDES_STORAGE_KEY, JSON.stringify(nextCfg));
+      window.dispatchEvent(new Event('magra_hero_slides_changed'));
+      setMsg(noticeText);
+    } catch {
+      setMsg('⚠️ ছবির আকার বেশি বড় হওয়ায় সংরক্ষণ ব্যর্থ হয়েছে। অনুগ্রহ করে ছোট/কম্প্রেসড ছবি দিন।');
+    }
+    setTimeout(() => setMsg(''), 3500);
+  };
+
+  const handleUploadSlidePhoto = async (e, targetIndex = null) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 1280, 0.84);
+      if (targetIndex === null) {
+        setNewSlide(prev => ({ ...prev, image: dataUrl }));
+      } else {
+        const slides = cfg.slides.map((s, i) => i === targetIndex ? { ...s, image: dataUrl } : s);
+        persist({ ...cfg, slides });
+      }
+    } catch {
+      setMsg('ছবি প্রক্রিয়াকরণে সমস্যা হয়েছে।');
+    }
+  };
+
+  const addSlide = (e) => {
+    e.preventDefault();
+    if (!newSlide.image) {
+      setMsg('দয়া করে স্লাইডের একটি ছবি আপলোড করুন অথবা URL দিন।');
+      return;
+    }
+    const item = {
+      id: 'slide-' + Date.now(),
+      image: newSlide.image,
+      title: newSlide.title.trim() || 'মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়',
+      subtitle: newSlide.subtitle.trim() || 'মগড়া, কালিহাতি, টাংগাইল • প্রতিষ্ঠিত ১৯৪৬ খ্রি.',
+      badge: newSlide.badge.trim() || '📸 ক্যাম্পাস গ্যালারি'
+    };
+    persist({ ...cfg, slides: [...cfg.slides, item] }, '✓ নতুন স্লাইড যুক্ত ও সংরক্ষিত হয়েছে!');
+    setNewSlide({ title: '', subtitle: '', badge: '', image: '' });
+  };
+
+  const moveSlide = (idx, dir) => {
+    const target = idx + dir;
+    if (target < 0 || target >= cfg.slides.length) return;
+    const slides = [...cfg.slides];
+    const [picked] = slides.splice(idx, 1);
+    slides.splice(target, 0, picked);
+    persist({ ...cfg, slides });
+  };
+
+  const removeSlide = (idx) => {
+    if (cfg.slides.length <= 1) {
+      setMsg('কমপক্ষে ১টি স্লাইড রাখা আবশ্যক।');
+      return;
+    }
+    persist({ ...cfg, slides: cfg.slides.filter((_, i) => i !== idx) }, '✓ স্লাইড মুছে ফেলা হয়েছে।');
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: '18px' }}>
+      {msg && (
+        <div style={{ padding: '12px 16px', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', borderRadius: '8px', fontWeight: 700 }}>
+          {msg}
+        </div>
+      )}
+
+      <div className="form-card" style={{ maxWidth: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+          <div>
+            <h2 style={{ margin: 0, color: '#065f46' }}>🎞️ হোমপেজ স্লাইডার সেটিংস ({cfg.slides.length}টি ছবি)</h2>
+            <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>ভিউ পেজের উপরের প্রধান ব্যানারের অটো-চেঞ্জ স্লাইডার ছবি ও গতি নিয়ন্ত্রণ করুন</p>
+          </div>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
+              <input type="checkbox" checked={cfg.autoPlay !== false} onChange={e => persist({ ...cfg, autoPlay: e.target.checked })} />
+              অটো-স্লাইড চালু
+            </label>
+            <select
+              value={cfg.intervalMs || 4500}
+              onChange={e => persist({ ...cfg, intervalMs: Number(e.target.value) })}
+              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 700 }}
+            >
+              <option value={3000}>৩ সেকেন্ড পরপর</option>
+              <option value={4500}>৪.৫ সেকেন্ড পরপর</option>
+              <option value={6000}>৬ সেকেন্ড পরপর</option>
+              <option value={8000}>৮ সেকেন্ড পরপর</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => persist({ slides: DEFAULT_HERO_SLIDES.map(s => ({ ...s })), intervalMs: 4500, autoPlay: true }, '✓ ডিফল্ট ৪টি স্লাইডার ফিরিয়ে আনা হয়েছে।')}
+              style={{ padding: '7px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
+            >
+              🔄 ডিফল্ট রিসেট
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={addSlide} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px', marginBottom: '18px' }}>
+          <b style={{ display: 'block', marginBottom: '10px', color: '#0f766e' }}>➕ নতুন স্লাইডার ছবি যুক্ত করুন</b>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+            <input placeholder="শিরোনাম (যেমন: বার্ষিক ক্রীড়া উৎসব)" value={newSlide.title} onChange={e => setNewSlide(p => ({ ...p, title: e.target.value }))} />
+            <input placeholder="উপ-শিরোনাম / ক্যাপশন" value={newSlide.subtitle} onChange={e => setNewSlide(p => ({ ...p, subtitle: e.target.value }))} />
+            <input placeholder="ব্যাজ (যেমন: 📸 ক্যাম্পাস)" value={newSlide.badge} onChange={e => setNewSlide(p => ({ ...p, badge: e.target.value }))} />
+            <input placeholder="ছবির URL বা পাশে আপলোড করুন" value={newSlide.image?.startsWith('data:') ? 'আপলোডকৃত ছবি প্রস্তুত' : newSlide.image} onChange={e => { if (!e.target.value.startsWith('আপলোডকৃত')) setNewSlide(p => ({ ...p, image: e.target.value })); }} />
+          </div>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap' }}>
+            <label style={{ padding: '8px 14px', background: '#0284c7', color: '#fff', borderRadius: '6px', cursor: 'pointer', fontWeight: 700, fontSize: '13px' }}>
+              📷 কম্পিউটার থেকে ছবি আপলোড
+              <input type="file" accept="image/*" onChange={(e) => handleUploadSlidePhoto(e, null)} style={{ display: 'none' }} />
+            </label>
+            <button type="submit" className="btn" style={{ marginTop: 0, padding: '8px 18px' }}>✓ স্লাইডারে যুক্ত করুন</button>
+          </div>
+        </form>
+
+        <div style={{ display: 'grid', gap: '12px' }}>
+          {cfg.slides.map((s, idx) => (
+            <div key={s.id || idx} style={{ display: 'grid', gridTemplateColumns: '160px 1fr auto', gap: '14px', alignItems: 'center', padding: '12px', border: '1px solid #e2e8f0', borderRadius: '10px', background: '#fff' }}>
+              <img src={s.image || building} alt={s.title} style={{ width: '160px', height: '90px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+              <div style={{ display: 'grid', gap: '6px' }}>
+                <input
+                  value={s.title || ''}
+                  onChange={e => setCfg(prev => ({ ...prev, slides: prev.slides.map((x, i) => i === idx ? { ...x, title: e.target.value } : x) }))}
+                  placeholder="শিরোনাম"
+                  style={{ marginTop: 0, padding: '6px 10px', fontSize: '13.5px', fontWeight: 700 }}
+                />
+                <input
+                  value={s.subtitle || ''}
+                  onChange={e => setCfg(prev => ({ ...prev, slides: prev.slides.map((x, i) => i === idx ? { ...x, subtitle: e.target.value } : x) }))}
+                  placeholder="উপ-শিরোনাম"
+                  style={{ marginTop: 0, padding: '6px 10px', fontSize: '12.5px' }}
+                />
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input
+                    value={s.badge || ''}
+                    onChange={e => setCfg(prev => ({ ...prev, slides: prev.slides.map((x, i) => i === idx ? { ...x, badge: e.target.value } : x) }))}
+                    placeholder="ব্যাজ"
+                    style={{ marginTop: 0, padding: '4px 8px', fontSize: '12px', width: '190px' }}
+                  />
+                  <label style={{ padding: '4px 10px', background: '#eff6ff', color: '#1d4ed8', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 700, border: '1px solid #bfdbfe' }}>
+                    📷 ছবি বদলান
+                    <input type="file" accept="image/*" onChange={(e) => handleUploadSlidePhoto(e, idx)} style={{ display: 'none' }} />
+                  </label>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gap: '5px' }}>
+                <button type="button" onClick={() => persist(cfg)} style={{ padding: '5px 10px', background: '#059669', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 700 }}>💾 সেভ</button>
+                <div style={{ display: 'flex', gap: '4px' }}>
+                  <button type="button" onClick={() => moveSlide(idx, -1)} disabled={idx === 0} style={{ padding: '4px 8px', borderRadius: '5px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer' }}>⬆️</button>
+                  <button type="button" onClick={() => moveSlide(idx, 1)} disabled={idx === cfg.slides.length - 1} style={{ padding: '4px 8px', borderRadius: '5px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer' }}>⬇️</button>
+                  <button type="button" onClick={() => removeSlide(idx)} style={{ padding: '4px 8px', borderRadius: '5px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}>🗑️</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function LeadershipSettingsPanel() {
