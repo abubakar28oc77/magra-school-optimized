@@ -948,7 +948,17 @@ export async function pullAllFromCloud() {
 
           const valStr = JSON.stringify(mergedArchives);
           if (cur !== valStr) {
-            try { localStorage.setItem(r.key, valStr); } catch { }
+            try {
+              localStorage.setItem(r.key, valStr);
+            } catch {
+              try {
+                for (let i = localStorage.length - 1; i >= 0; i--) {
+                  const k = localStorage.key(i);
+                  if (k && k.startsWith('magra_db_results_')) localStorage.removeItem(k);
+                }
+                localStorage.setItem(r.key, valStr);
+              } catch { }
+            }
             updatedAny = true;
             window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: r.key } }));
             window.dispatchEvent(new CustomEvent('magra_students_updated'));
@@ -1024,11 +1034,19 @@ export async function pullAllFromCloud() {
               try {
                 localStorage.setItem(r.key, mergedStr);
               } catch {
-                const light = merged.map(s => {
-                  const { photo_url, photo, image, ...rest } = s;
-                  return rest;
-                });
-                try { localStorage.setItem(r.key, JSON.stringify(light)); } catch { }
+                try {
+                  for (let i = localStorage.length - 1; i >= 0; i--) {
+                    const k = localStorage.key(i);
+                    if (k && k.startsWith('magra_db_results_')) localStorage.removeItem(k);
+                  }
+                  localStorage.setItem(r.key, mergedStr);
+                } catch {
+                  const light = merged.map(s => {
+                    const { photo_url, photo, image, ...rest } = s;
+                    return rest;
+                  });
+                  try { localStorage.setItem(r.key, JSON.stringify(light)); } catch { }
+                }
               }
               updatedAny = true;
               window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: r.key } }));
@@ -1044,7 +1062,17 @@ export async function pullAllFromCloud() {
         if (shouldSkipPullOverwrite(r.key, pullStartedAt)) return;
         const valStr = typeof r.value === 'string' ? r.value : JSON.stringify(r.value);
         if (cur !== valStr) {
-          localStorage.setItem(r.key, valStr);
+          try {
+            localStorage.setItem(r.key, valStr);
+          } catch {
+            try {
+              for (let i = localStorage.length - 1; i >= 0; i--) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith('magra_db_results_')) localStorage.removeItem(k);
+              }
+              localStorage.setItem(r.key, valStr);
+            } catch { }
+          }
           updatedAny = true;
           window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: r.key } }));
           if (r.key === 'magra_institution_info') {

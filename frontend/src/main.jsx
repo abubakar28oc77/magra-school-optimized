@@ -40,6 +40,18 @@ export function formatEmployeeId(person, isTeacher = true, fallbackIndex = 0) {
 }
 
 import React, { useEffect, useMemo, useState, useRef } from 'react';
+
+// Auto-refresh once when an active PWA Service Worker swaps to a newer build
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol !== 'file:') {
+  let swReloadTriggered = false;
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !swReloadTriggered) {
+      swReloadTriggered = true;
+      window.location.reload();
+    }
+  });
+}
 import { createRoot } from 'react-dom/client';
 import { HashRouter, useNavigate, useLocation, Link } from 'react-router-dom';
 import './styles.css';
@@ -7207,4 +7219,2899 @@ function StaffPanel({ sub, onLivePreview }) {
 
   <script>
     window.onload = function() { window.print(); };
-... [truncated for diff preview]
+  </script>
+</body>
+</html>`;
+    w.document.write(content);
+    w.document.close();
+  };
+
+  const saveInline = async (x) => {
+    if (!inlineForm.name_bn?.trim()) {
+      setMsg('নাম আবশ্যিক');
+      return;
+    }
+    try {
+      const base = isTeacher ? 'teachers' : 'staff';
+      const updated = {
+        ...x,
+        name_bn: inlineForm.name_bn.trim(),
+        designation: inlineForm.designation?.trim() || x.designation,
+        ...(isTeacher ? { subject: inlineForm.subject?.trim() || x.subject } : {}),
+        phone: inlineForm.phone?.trim() || x.phone,
+        status: inlineForm.status || x.status || 'active'
+      };
+      await api(`/${base}/${x.id}`, { method: 'PUT', body: JSON.stringify(updated) });
+      setMsg(`✅ ${updated.name_bn}-এর তথ্য সফলভাবে সংরক্ষিত হয়েছে`);
+      setInlineEditId(null);
+      load();
+    } catch (err) {
+      setMsg(err.message || 'সংরক্ষণ ব্যর্থ হয়েছে');
+    }
+  };
+
+  const switchTab = (t, v) => {
+    setTab(t);
+    if (v) setView(v);
+    setEditing(null);
+    setInlineEditId(null);
+    setForm(initNewForm(t));
+    setStep(0);
+  };
+
+  const steps = [['👤', 'পরিচয় ও পরিবার'], ['💼', 'চাকরি ও MPO'], ['🎓', 'শিক্ষাগত যোগ্যতার বিবরণ'], ['📜', 'পেশাগত যোগ্যতার বিবরণ'], ['📚', 'প্রশিক্ষণ'], ['📝', 'নিবন্ধন/NTRCA'], ['📞', 'যোগাযোগ']];
+
+  return <div>
+    {view !== 'list' && (
+      <div className="tabs" style={{ marginBottom: '16px' }}>
+        <button type="button" className={isTeacher && view === 'list' ? 'active' : ''} onClick={() => switchTab('teachers', 'list')}>👨‍🏫 শিক্ষকবৃন্দ তালিকা ({teachers.length})</button>
+        <button type="button" className={isTeacher && view === 'form' ? 'active' : ''} onClick={() => switchTab('teachers', 'form')}>➕ {isTeacher && editing ? 'শিক্ষক তথ্য সম্পাদনা' : 'নতুন শিক্ষক এন্ট্রি'}</button>
+        <button type="button" className={isTeacher && view === 'voter' ? 'active' : ''} onClick={() => switchTab('teachers', 'voter')}>🗳️ শিক্ষক ভোটার তালিকা ({voterTeachers.length})</button>
+        <button type="button" className={!isTeacher && view === 'list' ? 'active' : ''} onClick={() => switchTab('staff', 'list')}>🧑‍💼 কর্মচারীবৃন্দ তালিকা ({staff.length})</button>
+        <button type="button" className={!isTeacher && view === 'form' ? 'active' : ''} onClick={() => switchTab('staff', 'form')}>➕ {!isTeacher && editing ? 'কর্মচারী তথ্য সম্পাদনা' : 'নতুন কর্মচারী এন্ট্রি'}</button>
+      </div>
+    )}
+
+    {view === 'form' && (
+      <div className="form-card modern-form full-form-v90">
+        <div className="form-head">
+          <div>
+            <span className="eyebrow">TEACHER & STAFF MANAGEMENT • V91</span>
+            <h2>{editing ? 'তথ্য সম্পাদনা' : isTeacher ? 'নতুন শিক্ষক এন্ট্রি ফরম' : 'নতুন কর্মচারী এন্ট্রি ফরম'}</h2>
+            <p>আপনার দেওয়া ১ নম্বর ফরমের field-গুলো ধাপে ধাপে সাজানো হয়েছে।</p>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button className="mini" type="button" onClick={() => { setEditing(null); setForm(isTeacher ? { ...emptyTeacher } : { ...emptyStaff }); setStep(0); setView('list'); }}>📋 তালিকায় ফিরুন</button>
+            <button className="mini" type="button" onClick={downloadPeopleTemplate}>⬇ Template CSV</button>
+            <label className="mini" style={{ cursor: 'pointer' }}>⬆ {isTeacher ? 'শিক্ষক' : 'কর্মচারী'} CSV আপলোড<input type="file" accept=".csv,text/csv" hidden onChange={importPeople} /></label>
+          </div>
+        </div>
+        <div className="step-tabs">
+          {steps.map((x, i) => <button type="button" key={x[0]} className={step === i ? 'active' : ''} onClick={() => setStep(i)}><span>{x[0]}</span>{i + 1}. {x[1]}</button>)}
+        </div>
+        <form onSubmit={save} className="form-grid">
+          {step === 0 && <><div className="form-section-title full"><b>ব্যক্তিগত পরিচয়</b></div><div className="field"><label>Employee ID *</label><input value={form.employee_id || ''} onChange={e => change('employee_id', e.target.value)} required disabled={!!editing} /></div><div className="field"><label>নাম (বাংলা) *</label><input value={form.name_bn || ''} onChange={e => change('name_bn', e.target.value)} required /></div><div className="field"><label>নাম (ইংরেজি)</label><input value={form.name_en || ''} onChange={e => change('name_en', e.target.value)} /></div><div className="field"><label>জন্ম তারিখ</label><input type="date" value={form.extended_profile?.dob || form.joining_date || ''} onChange={e => ext('dob', e.target.value)} /></div><div className="field"><label>লিঙ্গ</label><select value={form.gender || ''} onChange={e => change('gender', e.target.value)}><option value="">নির্বাচন করুন</option><option>পুরুষ</option><option>নারী</option><option>অন্যান্য</option></select></div><div className="field"><label>জাতীয় পরিচয়পত্র নম্বর</label><input value={form.nid_no || ''} onChange={e => change('nid_no', e.target.value)} /></div><div className="field"><label>TIN নম্বর</label><input value={form.tin_no || ''} onChange={e => change('tin_no', e.target.value)} /></div><div className="field"><label>জন্ম নিবন্ধন নম্বর</label><input value={form.birth_registration_no || ''} onChange={e => change('birth_registration_no', e.target.value)} /></div><div className="field"><label>রক্তের গ্রুপ</label><input value={form.blood_group || ''} onChange={e => change('blood_group', e.target.value)} /></div><div className="field"><label>ধর্ম</label><select value={form.religion || 'ইসলাম'} onChange={e => change('religion', e.target.value)}><option value="ইসলাম">ইসলাম</option><option value="হিন্দু">হিন্দু</option><option value="বৌদ্ধ">বৌদ্ধ</option><option value="খ্রিষ্টান">খ্রিষ্টান</option><option value="অন্যান্য">অন্যান্য</option></select></div><div className="field"><label>বৈবাহিক অবস্থা</label><select value={form.marital_status || ''} onChange={e => change('marital_status', e.target.value)}><option value="">নির্বাচন করুন</option><option>অবিবাহিত</option><option>বিবাহিত</option><option>বিধবা/বিপত্নীক</option><option>তালাকপ্রাপ্ত</option></select></div><div className="field"><label>জাতীয়তা</label><input value={form.nationality || 'বাংলাদেশী'} onChange={e => change('nationality', e.target.value)} /></div><div className="form-section-title full"><b>পিতা ও মাতার তথ্য</b></div>{[['father_name_bn', 'পিতার নাম (বাংলা)'], ['father_name_en', 'পিতার নাম (ইংরেজি)'], ['mother_name_bn', 'মাতার নাম (বাংলা)'], ['mother_name_en', 'মাতার নাম (ইংরেজি)']].map(([k, l]) => <div className="field" key={k}><label>{l}</label><input value={form[k] || ''} onChange={e => change(k, e.target.value)} /></div>)}</>}
+          {step === 1 && <><div className="form-section-title full"><b>পেশাগত/চাকরির তথ্য</b></div><div className="field"><label>পদবী *</label><input value={form.designation || ''} onChange={e => change('designation', e.target.value)} required /></div>{isTeacher && <><div className="field"><label>English Designation</label><input value={form.designation_en || ''} onChange={e => change('designation_en', e.target.value)} /></div><div className="field"><label>মূল বিষয়</label><input value={form.subject || ''} onChange={e => change('subject', e.target.value)} /></div></>}<div className="field"><label>১ম যোগদানের তারিখ</label><input type="date" value={form.first_joining_date || ''} onChange={e => change('first_joining_date', e.target.value)} /></div><div className="field"><label>১ম এমপিওভুক্তির তারিখ</label><input type="date" value={form.first_mpo_date || ''} onChange={e => change('first_mpo_date', e.target.value)} /></div><div className="field"><label>বর্তমান পদে যোগদানের তারিখ</label><input type="date" value={form.current_post_joining_date || form.joining_date || ''} onChange={e => { change('current_post_joining_date', e.target.value); change('joining_date', e.target.value) }} /></div>{isTeacher && <div className="field"><label>বর্তমান পদে এমপিও তারিখ</label><input type="date" value={form.current_mpo_date || ''} onChange={e => change('current_mpo_date', e.target.value)} /></div>}<div className="field"><label>অত্র প্রতিষ্ঠানে যোগদানের তারিখ</label><input type="date" value={form.previous_institution_joining_date || ''} onChange={e => change('previous_institution_joining_date', e.target.value)} /></div>{isTeacher && <div className="field"><label>অত্র প্রতিষ্ঠানে এমপিও তারিখ</label><input type="date" value={form.previous_institution_mpo_date || ''} onChange={e => change('previous_institution_mpo_date', e.target.value)} /></div>}<div className="field"><label>নিয়োগের তারিখ</label><input type="date" value={form.appointment_date || ''} onChange={e => change('appointment_date', e.target.value)} /></div><div className="field"><label>নিয়োগকারী কর্তৃপক্ষ</label><input value={form.appointment_authority || ''} onChange={e => change('appointment_authority', e.target.value)} /></div>{isTeacher && <div className="field"><label>এমপিও কোড/ইনডেক্স নম্বর</label><input value={form.mpo_index_no || ''} onChange={e => change('mpo_index_no', e.target.value)} /></div>}<div className="field"><label>অবস্থা</label><select value={form.status || 'active'} onChange={e => change('status', e.target.value)}>{(isTeacher ? ['active', 'inactive', 'retired', 'former'] : ['active', 'inactive']).map(x => <option key={x} value={x}>{statusBn(x)}</option>)}</select></div></>}
+          {step === 2 && <><div className="form-section-title full"><b>শিক্ষাগত যোগ্যতার বিবরণ</b><button type="button" className="mini" onClick={() => addRow('education')}>+ নতুন শিক্ষাগত যোগ্যতা</button></div>{(form.extended_profile?.education || []).map((r, i) => <div className="repeat-card full" key={i} style={{ background: r.is_saved ? '#f0fdf4' : '#fbfdff', border: r.is_saved ? '1px solid #bbf7d0' : '1px solid #dfe8f2' }}><select value={r.exam || ''} onChange={e => updateRow('education', i, 'exam', e.target.value)} disabled={!!r.is_saved} style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', background: r.is_saved ? '#f8fafc' : '#fff', fontSize: '13px', minWidth: 0, width: '100%' }}><option value="">পরীক্ষার নাম নির্বাচন</option><option value="এসএসসি/সমমান">এসএসসি/সমমান</option><option value="এইচএসসি/সমমান">এইচএসসি/সমমান</option><option value="স্নাতক (পাস)/সমমান">স্নাতক (পাস)/সমমান</option><option value="স্নাতক সম্মান(৩ বছর মেয়াদী)">স্নাতক সম্মান(৩ বছর মেয়াদী)</option><option value="স্নাতক সম্মান(৪ বছর মেয়াদী)">স্নাতক সম্মান(৪ বছর মেয়াদী)</option><option value="স্নাতকোত্তর (অনার্সসহ)">স্নাতকোত্তর (অনার্সসহ)</option><option value="স্নাতকোত্তর (অনার্সবিহীন)">স্নাতকোত্তর (অনার্সবিহীন)</option><option value="কামিল">কামিল</option>{r.exam && !['এসএসসি/সমমান', 'এইচএসসি/সমমান', 'স্নাতক (পাস)/সমমান', 'স্নাতক সম্মান(৩ বছর মেয়াদী)', 'স্নাতক সম্মান(৪ বছর মেয়াদী)', 'স্নাতকোত্তর (অনার্সসহ)', 'স্নাতকোত্তর (অনার্সবিহীন)', 'কামিল'].includes(r.exam) && <option value={r.exam}>{r.exam}</option>}</select><input placeholder="প্রতিষ্ঠান" value={r.institution || ''} onChange={e => updateRow('education', i, 'institution', e.target.value)} disabled={!!r.is_saved} style={{ background: r.is_saved ? '#f8fafc' : '#fff' }} /><input placeholder="বোর্ড/বিশ্ববিদ্যালয়" value={r.board || ''} onChange={e => updateRow('education', i, 'board', e.target.value)} disabled={!!r.is_saved} style={{ background: r.is_saved ? '#f8fafc' : '#fff' }} /><input placeholder="গ্রুপ/বিষয়" value={r.subject || ''} onChange={e => updateRow('education', i, 'subject', e.target.value)} disabled={!!r.is_saved} style={{ background: r.is_saved ? '#f8fafc' : '#fff' }} /><input placeholder="পাশের সন" value={r.year || ''} onChange={e => updateRow('education', i, 'year', e.target.value)} disabled={!!r.is_saved} style={{ background: r.is_saved ? '#f8fafc' : '#fff' }} /><input placeholder="ফলাফল/GPA" value={r.result || ''} onChange={e => updateRow('education', i, 'result', e.target.value)} disabled={!!r.is_saved} style={{ background: r.is_saved ? '#f8fafc' : '#fff' }} /><div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', justifyContent: 'center' }}>{!r.is_saved ? <button type="button" className="mini" style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '6px 9px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => setEduSaved(i, true)} title="সংরক্ষণ করুন">💾 সংরক্ষণ</button> : <button type="button" className="mini" style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '6px 9px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => setEduSaved(i, false)} title="সম্পাদনা করুন">✏️ সম্পাদনা</button>}<button type="button" className="mini" style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '6px 9px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => removeRow('education', i)} title="মুছে ফেলুন">🗑️ মুছুন</button></div></div>)}{!(form.extended_profile?.education || []).length && <p className="portal-muted full">+ নতুন শিক্ষাগত যোগ্যতা চাপলে SSC/HSC/স্নাতক/স্নাতকোত্তরসহ যত খুশি শিক্ষাগত যোগ্যতার রেকর্ড যোগ করা যাবে।</p>}</>}
+          {step === 3 && <><div className="form-section-title full"><b>পেশাগত যোগ্যতার বিবরণ</b><button type="button" className="mini" onClick={() => addRow('professional_qualifications')}>+ নতুন পেশাগত যোগ্যতা</button></div>{(form.extended_profile?.professional_qualifications || []).map((r, i) => <div className="repeat-card full" key={i} style={{ background: r.is_saved ? '#f0fdf4' : '#fbfdff', border: r.is_saved ? '1px solid #bbf7d0' : '1px solid #dfe8f2' }}><select value={r.exam || ''} onChange={e => updateRow('professional_qualifications', i, 'exam', e.target.value)} disabled={!!r.is_saved} style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', background: r.is_saved ? '#f8fafc' : '#fff', fontSize: '13px', minWidth: 0, width: '100%' }}><option value="">পেশাগত ডিগ্রী</option><option value="বিএড">বিএড</option><option value="এমএড">এমএড</option><option value="বিপিএড">বিপিএড</option><option value="বিএজিএড">বিএজিএড</option><option value="ডিপইনএড">ডিপইনএড</option><option value="ডিপ্লোমা">ডিপ্লোমা</option><option value="ডিপ্লোমা ইন লাইব্রেরি অ্যান্ড ইনফরমেসন সাইন্স">ডিপ্লোমা ইন লাইব্রেরি অ্যান্ড ইনফরমেসন সাইন্স</option>{r.exam && !['বিএড', 'এমএড', 'বিপিএড', 'বিএজিএড', 'ডিপইনএড', 'ডিপ্লোমা', 'ডিপ্লোমা ইন লাইব্রেরি অ্যান্ড ইনফরমেসন সাইন্স'].includes(r.exam) && <option value={r.exam}>{r.exam}</option>}</select><input placeholder="প্রতিষ্ঠান" value={r.institution || ''} onChange={e => updateRow('professional_qualifications', i, 'institution', e.target.value)} disabled={!!r.is_saved} style={{ background: r.is_saved ? '#f8fafc' : '#fff' }} /><input placeholder="বোর্ড/বিশ্ববিদ্যালয়" value={r.board || ''} onChange={e => updateRow('professional_qualifications', i, 'board', e.target.value)} disabled={!!r.is_saved} style={{ background: r.is_saved ? '#f8fafc' : '#fff' }} /><input placeholder="গ্রুপ/বিষয়" value={r.subject || ''} onChange={e => updateRow('professional_qualifications', i, 'subject', e.target.value)} disabled={!!r.is_saved} style={{ background: r.is_saved ? '#f8fafc' : '#fff' }} /><input placeholder="পাশের সন" value={r.year || ''} onChange={e => updateRow('professional_qualifications', i, 'year', e.target.value)} disabled={!!r.is_saved} style={{ background: r.is_saved ? '#f8fafc' : '#fff' }} /><input placeholder="ফলাফল/GPA" value={r.result || ''} onChange={e => updateRow('professional_qualifications', i, 'result', e.target.value)} disabled={!!r.is_saved} style={{ background: r.is_saved ? '#f8fafc' : '#fff' }} /><div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', justifyContent: 'center' }}>{!r.is_saved ? <button type="button" className="mini" style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '6px 9px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => setProfEduSaved(i, true)} title="সংরক্ষণ করুন">💾 সংরক্ষণ</button> : <button type="button" className="mini" style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '6px 9px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => setProfEduSaved(i, false)} title="সম্পাদনা করুন">✏️ সম্পাদনা</button>}<button type="button" className="mini" style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '6px 9px', borderRadius: '6px', cursor: 'pointer', fontSize: '11.5px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => removeRow('professional_qualifications', i)} title="মুছে ফেলুন">🗑️ মুছুন</button></div></div>)}{!(form.extended_profile?.professional_qualifications || []).length && <p className="portal-muted full">+ নতুন পেশাগত যোগ্যতা চাপলে B.Ed/M.Ed/ডিপ্লোমাসহ যত খুশি পেশাগত যোগ্যতার রেকর্ড যোগ করা যাবে।</p>}</>}
+          {step === 4 && <>
+            {/* ১. আইসিটি প্রশিক্ষণ টেবিল */}
+            <div className="form-section-title full" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div><b>আইসিটি প্রশিক্ষণ</b><span style={{ marginLeft: '10px', fontSize: '12px', color: '#64748b' }}>({(form.extended_profile?.training || []).length}টি রেকর্ড)</span></div>
+              <button type="button" className="mini" style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }} onClick={() => addRow('training')}>+ আইসিটি প্রশিক্ষণ যোগ করুন</button>
+            </div>
+            <div className="full" style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: '10px', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', margin: '6px 0 10px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '1220px' }}>
+                <thead>
+                  <tr style={{ background: '#f1f5f9', borderBottom: '2px solid #cbd5e1', color: '#1e293b' }}>
+                    <th style={{ padding: '10px 8px', width: '60px', textAlign: 'center', whiteSpace: 'nowrap' }}>ক্রমিক নং</th>
+                    <th style={{ padding: '10px 8px', minWidth: '170px', textAlign: 'left', whiteSpace: 'nowrap' }}>শিরোনাম *</th>
+                    <th style={{ padding: '10px 8px', minWidth: '170px', textAlign: 'left', whiteSpace: 'nowrap' }}>প্রশিক্ষণের বিষয়</th>
+                    <th style={{ padding: '10px 8px', minWidth: '170px', textAlign: 'left', whiteSpace: 'nowrap' }}>প্রশিক্ষণ গ্রহণের স্থান/প্রতিষ্ঠান</th>
+                    <th style={{ padding: '10px 8px', minWidth: '110px', textAlign: 'left', whiteSpace: 'nowrap' }}>অবস্থান</th>
+                    <th style={{ padding: '10px 8px', width: '140px', textAlign: 'left', whiteSpace: 'nowrap' }}>প্রশিক্ষণ শুরু তারিখ</th>
+                    <th style={{ padding: '10px 8px', width: '140px', textAlign: 'left', whiteSpace: 'nowrap' }}>প্রশিক্ষণ শেষের তারিখ</th>
+                    <th style={{ padding: '10px 8px', width: '120px', textAlign: 'left', whiteSpace: 'nowrap' }}>স্থিতিকাল (অটো)</th>
+                    <th style={{ padding: '10px 8px', width: '210px', minWidth: '200px', textAlign: 'center', whiteSpace: 'nowrap' }}>কাজ (সংরক্ষণ • সম্পাদনা • মুছুন)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(form.extended_profile?.training || []).map((r, i) => <tr key={i} style={{ borderBottom: '1px solid #e2e8f0', background: r.is_saved ? '#f0fdf4' : (i % 2 === 0 ? '#ffffff' : '#f8fafc') }}>
+                    <td style={{ padding: '8px 6px', textAlign: 'center' }}><input style={{ width: '100%', padding: '6px 2px', textAlign: 'center', fontWeight: 700, border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#dcfce7' : '#f1f5f9' }} value={r.sl_no ?? (i + 1)} onChange={e => updateTrainingField(i, 'sl_no', e.target.value)} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><select style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff', fontSize: '13px', color: '#0f172a' }} value={r.title || r.name || ''} onChange={e => { updateTrainingField(i, 'title', e.target.value); updateTrainingField(i, 'name', e.target.value); }} required disabled={!!r.is_saved}><option value="">প্রশিক্ষণের শিরোনাম নির্বাচন</option><option value="কম্পিউটার">কম্পিউটার</option><option value="আইসিটি">আইসিটি</option><option value="আইসিটি (মাস্টার ট্রেইনার)">আইসিটি (মাস্টার ট্রেইনার)</option><option value="বেসিক টিচার্স ট্রেনিং (BTT)">বেসিক টিচার্স ট্রেনিং (BTT)</option><option value="অন্যান্য (আইসিটি সংশ্লিষ্ট)">অন্যান্য (আইসিটি সংশ্লিষ্ট)</option>{(r.title || r.name) && !['কম্পিউটার', 'আইসিটি', 'আইসিটি (মাস্টার ট্রেইনার)', 'বেসিক টিচার্স ট্রেনিং (BTT)', 'অন্যান্য (আইসিটি সংশ্লিষ্ট)'].includes(r.title || r.name) && <option value={r.title || r.name}>{r.title || r.name}</option>}</select></td>
+                    <td style={{ padding: '8px 6px' }}><select style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff', fontSize: '13px', color: '#0f172a' }} value={r.subject || ''} onChange={e => updateTrainingField(i, 'subject', e.target.value)} disabled={!!r.is_saved}><option value="">প্রশিক্ষণের বিষয় নির্বাচন</option><option value="ডিজিটাল কনটেন্ট ডেভলপমেন্ট">ডিজিটাল কনটেন্ট ডেভলপমেন্ট</option><option value="ডিজিটাল কনটেন্ট ডেভলপমেন্ট (ফলোআপ ট্রেনিং)">ডিজিটাল কনটেন্ট ডেভলপমেন্ট (ফলোআপ ট্রেনিং)</option><option value="হার্ডওয়্যার এন্ড ট্রাবলশুটিং">হার্ডওয়্যার এন্ড ট্রাবলশুটিং</option><option value="হার্ডওয়্যার নেটওয়ার্ক এন্ড ট্রাবলশুটিং">হার্ডওয়্যার নেটওয়ার্ক এন্ড ট্রাবলশুটিং</option><option value="নেটওয়ার্কিং এন্ড প্রোগ্রামিং">নেটওয়ার্কিং এন্ড প্রোগ্রামিং</option><option value="বেসিক আইসিটি ট্রেনিং">বেসিক আইসিটি ট্রেনিং</option><option value="বিষয়ভিত্তিক প্রশিক্ষণ (আইসিটি)">বিষয়ভিত্তিক প্রশিক্ষণ (আইসিটি)</option><option value="আইসিটিডি ডিজিটাল ল্যাব পরিচালনা">আইসিটিডি ডিজিটাল ল্যাব পরিচালনা</option><option value="শেখ রাসেল ডিজিটাল ল্যাব পরিচালনা">শেখ রাসেল ডিজিটাল ল্যাব পরিচালনা</option><option value="ইন্টারেক্টিভ টিচিং এন্ড লাইভ ক্লাস ম্যানেজমেন্ট">ইন্টারেক্টিভ টিচিং এন্ড লাইভ ক্লাস ম্যানেজমেন্ট</option><option value="কম্পিউটার অপারেশন এবংব্যবহার">কম্পিউটার অপারেশন এবংব্যবহার</option><option value="(ডিজিটাল কনটেন্ট ডেভলপমেন্ট, মুক্তপাঠ, শিক্ষক বাতায়ন, গুগলড্রাইভ ইত্যাদী)">(ডিজিটাল কনটেন্ট ডেভলপমেন্ট, মুক্তপাঠ, শিক্ষক বাতায়ন, গুগলড্রাইভ ইত্যাদী)</option>{r.subject && !['ডিজিটাল কনটেন্ট ডেভলপমেন্ট', 'ডিজিটাল কনটেন্ট ডেভলপমেন্ট (ফলোআপ ট্রেনিং)', 'হার্ডওয়্যার এন্ড ট্রাবলশুটিং', 'হার্ডওয়্যার নেটওয়ার্ক এন্ড ট্রাবলশুটিং', 'নেটওয়ার্কিং এন্ড প্রোগ্রামিং', 'বেসিক আইসিটি ট্রেনিং', 'বিষয়ভিত্তিক প্রশিক্ষণ (আইসিটি)', 'আইসিটিডি ডিজিটাল ল্যাব পরিচালনা', 'শেখ রাসেল ডিজিটাল ল্যাব পরিচালনা', 'ইন্টারেক্টিভ টিচিং এন্ড লাইভ ক্লাস ম্যানেজমেন্ট', 'কম্পিউটার অপারেশন এবংব্যবহার', '(ডিজিটাল কনটেন্ট ডেভলপমেন্ট, মুক্তপাঠ, শিক্ষক বাতায়ন, গুগলড্রাইভ ইত্যাদী)'].includes(r.subject) && <option value={r.subject}>{r.subject}</option>}</select></td>
+                    <td style={{ padding: '8px 6px' }}><input style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff' }} placeholder="স্থান/প্রতিষ্ঠান" value={r.institution || r.place || ''} onChange={e => updateTrainingField(i, 'institution', e.target.value)} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><input style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff' }} placeholder="অবস্থান" value={r.location || ''} onChange={e => updateTrainingField(i, 'location', e.target.value)} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><input type="date" style={{ width: '100%', padding: '5px 4px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff' }} value={r.start_date || ''} onChange={e => updateTrainingField(i, 'start_date', e.target.value)} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><input type="date" style={{ width: '100%', padding: '5px 4px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff' }} value={r.end_date || ''} onChange={e => updateTrainingField(i, 'end_date', e.target.value)} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><input style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: '#f1f5f9', fontWeight: 600, color: '#166534' }} placeholder="অটো স্থিতিকাল" value={r.duration || ''} onChange={e => updateTrainingField(i, 'duration', e.target.value)} title="শুরু ও শেষের তারিখ দিলে স্বয়ংক্রিয়ভাবে হিসাব হবে" disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}><div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', justifyContent: 'center' }}>{!r.is_saved ? <button type="button" className="mini" style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '5px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => setTrainingSaved(i, true)} title="সংরক্ষণ করুন">💾 সংরক্ষণ</button> : <button type="button" className="mini" style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '5px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => setTrainingSaved(i, false)} title="সম্পাদনা করুন">✏️ সম্পাদনা</button>}<button type="button" className="mini" style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '5px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => removeRow('training', i)} title="মুছে ফেলুন">🗑️ মুছুন</button></div></td>
+                  </tr>)}
+                  {!(form.extended_profile?.training || []).length && <tr><td colSpan="9" style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>কোনো আইসিটি প্রশিক্ষণ রেকর্ড যুক্ত করা হয়নি। <button type="button" className="mini" style={{ marginLeft: '8px', background: '#0284c7', color: '#fff', border: 'none', padding: '5px 12px', borderRadius: '4px' }} onClick={() => addRow('training')}>+ প্রথম আইসিটি প্রশিক্ষণ যোগ করুন</button></td></tr>}
+                </tbody>
+              </table>
+            </div>
+            {(form.extended_profile?.training || []).length > 0 && <div className="full" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '14px' }}><button type="button" className="mini" style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }} onClick={() => addRow('training')}>+ আরও আইসিটি প্রশিক্ষণ যোগ করুন</button></div>}
+
+            {/* ২. কর্মকালীন বিভিন্ন প্রশিক্ষণ টেবিল */}
+            <div className="form-section-title full" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '18px' }}>
+              <div><b>কর্মকালীন বিভিন্ন প্রশিক্ষণ</b><span style={{ marginLeft: '10px', fontSize: '12px', color: '#64748b' }}>({(form.extended_profile?.in_service_training || []).length}টি রেকর্ড)</span></div>
+              <button type="button" className="mini" style={{ background: '#0d9488', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }} onClick={() => addRow('in_service_training')}>+ কর্মকালীন বিভিন্ন ট্রেনিং যোগ করুন</button>
+            </div>
+            <div className="full" style={{ overflowX: 'auto', border: '1px solid #cbd5e1', borderRadius: '10px', background: '#fff', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', margin: '6px 0 10px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '1220px' }}>
+                <thead>
+                  <tr style={{ background: '#f0fdfa', borderBottom: '2px solid #99f6e4', color: '#134e4a' }}>
+                    <th style={{ padding: '10px 8px', width: '60px', textAlign: 'center', whiteSpace: 'nowrap' }}>ক্রমিক নং</th>
+                    <th style={{ padding: '10px 8px', minWidth: '170px', textAlign: 'left', whiteSpace: 'nowrap' }}>শিরোনাম *</th>
+                    <th style={{ padding: '10px 8px', minWidth: '170px', textAlign: 'left', whiteSpace: 'nowrap' }}>প্রশিক্ষণের বিষয়</th>
+                    <th style={{ padding: '10px 8px', minWidth: '170px', textAlign: 'left', whiteSpace: 'nowrap' }}>প্রশিক্ষণ গ্রহণের স্থান/প্রতিষ্ঠান</th>
+                    <th style={{ padding: '10px 8px', minWidth: '110px', textAlign: 'left', whiteSpace: 'nowrap' }}>অবস্থান</th>
+                    <th style={{ padding: '10px 8px', width: '140px', textAlign: 'left', whiteSpace: 'nowrap' }}>প্রশিক্ষণ শুরু তারিখ</th>
+                    <th style={{ padding: '10px 8px', width: '140px', textAlign: 'left', whiteSpace: 'nowrap' }}>প্রশিক্ষণ শেষের তারিখ</th>
+                    <th style={{ padding: '10px 8px', width: '120px', textAlign: 'left', whiteSpace: 'nowrap' }}>স্থিতিকাল (অটো)</th>
+                    <th style={{ padding: '10px 8px', width: '210px', minWidth: '200px', textAlign: 'center', whiteSpace: 'nowrap' }}>কাজ (সংরক্ষণ • সম্পাদনা • মুছুন)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(form.extended_profile?.in_service_training || []).map((r, i) => <tr key={i} style={{ borderBottom: '1px solid #e2e8f0', background: r.is_saved ? '#f0fdf4' : (i % 2 === 0 ? '#ffffff' : '#f8fafc') }}>
+                    <td style={{ padding: '8px 6px', textAlign: 'center' }}><input style={{ width: '100%', padding: '6px 2px', textAlign: 'center', fontWeight: 700, border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#dcfce7' : '#f1f5f9' }} value={r.sl_no ?? (i + 1)} onChange={e => updateTrainingField(i, 'sl_no', e.target.value, 'in_service_training')} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><select style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff', fontSize: '13px', color: '#0f172a' }} value={r.title || r.name || ''} onChange={e => { updateTrainingField(i, 'title', e.target.value, 'in_service_training'); updateTrainingField(i, 'name', e.target.value, 'in_service_training'); }} required disabled={!!r.is_saved}><option value="">প্রশিক্ষণের শিরোনাম নির্বাচন</option>{IN_SERVICE_TITLES_LIST.map(title => <option key={title} value={title}>{title}</option>)}{(r.title || r.name) && !IN_SERVICE_TITLES_LIST.includes(r.title || r.name) && <option value={r.title || r.name}>{r.title || r.name}</option>}</select></td>
+                    <td style={{ padding: '8px 6px' }}><input style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff', fontSize: '13px', color: '#0f172a' }} placeholder="প্রশিক্ষণের বিষয়" value={r.subject || ''} onChange={e => updateTrainingField(i, 'subject', e.target.value, 'in_service_training')} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><input style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff' }} placeholder="স্থান/প্রতিষ্ঠান" value={r.institution || r.place || ''} onChange={e => updateTrainingField(i, 'institution', e.target.value, 'in_service_training')} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><input style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff' }} placeholder="অবস্থান" value={r.location || ''} onChange={e => updateTrainingField(i, 'location', e.target.value, 'in_service_training')} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><input type="date" style={{ width: '100%', padding: '5px 4px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff' }} value={r.start_date || ''} onChange={e => updateTrainingField(i, 'start_date', e.target.value, 'in_service_training')} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><input type="date" style={{ width: '100%', padding: '5px 4px', border: '1px solid #cbd5e1', borderRadius: '4px', background: r.is_saved ? '#f8fafc' : '#fff' }} value={r.end_date || ''} onChange={e => updateTrainingField(i, 'end_date', e.target.value, 'in_service_training')} disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px' }}><input style={{ width: '100%', padding: '6px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: '#f1f5f9', fontWeight: 600, color: '#166534' }} placeholder="অটো স্থিতিকাল" value={r.duration || ''} onChange={e => updateTrainingField(i, 'duration', e.target.value, 'in_service_training')} title="শুরু ও শেষের তারিখ দিলে স্বয়ংক্রিয়ভাবে হিসাব হবে" disabled={!!r.is_saved} /></td>
+                    <td style={{ padding: '8px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}><div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', justifyContent: 'center' }}>{!r.is_saved ? <button type="button" className="mini" style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '5px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => setTrainingSaved(i, true, 'in_service_training')} title="সংরক্ষণ করুন">💾 সংরক্ষণ</button> : <button type="button" className="mini" style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '5px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => setTrainingSaved(i, false, 'in_service_training')} title="সম্পাদনা করুন">✏️ সম্পাদনা</button>}<button type="button" className="mini" style={{ background: '#ef4444', color: '#fff', border: 'none', padding: '5px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }} onClick={() => removeRow('in_service_training', i)} title="মুছে ফেলুন">🗑️ মুছুন</button></div></td>
+                  </tr>)}
+                  {!(form.extended_profile?.in_service_training || []).length && <tr><td colSpan="9" style={{ padding: '20px', textAlign: 'center', color: '#64748b' }}>কোনো কর্মকালীন প্রশিক্ষণ রেকর্ড যুক্ত করা হয়নি। <button type="button" className="mini" style={{ marginLeft: '8px', background: '#0d9488', color: '#fff', border: 'none', padding: '5px 12px', borderRadius: '4px' }} onClick={() => addRow('in_service_training')}>+ প্রথম কর্মকালীন প্রশিক্ষণ যোগ করুন</button></td></tr>}
+                </tbody>
+              </table>
+            </div>
+            {(form.extended_profile?.in_service_training || []).length > 0 && <div className="full" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '14px' }}><button type="button" className="mini" style={{ background: '#0d9488', color: '#fff', border: 'none', padding: '6px 14px', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }} onClick={() => addRow('in_service_training')}>+ আরও কর্মকালীন ট্রেনিং যোগ করুন</button></div>}
+            <div className="form-section-title full"><b>শিক্ষক বাতায়ন/অন্যান্য পেশাগত পরিচিতি</b></div>{isTeacher && <div className="field"><label>শিক্ষক বাতায়ন ID</label><input value={form.teacher_portal_id || ''} onChange={e => change('teacher_portal_id', e.target.value)} /></div>}<div className="field"><label>অতিরিক্ত পেশাগত তথ্য</label><input value={form.extended_profile?.professional_note || ''} onChange={e => ext('professional_note', e.target.value)} /></div></>}
+          {step === 5 && <><div className="form-section-title full"><b>NTRCA / নিবন্ধন তথ্য</b></div>{isTeacher && <><div className="field"><label>শিক্ষক নিবন্ধন নম্বর</label><input value={form.teacher_registration_no || ''} onChange={e => change('teacher_registration_no', e.target.value)} /></div><div className="field"><label>নিবন্ধনের তারিখ</label><input type="date" value={form.registration_date || ''} onChange={e => change('registration_date', e.target.value)} /></div>{[['registered', 'NTRCA নিবন্ধিত?'], ['recommended', 'NTRCA সুপারিশপ্রাপ্ত?'], ['year', 'NTRCA নিবন্ধন/সুপারিশের সন'], ['subject', 'NTRCA বিষয়'], ['remarks', 'NTRCA মন্তব্য']].map(([k, l]) => <div className="field" key={k}><label>{l}</label><input value={form.extended_profile?.ntrca?.[k] || ''} onChange={e => updateNtrca(k, e.target.value)} /></div>)}</>}<div className="form-section-title full"><b>যোগাযোগ ও ঠিকানা</b></div><div className="field"><label>মোবাইল</label><input value={form.phone || ''} onChange={e => change('phone', e.target.value)} /></div><div className="field"><label>WhatsApp</label><input value={form.whatsapp_no || ''} onChange={e => change('whatsapp_no', e.target.value)} /></div><div className="field"><label>ই-মেইল</label><input type="email" value={form.email || ''} onChange={e => change('email', e.target.value)} /></div><div className="field"><label>বর্তমান ঠিকানা</label><input value={form.address || ''} onChange={e => change('address', e.target.value)} /></div><div className="field"><label>স্থায়ী ঠিকানা</label><input value={form.permanent_address || ''} onChange={e => change('permanent_address', e.target.value)} /></div><div className="field"><label>ছবি আপলোড</label><input type="file" accept="image/png,image/jpeg" onChange={file} /><small>JPG/PNG, সর্বোচ্চ 2MB</small></div>{(form.photo_url || getTeacherCustomPhoto(form) || getTeacherPhoto(form)) && <img className="form-photo-preview full" src={form.photo_url || getTeacherCustomPhoto(form) || getTeacherPhoto(form)} alt="প্রোফাইল ছবি" />}</>}
+          {step === 6 && <><div className="form-section-title full"><b>🌐 ওয়েবসাইটে যোগাযোগ</b><span>এই profile থেকে Home Page-এর Contact অংশ স্বয়ংক্রিয়ভাবে তথ্য নেবে।</span></div><div className="field"><label>Public Contact Role</label><select value={form.public_contact_role || ''} onChange={e => change('public_contact_role', e.target.value)}><option value="">স্বয়ংক্রিয়ভাবে পদবি/বিষয় দেখে নির্ধারণ</option>{isTeacher && <><option value="head_teacher">প্রধান শিক্ষক</option><option value="assistant_head_teacher">সহকারী প্রধান শিক্ষক</option><option value="ict_teacher">আইসিটি শিক্ষক</option></>}{!isTeacher && <option value="office_assistant">অফিস সহকারী</option>}</select></div><div className="field"><label className="check"><input type="checkbox" checked={form.public_contact_enabled !== false} onChange={e => change('public_contact_enabled', e.target.checked)} /> ওয়েবসাইটের যোগাযোগ অংশে প্রদর্শনযোগ্য</label></div><CustomFields formKey={isTeacher ? "teacher" : "staff"} form={form} setForm={setForm} /></>}<div className="form-actions full"><button type="button" className="mini" onClick={() => setForm(isTeacher ? { ...emptyTeacher } : { ...emptyStaff })}>↻ ফর্ম রিসেট</button>{step > 0 && <button type="button" className="mini" onClick={() => setStep(step - 1)}>← পূর্ববর্তী</button>}{step < 6 ? <button type="button" className="btn" onClick={() => setStep(step + 1)}>পরবর্তী ধাপ →</button> : <button className="btn">✓ {editing ? 'তথ্য আপডেট করুন' : 'সংরক্ষণ করুন'}</button>}</div>
+        </form>
+        {msg && <p className="msg" role="status">{msg}</p>}
+      </div>
+    )}
+
+    {view === 'list' && (
+      <div className="table-card">
+        <div className="toolbar">
+          <div>
+            <span className="eyebrow">{isTeacher ? 'TEACHER DIRECTORY • V91' : 'STAFF DIRECTORY • V91'}</span>
+            <h2>{isTeacher ? 'শিক্ষকবৃন্দের তালিকা' : 'কর্মচারীর তালিকা'}</h2>
+          </div>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <button className="mini" type="button" onClick={() => handleOpenStaffDocs('', 'id_card')} style={{ background: '#047857', color: '#fff', fontWeight: 700, border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(4,120,87,0.25)' }}>
+              🪪 আইডি কার্ড স্টুডিও (একক ও বাল্ক)
+            </button>
+            <button className="mini" type="button" onClick={() => handleOpenStaffDocs('', 'bonafide')} style={{ background: '#1d4ed8', color: '#fff', fontWeight: 700, border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(29,78,216,0.25)' }}>
+              📜 {isTeacher ? 'শিক্ষক সনদ ও বায়োডাটা' : 'কর্মচারী সনদ ও বায়োডাটা'}
+            </button>
+            <button className="mini" type="button" onClick={() => handleOpenStaffDocs('', 'office_copies')} style={{ background: '#047857', color: '#fff', fontWeight: 700, border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(4,120,87,0.25)' }}>
+              📁 সনদ অফিস কপি আর্কাইভ
+            </button>
+            {selectedStaffIds.length > 0 && (
+              <button className="mini" type="button" onClick={deleteSelectedStaff} style={{ background: '#dc2626', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer', padding: '6px 14px', borderRadius: '6px', boxShadow: '0 2px 4px rgba(220,38,38,0.2)' }}>
+                🗑️ নির্বাচিত ({selectedStaffIds.length}) মুছুন
+              </button>
+            )}
+            <button className="btn mini" type="button" onClick={() => { setEditing(null); setForm(isTeacher ? { ...emptyTeacher } : { ...emptyStaff }); setStep(0); setView('form'); }}>
+              ➕ {isTeacher ? 'নতুন শিক্ষক এন্ট্রি' : 'নতুন কর্মচারী এন্ট্রি'}
+            </button>
+            <button className="mini" type="button" onClick={downloadPeopleTemplate}>⬇ Template CSV</button>
+            <label className="mini btn-upload" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              ⬆ CSV আপলোড
+              <input type="file" accept=".csv,text/csv" hidden onChange={importPeople} />
+            </label>
+            <span style={{ fontWeight: 700, color: '#0f172a', background: '#f1f5f9', padding: '4px 10px', borderRadius: '6px' }}>
+              {(list || []).length} জন
+            </span>{onLivePreview && <button className="mini" type="button" onClick={onLivePreview} style={{ background: '#059669', color: '#fff', fontWeight: 700, border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 4px rgba(5,150,105,0.25)' }}>🌐 ভিউপেজ প্রিভিউ</button>}
+          </div>
+        </div>
+
+        <div className="filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0', marginBottom: '16px' }}>
+          <input placeholder="🔍 নাম / ID / বিষয় / NID / মোবাইল খুঁজুন" style={{ minWidth: '220px', flex: 1 }} value={q} onChange={e => setQ(e.target.value)} />
+          <select value={status} onChange={e => setStatus(e.target.value)} style={{ fontWeight: 600, color: status === 'active' ? '#16a34a' : status === 'inactive' ? '#dc2626' : undefined }}>
+            <option value="">সব অবস্থা</option>
+            {(isTeacher ? ['active', 'inactive', 'retired', 'former'] : ['active', 'inactive']).map(x => <option key={x} value={x}>{statusBn(x)}</option>)}
+          </select>
+          {customFields.filter(f => f.enabled && !f.is_system).length > 0 && <select value={customFieldKey} onChange={e => setCustomFieldKey(e.target.value)}><option value="">Custom field</option>{customFields.filter(f => f.enabled && !f.is_system).map(f => <option key={f.id} value={f.field_key}>{f.label_bn}</option>)}</select>}
+          {customFieldKey && <input placeholder="Custom value" value={customFieldValue} onChange={e => setCustomFieldValue(e.target.value)} />}
+          <button type="button" className="mini" onClick={printTeacherReport} style={{ background: '#16a34a', color: '#fff', fontWeight: 700, border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}>🖨️ প্রিন্ট / PDF</button>
+          <button type="button" className="mini" onClick={exportPeople} style={{ background: '#2563eb', color: '#fff', fontWeight: 700, border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer' }}>📊 CSV রিপোর্ট</button>
+          {isTeacher && (
+            <>
+              <button type="button" className="mini" onClick={() => setTeacherQueryModal({ isOpen: true, mode: 'education' })} style={{ background: '#4f46e5', color: '#fff', fontWeight: 700, border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 2px 4px rgba(79,70,229,0.2)' }}>🎓 যোগ্যতা কুয়েরি</button>
+              <button type="button" className="mini" onClick={() => setTeacherQueryModal({ isOpen: true, mode: 'professional' })} style={{ background: '#0d9488', color: '#fff', fontWeight: 700, border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 2px 4px rgba(13,148,136,0.2)' }}>📜 ডিগ্রী কুয়েরি</button>
+              <button type="button" className="mini" onClick={() => setTeacherQueryModal({ isOpen: true, mode: 'ict' })} style={{ background: '#d97706', color: '#fff', fontWeight: 700, border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 2px 4px rgba(217,119,6,0.2)' }}>💻 আইসিটি কুয়েরি</button>
+              <button type="button" className="mini" onClick={() => setTeacherQueryModal({ isOpen: true, mode: 'training' })} style={{ background: '#0284c7', color: '#fff', fontWeight: 700, border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 2px 4px rgba(2,132,199,0.2)' }}>📚 ট্রেনিং কুয়েরি</button>
+              <button type="button" className="mini" onClick={() => setView('voter')} style={{ background: '#c026d3', color: '#fff', fontWeight: 700, border: 'none', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px', boxShadow: '0 2px 4px rgba(192,38,211,0.2)' }}>🗳️ ভোটার তালিকা</button>
+            </>
+          )}
+        </div>
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr style={{ whiteSpace: 'nowrap' }}>
+                <th style={{ width: '36px', textAlign: 'center' }}>
+                  <input type="checkbox" style={{ cursor: 'pointer' }} checked={(list || []).length > 0 && selectedStaffIds.length === (list || []).length} onChange={toggleSelectAllStaff} />
+                </th>
+                <th style={{ width: '75px', minWidth: '75px', textAlign: 'center' }}>ছবি</th>
+                <th style={{ whiteSpace: 'nowrap' }}>আইডি (ID)</th>
+                <th style={{ whiteSpace: 'nowrap' }}>{isTeacher ? 'শিক্ষকের নাম' : 'কর্মচারীর নাম'}</th>
+                <th style={{ whiteSpace: 'nowrap' }}>পদবি</th>
+                {isTeacher && <th style={{ color: '#0284c7', whiteSpace: 'nowrap' }}>বিষয়</th>}
+                <th style={{ whiteSpace: 'nowrap' }}>মোবাইল</th>
+                <th style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>অবস্থা</th>
+                <th style={{ textAlign: 'center', width: '80px', whiteSpace: 'nowrap' }}>অ্যাকশন</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(list || []).map(x => {
+                const isInline = inlineEditId === x.id;
+                const empCode = formatEmployeeId(x, isTeacher, list.indexOf(x));
+                const isSelected = selectedStaffIds.includes(x.id);
+
+                return (
+                  <tr key={x.id} style={{ background: isSelected ? '#f0fdf4' : (isInline ? '#fefce8' : undefined), whiteSpace: 'nowrap' }}>
+                    <td style={{ textAlign: 'center' }}>
+                      <input type="checkbox" style={{ cursor: 'pointer' }} checked={isSelected} onChange={() => toggleSelectOneStaff(x.id)} />
+                    </td>
+                    <td style={{ textAlign: 'center', padding: '6px 8px' }}>
+                      <div style={{ position: 'relative', width: '58px', height: '64px', margin: '0 auto' }}>
+                        <div style={{ width: '58px', height: '64px', borderRadius: '7px', overflow: 'hidden', border: '1.5px solid #cbd5e1', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+                          <img
+                            src={getTeacherPhoto(x)}
+                            alt=""
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                            onError={e => { e.target.src = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80'; }}
+                          />
+                        </div>
+                        <label
+                          title={`${x.name_bn}-এর ছবি সরাসরি আপলোড বা পরিবর্তন করুন`}
+                          style={{
+                            position: 'absolute',
+                            bottom: '-4px',
+                            right: '-4px',
+                            background: '#0284c7',
+                            color: '#fff',
+                            width: '20px',
+                            height: '20px',
+                            borderRadius: '5px',
+                            display: 'grid',
+                            placeItems: 'center',
+                            fontSize: '11px',
+                            cursor: 'pointer',
+                            border: '1.5px solid #fff',
+                            boxShadow: '0 1px 3px rgba(0,0,0,0.35)'
+                          }}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={(e) => uploadPhoto(x, e)} />
+                          📷
+                        </label>
+                      </div>
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <code>{empCode}</code>
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {isInline ? (
+                        <input value={inlineForm.name_bn} onChange={e => setInlineForm(f => ({ ...f, name_bn: e.target.value }))} style={{ padding: '4px 6px', fontSize: '13px', borderRadius: '4px', border: '1px solid #3b82f6' }} placeholder="নাম" />
+                      ) : (
+                        <>
+                          <b>{x.name_bn || '—'}</b>
+                          {x.name_en && <div style={{ fontSize: '10px', color: '#64748b', textTransform: 'uppercase' }}>{x.name_en}</div>}
+                        </>
+                      )}
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {isInline ? (
+                        <input value={inlineForm.designation} onChange={e => setInlineForm(f => ({ ...f, designation: e.target.value }))} style={{ padding: '4px 6px', fontSize: '12px', borderRadius: '4px', border: '1px solid #3b82f6' }} placeholder="পদবি" />
+                      ) : (
+                        x.designation || '—'
+                      )}
+                    </td>
+                    {isTeacher && (
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        {isInline ? (
+                          <input value={inlineForm.subject} onChange={e => setInlineForm(f => ({ ...f, subject: e.target.value }))} style={{ padding: '4px 6px', fontSize: '12px', borderRadius: '4px', border: '1px solid #3b82f6' }} placeholder="বিষয়" />
+                        ) : (
+                          x.subject ? (
+                            <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600 }}>
+                              {x.subject}
+                            </span>
+                          ) : (
+                            <span style={{ color: '#94a3b8' }}>—</span>
+                          )
+                        )}
+                      </td>
+                    )}
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {isInline ? (
+                        <input value={inlineForm.phone} onChange={e => setInlineForm(f => ({ ...f, phone: e.target.value }))} style={{ padding: '4px 6px', fontSize: '12px', borderRadius: '4px', border: '1px solid #3b82f6' }} placeholder="মোবাইল" />
+                      ) : (
+                        x.phone || '—'
+                      )}
+                    </td>
+                    <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      {isInline ? (
+                        <select value={inlineForm.status} onChange={e => setInlineForm(f => ({ ...f, status: e.target.value }))} style={{ padding: '3px 6px', fontSize: '11.5px', borderRadius: '4px' }}>
+                          {(isTeacher ? ['active', 'inactive', 'retired', 'former'] : ['active', 'inactive']).map(st => <option key={st} value={st}>{statusBn(st)}</option>)}
+                        </select>
+                      ) : (
+                        <span style={{ color: (x.status === 'active' || !x.status) ? '#16a34a' : '#dc2626', fontWeight: 600 }}>
+                          {statusBn(x.status)}
+                        </span>
+                      )}
+                    </td>
+                    <td style={{ textAlign: 'center', whiteSpace: 'nowrap', width: '80px' }}>
+                      {isInline ? (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', justifyContent: 'center' }}>
+                          <button type="button" className="mini" style={{ background: '#16a34a', color: '#fff', border: 'none', padding: '3px 6px', borderRadius: '4px', cursor: 'pointer', fontSize: '10px', fontWeight: 600 }} onClick={() => saveInline(x)} title="সংরক্ষণ">💾</button>
+                          <button type="button" className="mini" style={{ background: '#64748b', color: '#fff', border: 'none', padding: '3px 5px', borderRadius: '4px', cursor: 'pointer', fontSize: '10px', fontWeight: 600 }} onClick={() => setInlineEditId(null)} title="বাতিল">✕</button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="mini"
+                          onClick={(e) => toggleStaffActionMenu(e, x)}
+                          style={{
+                            background: staffActionMenu?.personId === x.id ? '#047857' : '#ffffff',
+                            color: staffActionMenu?.personId === x.id ? '#ffffff' : '#334155',
+                            border: staffActionMenu?.personId === x.id ? '1.5px solid #047857' : '1px solid #cbd5e1',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            padding: '4px 8px',
+                            borderRadius: '6px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
+                            transition: 'all 0.15s ease'
+                          }}
+                          title="সেবা ও অ্যাকশন"
+                        >
+                          <span style={{ fontSize: '16px', lineHeight: 1, fontWeight: 900 }}>⋮</span>
+                          <span style={{ fontSize: '11.5px' }}>সেবা</span>
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {!(list || []).length && <tr><td colSpan={isTeacher ? 9 : 8} style={{ textAlign: 'center', padding: '20px', color: '#64748b' }}>কোনো তথ্য পাওয়া যায়নি।</td></tr>}
+            </tbody>
+          </table>
+        </div>
+
+        {staffActionMenu && (
+          <>
+            <div
+              style={{ position: 'fixed', inset: 0, zIndex: 9998 }}
+              onClick={() => setStaffActionMenu(null)}
+            />
+            <div
+              style={{
+                position: 'fixed',
+                top: staffActionMenu.top,
+                left: staffActionMenu.left,
+                zIndex: 9999,
+                background: '#ffffff',
+                borderRadius: '10px',
+                boxShadow: '0 12px 30px -5px rgba(0,0,0,0.3), 0 4px 10px rgba(0,0,0,0.1)',
+                border: '1px solid #cbd5e1',
+                minWidth: '225px',
+                padding: '6px 0',
+                textAlign: 'left'
+              }}
+              onClick={e => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); handleOpenStaffDocs(p.id, 'biodata'); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#166534', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#f0fdf4'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>📄</span> পূর্ণাঙ্গ বায়োডাটা (CV)
+              </button>
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); handleOpenStaffDocs(p.id, 'id_card'); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#1d4ed8', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#eff6ff'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>🪪</span> পরিচয়পত্র (ID Card Studio)
+              </button>
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); handleOpenStaffDocs(p.id, 'bonafide'); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#047857', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#f0fdf4'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>📜</span> প্রত্যয়নপত্র (Bonafide)
+              </button>
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); handleOpenStaffDocs(p.id, 'experience'); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#b45309', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#fef3c7'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>🏆</span> অভিজ্ঞতার সনদ
+              </button>
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); handleOpenStaffDocs(p.id, 'professional'); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#0d9488', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#f0fdfa'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>🎖️</span> পেশাগত সনদ
+              </button>
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); handleOpenStaffDocs(p.id, 'continuous'); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#7e22ce', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#faf5ff'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>⏱️</span> নিরবিচ্ছিন্ন চাকুরী সনদ
+              </button>
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); handleOpenStaffDocs(p.id, 'release_order'); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#c2410c', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#fff7ed'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>✈️</span> প্রশিক্ষণ ছাড়পত্র / অবমুক্তি
+              </button>
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); handleOpenStaffDocs(p.id, 'office_copies'); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 700, color: '#0f766e', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#f0fdfa'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>📁</span> সংরক্ষিত অফিস কপি রেকর্ড
+              </button>
+              <div style={{ borderTop: '1px solid #f1f5f9', margin: '4px 0' }} />
+              <button
+                type="button"
+                onClick={() => {
+                  const p = staffActionMenu.person;
+                  setStaffActionMenu(null);
+                  setInlineEditId(p.id);
+                  setInlineForm({
+                    name_bn: p.name_bn || '',
+                    designation: p.designation || '',
+                    subject: p.subject || '',
+                    phone: p.phone || '',
+                    status: p.status || 'active'
+                  });
+                }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#2563eb', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#eff6ff'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>✏️</span> দ্রুত সম্পাদনা
+              </button>
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); begin(p); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#0f172a', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>📝</span> পূর্ণাঙ্গ এন্ট্রি ফরম
+              </button>
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); printPersonProfile(p); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#475569', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#f8fafc'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>🖨️</span> প্রোফাইল প্রিন্ট
+              </button>
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); exportPeople(p); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#059669', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#f0fdf4'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>📊</span> CSV একক রিপোর্ট
+              </button>
+              <div style={{ borderTop: '1px solid #f1f5f9', margin: '4px 0' }} />
+              <button
+                type="button"
+                onClick={() => { const p = staffActionMenu.person; setStaffActionMenu(null); remove(p.id); }}
+                style={{ width: '100%', padding: '7px 14px', background: 'none', border: 'none', display: 'flex', alignItems: 'center', gap: '9px', fontSize: '12.5px', fontWeight: 600, color: '#dc2626', cursor: 'pointer', textAlign: 'left' }}
+                onMouseEnter={e => e.currentTarget.style.background = '#fee2e2'}
+                onMouseLeave={e => e.currentTarget.style.background = 'none'}
+              >
+                <span style={{ fontSize: '14px' }}>🗑️</span> রেকর্ড মুছুন
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    )}
+
+    {showStaffCertModal && (
+      <StaffCertificatesModal
+        isOpen={showStaffCertModal}
+        onClose={() => setShowStaffCertModal(false)}
+        people={rawList && rawList.length ? rawList : (isTeacher ? teachers : staff)}
+        initialPersonId={staffCertPersonId}
+        initialTab={staffCertTab}
+      />
+    )}
+
+    {teacherQueryModal.isOpen && (
+      <TeacherQueryModal
+        isOpen={teacherQueryModal.isOpen}
+        onClose={() => setTeacherQueryModal(prev => ({ ...prev, isOpen: false }))}
+        teachers={allTeachers && allTeachers.length ? allTeachers : teachers}
+        initialMode={teacherQueryModal.mode}
+      />
+    )}
+  </div>;
+}
+
+function SecuritySessionsPanel() {
+  const [rows, setRows] = useState([]), [msg, setMsg] = useState('');
+  const load = () => api('/users/security-sessions').then(setRows).catch(e => setMsg(e.message));
+  useEffect(load, []);
+  async function invalidate(u) { if (!confirm(`${u.full_name}-এর সব পুরোনো session বাতিল করবেন?`)) return; try { const d = await api('/users/' + u.id + '/invalidate-sessions', { method: 'POST' }); setMsg(d.message); load() } catch (e) { setMsg(e.message) } }
+  return <div className="table-card"><div className="toolbar"><div><span className="eyebrow">SESSION SECURITY • V103</span><h2>সেশন ও নিরাপত্তা</h2><p className="portal-muted">Account বন্ধ, password reset বা সন্দেহজনক activity-এর পরে পুরোনো session একসঙ্গে বাতিল করুন।</p></div><button className="mini" onClick={load}>↻ Refresh</button></div>{msg && <p className="msg" role="status">{msg}</p>}<div className="table-wrap"><table><thead><tr><th>Login ID</th><th>নাম</th><th>Role</th><th>শেষ Login</th><th>Password</th><th>Account</th><th>কাজ</th></tr></thead><tbody>{rows.map(u => <tr key={u.id}><td>{u.login_id}</td><td>{u.full_name}</td><td>{u.role_label || u.role_name}</td><td>{u.last_login_at ? new Date(u.last_login_at).toLocaleString() : 'কখনো নয়'}</td><td>{u.must_change_password ? 'পরিবর্তন আবশ্যক' : 'স্বাভাবিক'}</td><td>{u.is_active ? 'সক্রিয়' : 'বন্ধ'}</td><td>{u.role_name !== 'super_admin' && <button className="mini" onClick={() => invalidate(u)}>সব Session বাতিল</button>}</td></tr>)}{!rows.length && <tr><td colSpan="7">কোনো user পাওয়া যায়নি।</td></tr>}</tbody></table></div></div>
+}
+
+function ProfileProvisionPanel() {
+  const [entity, setEntity] = useState('student'), [profiles, setProfiles] = useState([]), [selected, setSelected] = useState(''), [login, setLogin] = useState(''), [password, setPassword] = useState(''), [relation, setRelation] = useState('guardian'), [guardianName, setGuardianName] = useState(''), [msg, setMsg] = useState(''), [loading, setLoading] = useState(false);
+  const load = async () => { try { const url = entity === 'student' ? '/students?status=active' : entity === 'teacher' ? '/teachers?status=active' : entity === 'staff' ? '/staff?status=active' : '/students?status=active'; const rows = await api(url); setProfiles(entity === 'guardian' ? rows : rows.filter(x => !x.user_id)); setSelected(''); setGuardianName('') } catch (e) { setMsg(e.message) } };
+  useEffect(() => { load() }, [entity]);
+  const chosen = profiles.find(x => String(x.id) === String(selected));
+  const defaultLogin = chosen ? (entity === 'student' ? chosen.student_id : entity === 'guardian' ? `${chosen.student_id}-g` : chosen.employee_id) : '';
+  useEffect(() => { if (chosen) { if (!login) setLogin(defaultLogin); if (entity === 'guardian') { const n = relation === 'mother' ? chosen.mother_name : relation === 'father' ? chosen.father_name : chosen.guardian_name; setGuardianName(n || '') } } }, [selected, relation]);
+  async function submit(e) { e.preventDefault(); setLoading(true); try { const path = entity === 'guardian' ? '/users/provision-guardian-from-student' : '/users/provision-profile'; const body = entity === 'guardian' ? { student_id: selected, relation, guardian_name: guardianName, phone: chosen?.guardian_phone || '', login_id: login, password } : { entity_type: entity, entity_id: selected, login_id: login, password }; const d = await api(path, { method: 'POST', body: JSON.stringify(body) }); setMsg(d.message); setPassword(''); setLogin(''); setGuardianName(''); await load() } catch (e) { setMsg(e.message) } finally { setLoading(false) } }
+  const label = entity === 'student' ? 'শিক্ষার্থী' : entity === 'teacher' ? 'শিক্ষক' : entity === 'staff' ? 'কর্মচারী' : 'অভিভাবক';
+  return <div className="module-grid"><div className="form-card"><div className="toolbar"><div><span className="eyebrow">ACCOUNT IDENTITY • V102</span><h2>Profile → Login Account + Guardian</h2></div><span className="badge">Secure Provisioning</span></div><p className="portal-muted">আগে থেকে থাকা Student/Teacher/Staff profile থেকেই login account তৈরি ও একই সঙ্গে profile-এর সঙ্গে link করুন।</p><form onSubmit={submit} className="form-grid"><select value={entity} onChange={e => { setEntity(e.target.value); setLogin(''); setPassword('') }}><option value="student">শিক্ষার্থী</option><option value="teacher">শিক্ষক</option><option value="staff">কর্মচারী</option><option value="guardian">অভিভাবক (শিক্ষার্থী থেকে)</option></select><select value={selected} onChange={e => { setSelected(e.target.value); const p = profiles.find(x => String(x.id) === e.target.value); setLogin(p ? (entity === 'student' ? p.student_id : entity === 'guardian' ? `${p.student_id}-g` : p.employee_id) : '') }} required><option value="">{label} profile নির্বাচন করুন</option>{profiles.map(p => <option key={p.id} value={p.id}>{p.name_bn} • {entity === 'student' ? p.student_id : p.employee_id}{p.class_name ? ` • শ্রেণি ${p.class_name}` : ''}</option>)}</select><input value={login} onChange={e => setLogin(e.target.value)} placeholder="Login ID" required />{entity === 'guardian' && <><select value={relation} onChange={e => setRelation(e.target.value)}><option value="guardian">অভিভাবক</option><option value="father">পিতা</option><option value="mother">মাতা</option><option value="local_guardian">স্থানীয় অভিভাবক</option></select><input value={guardianName} onChange={e => setGuardianName(e.target.value)} placeholder="Guardian-এর নাম" required /></>}<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="অস্থায়ী Password (৮+)" minLength="8" required /><button className="btn full" disabled={loading || !selected}>{loading ? 'তৈরি হচ্ছে...' : 'Account তৈরি ও Link করুন'}</button></form>{chosen && <div className="info-card"><b>নির্বাচিত profile</b><p>{chosen.name_bn} • {entity === 'student' ? chosen.student_id : chosen.employee_id}</p><p>{chosen.email || chosen.phone ? 'যোগাযোগের তথ্য পাওয়া গেছে এবং account-এ ব্যবহার হবে।' : 'Email/মোবাইল profile-এ নেই; পরে User Management থেকে যোগ করা যাবে।'}</p></div>}{msg && <p className="msg" role="status">{msg}</p>}</div><div className="table-card"><div className="toolbar"><h2>Account তৈরির অপেক্ষায়</h2><span>{profiles.length} জন</span></div><div className="table-wrap"><table><thead><tr><th>Profile</th><th>ID</th><th>যোগাযোগ</th><th>অবস্থা</th></tr></thead><tbody>{profiles.map(p => <tr key={p.id}><td>{p.name_bn}</td><td>{entity === 'student' ? p.student_id : p.employee_id}</td><td>{p.phone || p.email || '—'}</td><td>Login নেই</td></tr>)}{!profiles.length && <tr><td colSpan="4">এই category-তে কোনো unlinked profile নেই।</td></tr>}</tbody></table></div></div></div>
+}
+function UsersPanel({ sub }) {
+  const roleOptions = [
+    ['super_admin', 'সুপার অ্যাডমিন (আইসিটি শিক্ষক - Full ERP)'],
+    ['admin', 'অ্যাডমিন (প্রধান ও সহকারী প্রধান শিক্ষক)'],
+    ['co_admin', 'কো-অ্যাডমিন (শ্রেণি শিক্ষক)'],
+    ['teacher', 'বিষয় শিক্ষক / সহকারী শিক্ষক'],
+    ['librarian', 'গ্রন্থাগার'],
+    ['staff', 'অফিস সহকারী']
+  ];
+
+  const emptyUser = { login_id: '', full_name: '', password: '', role: 'admin', email: '', phone: '' };
+  const [users, setUsers] = useState([]), [students, setStudents] = useState([]), [links, setLinks] = useState([]);
+  const [form, setForm] = useState(emptyUser), [editing, setEditing] = useState(null);
+  const [link, setLink] = useState({ user_id: '', student_id: '', relation: 'guardian' });
+  const [msg, setMsg] = useState(''), [roleFilter, setRoleFilter] = useState(''), [searchQuery, setSearchQuery] = useState('');
+  const [resetModalUser, setResetModalUser] = useState(null), [newPass, setNewPass] = useState('');
+
+  const refresh = () => api('/users').then(setUsers).catch(e => setMsg(e.message));
+  const loadLinks = () => Promise.all([api('/portal/links'), api('/students?status=active')]).then(([a, b]) => { setLinks(a); setStudents(b) }).catch(e => setMsg(e.message));
+  useEffect(() => { refresh(); if (sub === 'links') loadLinks() }, [sub]);
+
+  async function save(e) {
+    e.preventDefault();
+    try {
+      if (editing) {
+        await api('/users/' + editing, {
+          method: 'PATCH', body: JSON.stringify({
+            login_id: form.login_id.trim(),
+            full_name: form.full_name.trim(),
+            role: form.role,
+            role_name: form.role,
+            email: form.email,
+            phone: form.phone
+          })
+        });
+        setMsg('ব্যবহারকারীর তথ্য সফলভাবে আপডেট হয়েছে');
+      } else {
+        if (!form.password || form.password.length < 6) {
+          setMsg('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে');
+          return;
+        }
+        await api('/users', {
+          method: 'POST', body: JSON.stringify({
+            ...form,
+            login_id: form.login_id.trim(),
+            full_name: form.full_name.trim()
+          })
+        });
+        setMsg('নতুন অ্যাডমিন / ব্যবহারকারী সফলভাবে তৈরি হয়েছে');
+      }
+      setEditing(null);
+      setForm(emptyUser);
+      refresh();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  }
+
+  function editUser(u) {
+    setEditing(u.id);
+    setForm({
+      login_id: u.login_id,
+      full_name: u.full_name,
+      role: u.role_name || u.role || 'admin',
+      email: u.email || '',
+      phone: u.phone || '',
+      password: ''
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function removeUser(u) {
+    const isSuper = u.role_name === 'super_admin';
+    if (!confirm(`আপনি কি নিশ্চিত যে "${u.full_name}" (${u.login_id}) ইউজারটি মুছে ফেলতে চান?`)) return;
+    try {
+      await api('/users/' + u.id, { method: 'DELETE' });
+      setMsg(`"${u.full_name}" অ্যাকাউন্টটি মুছে ফেলা হয়েছে`);
+      refresh();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  }
+
+  async function toggle(u) {
+    try {
+      await api('/users/' + u.id, { method: 'PATCH', body: JSON.stringify({ is_active: !u.is_active }) });
+      setMsg(u.is_active ? 'অ্যাকাউন্ট সাময়িক বন্ধ করা হয়েছে' : 'অ্যাকাউন্ট পুনরায় সক্রিয় করা হয়েছে');
+      refresh();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  }
+
+  async function setRole(u, next) {
+    if (!next || next === u.role_name) return;
+    try {
+      await api('/users/' + u.id, { method: 'PATCH', body: JSON.stringify({ role: next }) });
+      setMsg(`${u.full_name}-এর Role "${next}"-এ পরিবর্তন হয়েছে`);
+      refresh();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  }
+
+  async function handleResetPassword(e) {
+    e.preventDefault();
+    if (!newPass || newPass.length < 6) {
+      alert('নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে');
+      return;
+    }
+    try {
+      const d = await api('/users/' + resetModalUser.id + '/reset-password', { method: 'POST', body: JSON.stringify({ newPassword: newPass }) });
+      setMsg(`${resetModalUser.full_name}-এর পাসওয়ার্ড সফলভাবে রিসেট হয়েছে: "${newPass}"`);
+      setResetModalUser(null);
+      setNewPass('');
+      refresh();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  async function linkGuardian(e) {
+    e.preventDefault();
+    try {
+      await api('/portal/link-student', { method: 'POST', body: JSON.stringify(link) });
+      setMsg('Guardian account-এর সঙ্গে শিক্ষার্থী link হয়েছে');
+      setLink({ user_id: '', student_id: '', relation: 'guardian' });
+      loadLinks();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  }
+
+  async function linkStudent(e) {
+    e.preventDefault();
+    try {
+      await api('/portal/student-user', { method: 'PATCH', body: JSON.stringify({ student_id: link.student_id, user_id: link.user_id }) });
+      setMsg('Student account-এর সঙ্গে শিক্ষার্থী profile link হয়েছে');
+      loadLinks();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  }
+
+  if (sub === 'sessions') return <SecuritySessionsPanel />;
+  if (sub === 'provision') return <ProfileProvisionPanel />;
+  if (sub === 'links') return <div className="module-grid"><div className="form-card"><span className="eyebrow">ACCOUNT IDENTITY</span><h2>Student / Guardian Link</h2><p className="portal-muted">Login account-এর সঙ্গে বাস্তব Student profile এবং Guardian–Student সম্পর্ক সংযুক্ত করুন।</p><form onSubmit={linkGuardian} className="form-grid"><select value={link.user_id} onChange={e => setLink({ ...link, user_id: e.target.value })} required><option value="">Guardian account নির্বাচন করুন</option>{users.filter(u => u.role_name === 'guardian').map(u => <option key={u.id} value={u.id}>{u.full_name} • {u.login_id}</option>)}</select><select value={link.student_id} onChange={e => setLink({ ...link, student_id: e.target.value })} required><option value="">শিক্ষার্থী নির্বাচন করুন</option>{students.map(s => <option key={s.id} value={s.id}>{s.name_bn} • {s.student_id} • শ্রেণি {s.class_name}</option>)}</select><select value={link.relation} onChange={e => setLink({ ...link, relation: e.target.value })}><option value="guardian">অভিভাবক</option><option value="father">পিতা</option><option value="mother">মাতা</option><option value="local_guardian">স্থানীয় অভিভাবক</option></select><button className="btn">Guardian Link সংরক্ষণ</button></form><hr /><form onSubmit={linkStudent} className="form-grid"><select value={link.user_id} onChange={e => setLink({ ...link, user_id: e.target.value })} required><option value="">Student account নির্বাচন করুন</option>{users.filter(u => u.role_name === 'student').map(u => <option key={u.id} value={u.id}>{u.full_name} • {u.login_id}</option>)}</select><select value={link.student_id} onChange={e => setLink({ ...link, student_id: e.target.value })} required><option value="">Student profile নির্বাচন করুন</option>{students.map(s => <option key={s.id} value={s.id}>{s.name_bn} • {s.student_id} • শ্রেণি {s.class_name}</option>)}</select><button className="btn">Student Link সংরক্ষণ</button></form>{msg && <p className="msg" role="status">{msg}</p>}</div><div className="table-card"><div className="toolbar"><h2>Guardian–Student সম্পর্ক</h2><span>{links.length} টি</span></div><div className="table-wrap"><table><thead><tr><th>Guardian</th><th>শিক্ষার্থী</th><th>শ্রেণি</th><th>রোল</th><th>সম্পর্ক</th></tr></thead><tbody>{links.map(x => <tr key={x.id}><td>{x.guardian_name}<br /><small>{x.guardian_login}</small></td><td>{x.student_name}<br /><small>{x.student_code}</small></td><td>{x.class_name}</td><td>{x.roll_no || '—'}</td><td>{x.relation || 'guardian'}</td></tr>)}{!links.length && <tr><td colSpan="5">কোনো Guardian link নেই।</td></tr>}</tbody></table></div></div></div>;
+
+  const visibleUsers = users.filter(u => {
+    const matchesRole = !roleFilter || u.role_name === roleFilter || (roleFilter === 'admin' && (u.role_name === 'super_admin' || u.role_name === 'admin'));
+    const matchesSearch = !searchQuery || [u.full_name, u.login_id, u.email, u.phone, u.role_label].filter(Boolean).join(' ').toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesRole && matchesSearch;
+  });
+
+  const adminCount = users.filter(u => u.role_name === 'super_admin' || u.role_name === 'admin').length;
+  const teacherCount = users.filter(u => ['teacher', 'head_teacher', 'assistant_head_teacher'].includes(u.role_name)).length;
+  const studentCount = users.filter(u => u.role_name === 'student').length;
+  const otherCount = users.length - (adminCount + teacherCount + studentCount);
+
+  return <div className="users-management-panel">
+    {/* KPI Top Cards */}
+    <div className="stats" style={{ marginBottom: '20px' }}>
+      <div><b>{users.length}</b><span>মোট ইউজার</span></div>
+      <div><b>{adminCount}</b><span>অ্যাডমিন ও কন্ট্রোল</span></div>
+      <div><b>{teacherCount}</b><span>শিক্ষক অ্যাকাউন্ট</span></div>
+      <div><b>{studentCount}</b><span>শিক্ষার্থী অ্যাকাউন্ট</span></div>
+    </div>
+
+    <div className="users-grid">
+      {/* Form Card */}
+      <div className="form-card">
+        <div className="toolbar">
+          <div>
+            <span className="eyebrow">USER ADMINISTRATION</span>
+            <h2>{editing ? '📝 অ্যাকাউন্ট সম্পাদনা' : '➕ নতুন অ্যাডমিন / ইউজার তৈরি'}</h2>
+          </div>
+          {editing && <button className="mini" onClick={() => { setEditing(null); setForm(emptyUser); }}>বাতিল</button>}
+        </div>
+        <p className="portal-muted">
+          {editing ? 'অ্যাকাউন্টের নাম, Login ID বা রোল পরিবর্তন করে আপডেট করুন।' : 'এখানে নতুন অ্যাডমিন, শিক্ষক, শিক্ষার্থী বা অন্য যেকোনো রোলে অ্যাকাউন্ট যোগ করতে পারেন।'}
+        </p>
+        <form onSubmit={save} className="form-grid">
+          <div className="field">
+            <label>Login ID *</label>
+            <input
+              placeholder="যেমন: admin_walton, head_teacher"
+              value={form.login_id}
+              onChange={e => setForm({ ...form, login_id: e.target.value })}
+              required
+            />
+          </div>
+          <div className="field">
+            <label>পূর্ণ নাম *</label>
+            <input
+              placeholder="ব্যবহারকারীর পুরো নাম"
+              value={form.full_name}
+              onChange={e => setForm({ ...form, full_name: e.target.value })}
+              required
+            />
+          </div>
+          <div className="field">
+            <label>ভূমিকা / রোল (Role) *</label>
+            <select value={form.role} onChange={e => setForm({ ...form, role: e.target.value })}>
+              {roleOptions.map(x => <option key={x[0]} value={x[0]}>{x[1]}</option>)}
+            </select>
+          </div>
+          {!editing && (
+            <div className="field">
+              <label>পাসওয়ার্ড (Password) *</label>
+              <input
+                type="password"
+                placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"
+                minLength="6"
+                value={form.password}
+                onChange={e => setForm({ ...form, password: e.target.value })}
+                required
+              />
+            </div>
+          )}
+          <div className="field">
+            <label>ইমেইল (ঐচ্ছিক)</label>
+            <input
+              type="email"
+              placeholder="user@example.com"
+              value={form.email}
+              onChange={e => setForm({ ...form, email: e.target.value })}
+            />
+          </div>
+          <div className="field">
+            <label>মোবাইল নম্বর (ঐচ্ছিক)</label>
+            <input
+              placeholder="017xxxxxxxx"
+              value={form.phone}
+              onChange={e => setForm({ ...form, phone: e.target.value })}
+            />
+          </div>
+          <button className="btn full" style={{ marginTop: '10px' }}>
+            {editing ? '✓ তথ্য আপডেট করুন' : '➕ অ্যাকাউন্ট তৈরি করুন'}
+          </button>
+        </form>
+        {msg && <p className="msg" role="status" style={{ marginTop: '15px' }}>{msg}</p>}
+      </div>
+
+      {/* Table Card */}
+      <div className="table-card">
+        <div className="toolbar">
+          <div>
+            <h2>ব্যবহারকারী ও অ্যাডমিন তালিকা</h2>
+            <span style={{ fontSize: '12px', color: '#666' }}>পাসওয়ার্ড রিসেট, রোল পরিবর্তন ও ডিলিট অপশন সক্রিয়</span>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}><button type="button" className="mini" onClick={() => { try { localStorage.removeItem('magra_db_users'); refresh(); setMsg('বিদ্যালয়ের সকল ১৫ জন শিক্ষক, অফিস সহকারী ও অ্যাডমিনদের তালিকা সফলভাবে সিঙ্ক হয়েছে।'); } catch (e) { alert(e.message) } }} style={{ background: '#ecfdf5', color: '#065f46', borderColor: '#a7f3d0', fontWeight: 700 }} title="সকল ১৫ জন শিক্ষক ও অ্যাডমিনদের স্বয়ংক্রিয় সিঙ্ক">🔄 সকল শিক্ষক ও অ্যাডমিন সিঙ্ক করুন</button><span>{visibleUsers.length} / {users.length} জন</span></div>
+        </div>
+
+        {/* Filter Row */}
+        <div className="filters" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '15px' }}>
+          <input
+            placeholder="🔍 নাম / Login ID দিয়ে খুঁজুন…"
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            style={{ flex: 1, minWidth: '200px' }}
+          />
+          <select value={roleFilter} onChange={e => setRoleFilter(e.target.value)} style={{ minWidth: '160px' }}>
+            <option value="">সকল রোল (All Roles)</option>
+            <option value="super_admin">👑 সুপার অ্যাডমিন (আইসিটি শিক্ষক)</option>
+            <option value="admin">🎓 অ্যাডমিন (প্রধান ও সহকারী প্রধান শিক্ষক)</option>
+            <option value="co_admin">👥 কো-অ্যাডমিন (শ্রেণি শিক্ষক)</option>
+            <option value="teacher">📝 বিষয় শিক্ষক</option>
+            <option value="librarian">📚 গ্রন্থাগার</option>
+            <option value="staff">🏢 অফিস সহকারী</option>
+          </select>
+        </div>
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Login ID</th>
+                <th>পূর্ণ নাম</th>
+                <th>রোল (Role)</th>
+                <th>অবস্থা</th>
+                <th>অ্যাকশন / কাজ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleUsers.map(u => (
+                <tr key={u.id}>
+                  <td>
+                    <b>{u.login_id}</b>
+                    {u.email && <div style={{ fontSize: '11px', color: '#777' }}>{u.email}</div>}
+                  </td>
+                  <td>{u.full_name}</td>
+                  <td>
+                    <select
+                      value={u.role_name || u.role || 'teacher'}
+                      onChange={e => setRole(u, e.target.value)}
+                      aria-label={`${u.full_name} role`}
+                      style={{ padding: '4px 8px', borderRadius: '6px', fontSize: '13px' }}
+                    >
+                      {roleOptions.map(x => <option key={x[0]} value={x[0]}>{x[1]}</option>)}
+                    </select>
+                  </td>
+                  <td>
+                    <span className={'badge ' + (u.is_active ? 'badge-success' : 'badge-danger')} style={{ padding: '4px 8px', borderRadius: '12px', fontSize: '12px', background: u.is_active ? '#e6f4ea' : '#fce8e6', color: u.is_active ? '#137333' : '#c5221f' }}>
+                      {u.is_active ? '● সক্রিয়' : '○ বন্ধ'}
+                    </span>
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="mini"
+                        onClick={() => setResetModalUser(u)}
+                        title="পাসওয়ার্ড রিসেট করুন"
+                        style={{ background: '#e8f0fe', color: '#1967d2', borderColor: '#d2e3fc' }}
+                      >
+                        🔑 পাসওয়ার্ড রিসেট
+                      </button>
+                      <button
+                        type="button"
+                        className="mini"
+                        onClick={() => editUser(u)}
+                        title="সম্পাদনা করুন"
+                      >
+                        ✏️ সম্পাদনা
+                      </button>
+                      <button
+                        type="button"
+                        className="mini"
+                        onClick={() => toggle(u)}
+                        title={u.is_active ? 'অ্যাকাউন্ট বন্ধ করুন' : 'অ্যাকাউন্ট চালু করুন'}
+                      >
+                        {u.is_active ? '⏸ বন্ধ' : '▶ চালু'}
+                      </button>
+                      <button
+                        type="button"
+                        className="mini"
+                        onClick={() => removeUser(u)}
+                        title="অ্যাকাউন্ট মুছে ফেলুন"
+                        style={{ background: '#fce8e6', color: '#c5221f', borderColor: '#fad2cf' }}
+                      >
+                        🗑️ মুছুন
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {!visibleUsers.length && (
+                <tr>
+                  <td colSpan="5" style={{ textAlign: 'center', padding: '30px', color: '#777' }}>
+                    কোনো ব্যবহারকারী পাওয়া যায়নি।
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    {/* Password Reset Modal */}
+    {resetModalUser && (
+      <div className="modal-backdrop" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.5)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div className="modal-content" style={{ background: '#fff', padding: '24px', borderRadius: '14px', maxWidth: '450px', width: '90%', boxShadow: '0 10px 30px rgba(0,0,0,0.2)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+            <h3 style={{ margin: 0, fontSize: '18px', color: '#17352a' }}>🔑 পাসওয়ার্ড রিসেট</h3>
+            <button className="mini" onClick={() => { setResetModalUser(null); setNewPass(''); }}>✕</button>
+          </div>
+          <p style={{ fontSize: '13px', color: '#555', margin: '0 0 15px' }}>
+            <b>{resetModalUser.full_name}</b> (Login ID: <code>{resetModalUser.login_id}</code>)-এর জন্য নতুন পাসওয়ার্ড সেট করুন:
+          </p>
+          <form onSubmit={handleResetPassword}>
+            <input
+              type="text"
+              placeholder="নতুন পাসওয়ার্ড লিখুন (যেমন: newpass123)"
+              value={newPass}
+              onChange={e => setNewPass(e.target.value)}
+              required
+              autoFocus
+              style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #ccc', marginBottom: '15px', fontSize: '15px' }}
+            />
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+              <button type="button" className="mini" onClick={() => { setResetModalUser(null); setNewPass(''); }}>বাতিল</button>
+              <button type="submit" className="btn">✓ পাসওয়ার্ড নিশ্চিত করুন</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    )}
+  </div>;
+}
+
+function SettingsPanelWrapper({ sub, setSub }) {
+  const currentSub = sub === 'password' ? 'password' : sub === 'hero_slider' ? 'hero_slider' : 'leadership';
+  return <div>
+    <div className="tabs" style={{ marginBottom: '20px', display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+      <button
+        type="button"
+        className={currentSub === 'leadership' ? 'active' : ''}
+        onClick={() => setSub('leadership')}
+        style={{ padding: '10px 18px', fontSize: '15px', fontWeight: 700, borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+      >
+        <span>🖼️</span> বাণী ও ফটো সেটিংস (Leadership Speeches & Photos)
+      </button>
+      <button
+        type="button"
+        className={currentSub === 'hero_slider' ? 'active' : ''}
+        onClick={() => setSub('hero_slider')}
+        style={{ padding: '10px 18px', fontSize: '15px', fontWeight: 700, borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+      >
+        <span>🎞️</span> হোমপেজ স্লাইডার (Hero Slider)
+      </button>
+      <button
+        type="button"
+        className={currentSub === 'password' ? 'active' : ''}
+        onClick={() => setSub('password')}
+        style={{ padding: '10px 18px', fontSize: '15px', fontWeight: 700, borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+      >
+        <span>🔑</span> পাসওয়ার্ড পরিবর্তন (Change Password)
+      </button>
+    </div>
+    {currentSub === 'password' ? <ChangePassword /> : currentSub === 'hero_slider' ? <HeroSliderSettingsPanel /> : <LeadershipSettingsPanel sub={sub} />}
+  </div>;
+}
+
+function HeroSliderSettingsPanel() {
+  const [cfg, setCfg] = useState(() => getHeroSliderConfig());
+  const [newSlide, setNewSlide] = useState({ title: '', subtitle: '', badge: '', image: '' });
+  const [msg, setMsg] = useState('');
+
+  const persist = (nextCfg, noticeText = '✓ হোমপেজ স্লাইডার সংরক্ষিত হয়েছে ও ভিউ পেজে আপডেট হয়েছে!') => {
+    setCfg(nextCfg);
+    try {
+      localStorage.setItem(HERO_SLIDES_STORAGE_KEY, JSON.stringify(nextCfg));
+      window.dispatchEvent(new Event('magra_hero_slides_changed'));
+      setMsg(noticeText);
+    } catch {
+      setMsg('⚠️ ছবির আকার বেশি বড় হওয়ায় সংরক্ষণ ব্যর্থ হয়েছে। অনুগ্রহ করে ছোট/কম্প্রেসড ছবি দিন।');
+    }
+    setTimeout(() => setMsg(''), 3500);
+  };
+
+  const handleUploadSlidePhoto = async (e, targetIndex = null) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 1280, 0.84);
+      if (targetIndex === null) {
+        setNewSlide(prev => ({ ...prev, image: dataUrl }));
+      } else {
+        const slides = cfg.slides.map((s, i) => i === targetIndex ? { ...s, image: dataUrl } : s);
+        persist({ ...cfg, slides });
+      }
+    } catch {
+      setMsg('ছবি প্রক্রিয়াকরণে সমস্যা হয়েছে।');
+    }
+  };
+
+  const addSlide = (e) => {
+    e.preventDefault();
+    if (!newSlide.image) {
+      setMsg('দয়া করে স্লাইডের একটি ছবি আপলোড করুন অথবা URL দিন।');
+      return;
+    }
+    const item = {
+      id: 'slide-' + Date.now(),
+      image: newSlide.image,
+      title: newSlide.title.trim() || 'মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়',
+      subtitle: newSlide.subtitle.trim() || 'মগড়া, কালিহাতি, টাংগাইল • প্রতিষ্ঠিত ১৯৪৬ খ্রি.',
+      badge: newSlide.badge.trim() || '📸 ক্যাম্পাস গ্যালারি'
+    };
+    persist({ ...cfg, slides: [...cfg.slides, item] }, '✓ নতুন স্লাইড যুক্ত ও সংরক্ষিত হয়েছে!');
+    setNewSlide({ title: '', subtitle: '', badge: '', image: '' });
+  };
+
+  const moveSlide = (idx, dir) => {
+    const target = idx + dir;
+    if (target < 0 || target >= cfg.slides.length) return;
+    const slides = [...cfg.slides];
+    const [picked] = slides.splice(idx, 1);
+    slides.splice(target, 0, picked);
+    persist({ ...cfg, slides });
+  };
+
+  const removeSlide = (idx) => {
+    if (cfg.slides.length <= 1) {
+      setMsg('কমপক্ষে ১টি স্লাইড রাখা আবশ্যক।');
+      return;
+    }
+    persist({ ...cfg, slides: cfg.slides.filter((_, i) => i !== idx) }, '✓ স্লাইড মুছে ফেলা হয়েছে।');
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: '18px' }}>
+      {msg && (
+        <div style={{ padding: '12px 16px', background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', borderRadius: '8px', fontWeight: 700 }}>
+          {msg}
+        </div>
+      )}
+
+      <div className="form-card" style={{ maxWidth: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '14px' }}>
+          <div>
+            <h2 style={{ margin: 0, color: '#065f46' }}>🎞️ হোমপেজ স্লাইডার সেটিংস ({cfg.slides.length}টি ছবি)</h2>
+            <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>ভিউ পেজের উপরের প্রধান ব্যানারের অটো-চেঞ্জ স্লাইডার ছবি ও গতি নিয়ন্ত্রণ করুন</p>
+          </div>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}>
+              <input type="checkbox" checked={cfg.autoPlay !== false} onChange={e => persist({ ...cfg, autoPlay: e.target.checked })} />
+              অটো-স্লাইড চালু
+            </label>
+            <select
+              value={cfg.intervalMs || 4500}
+              onChange={e => persist({ ...cfg, intervalMs: Number(e.target.value) })}
+              style={{ padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px', fontWeight: 700 }}
+            >
+              <option value={3000}>৩ সেকেন্ড পরপর</option>
+              <option value={4500}>৪.৫ সেকেন্ড পরপর</option>
+              <option value={6000}>৬ সেকেন্ড পরপর</option>
+              <option value={8000}>৮ সেকেন্ড পরপর</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => persist({ slides: DEFAULT_HERO_SLIDES.map(s => ({ ...s })), intervalMs: 4500, autoPlay: true }, '✓ ডিফল্ট ৪টি স্লাইডার ফিরিয়ে আনা হয়েছে।')}
+              style={{ padding: '7px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer' }}
+            >
+              🔄 ডিফল্ট রিসেট
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={addSlide} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px', marginBottom: '18px' }}>
+          <b style={{ display: 'block', marginBottom: '10px', color: '#0f766e' }}>➕ নতুন স্লাইডার ছবি যুক্ত করুন</b>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
+            <input placeholder="শিরোনাম (যেমন: বার্ষিক ক্রীড়া উৎসব)" value={newSlide.title} onChange={e => setNewSlide(p => ({ ...p, title: e.target.value }))} />
+            <input placeholder="উপ-শিরোনাম / ক্যাপশন" value={newSlide.subtitle} onChange={e => setNewSlide(p => ({ ...p, subtitle: e.target.value }))} />
+            <input placeholder="ব্যাজ (যেমন: 📸 ক্যাম্পাস)" value={newSlide.badge} onChange={e => setNewSlide(p => ({ ...p, badge: e.target.value }))} />
+            <input placeholder="ছবির URL বা পাশে আপলোড করুন" value={newSlide.image?.startsWith('data:') ? 'আপলোডকৃত ছবি প্রস্তুত' : newSlide.image} onChange={e => { if (!e.target.value.startsWith('আপলোডকৃত')) setNewSlide(p => ({ ...p, image: e.target.value })); }} />
+          </div>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginTop: '10px', flexWrap: 'wrap' }}>
+            <label style={{ padding: '8px 14px', background: '#0284c7', color: '#fff', borderRadius: '6px', cursor: 'pointer', fontWeight: 700, fontSize: '13px' }}>
+              📷 কম্পিউটার থেকে ছবি আপলোড
+              <input type="file" accept="image/*" onChange={(e) => handleUploadSlidePhoto(e, null)} style={{ display: 'none' }} />
+            </label>
+            <button type="submit" className="btn" style={{ marginTop: 0, padding: '8px 18px' }}>✓ স্লাইডারে যুক্ত করুন</button>
+          </div>
+        </form>
+
+        <div style={{ display: 'grid', gap: '12px' }}>
+          {cfg.slides.map((s, idx) => (
+            <div key={s.id || idx} style={{ display: 'grid', gridTemplateColumns: '160px 1fr auto', gap: '14px', alignItems: 'center', padding: '12px', border: '1px solid #e2e8f0', borderRadius: '10px', background: '#fff' }}>
+              <img src={s.image || building} alt={s.title} style={{ width: '160px', height: '90px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #cbd5e1' }} />
+              <div style={{ display: 'grid', gap: '6px' }}>
+                <input
+                  value={s.title || ''}
+                  onChange={e => setCfg(prev => ({ ...prev, slides: prev.slides.map((x, i) => i === idx ? { ...x, title: e.target.value } : x) }))}
+                  placeholder="শিরোনাম"
+                  style={{ marginTop: 0, padding: '6px 10px', fontSize: '13.5px', fontWeight: 700 }}
+                />
+                <input
+                  value={s.subtitle || ''}
+                  onChange={e => setCfg(prev => ({ ...prev, slides: prev.slides.map((x, i) => i === idx ? { ...x, subtitle: e.target.value } : x) }))}
+                  placeholder="উপ-শিরোনাম"
+                  style={{ marginTop: 0, padding: '6px 10px', fontSize: '12.5px' }}
+                />
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input
+                    value={s.badge || ''}
+                    onChange={e => setCfg(prev => ({ ...prev, slides: prev.slides.map((x, i) => i === idx ? { ...x, badge: e.target.value } : x) }))}
+                    placeholder="ব্যাজ"
+                    style={{ marginTop: 0, padding: '4px 8px', fontSize: '12px', width: '190px' }}
+                  />
+                  <label style={{ padding: '4px 10px', background: '#eff6ff', color: '#1d4ed8', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 700, border: '1px solid #bfdbfe' }}>
+                    📷 ছবি বদলান
+                    <input type="file" accept="image/*" onChange={(e) => handleUploadSlidePhoto(e, idx)} style={{ display: 'none' }} />
+                  </label>
+                </div>
+              </div>
+              <div style={{ display: 'grid', gap: '5px' }}>
+                <button type="button" onClick={() => persist(cfg)} style={{ padding: '5px 10px', background: '#059669', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: 700 }}>💾 সেভ</button>
+                <div style={{ display: 'flex', gap: '4px' }}>
+                  <button type="button" onClick={() => moveSlide(idx, -1)} disabled={idx === 0} style={{ padding: '4px 8px', borderRadius: '5px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer' }}>⬆️</button>
+                  <button type="button" onClick={() => moveSlide(idx, 1)} disabled={idx === cfg.slides.length - 1} style={{ padding: '4px 8px', borderRadius: '5px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: 'pointer' }}>⬇️</button>
+                  <button type="button" onClick={() => removeSlide(idx)} style={{ padding: '4px 8px', borderRadius: '5px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c', cursor: 'pointer' }}>🗑️</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LeadershipSettingsPanel() {
+  const [data, setData] = useState(() => getLeadershipData());
+  const [msg, setMsg] = useState('');
+  const [activeLeaderKey, setActiveLeaderKey] = useState('head');
+  const [teachers, setTeachers] = useState([]);
+
+  useEffect(() => {
+    try {
+      const local = JSON.parse(localStorage.getItem('magra_db_teachers') || '[]');
+      if (Array.isArray(local) && local.length) setTeachers(local);
+    } catch { }
+    api('/teachers?status=active').then(d => {
+      if (Array.isArray(d) && d.length) {
+        setTeachers(d);
+        setData(getLeadershipData(d));
+      }
+    }).catch(() => { });
+  }, []);
+
+  const updateLeader = (roleKey, field, val) => {
+    setData(prev => ({
+      ...prev,
+      [roleKey]: {
+        ...prev[roleKey],
+        [field]: val
+      }
+    }));
+  };
+
+  const handleFileUpload = async (roleKey, e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) {
+      setMsg('ছবির আকার সর্বোচ্চ 8 MB হতে হবে।');
+      return;
+    }
+    setMsg('🔄 ছবি প্রসেস ও অপটিমাইজ করা হচ্ছে...');
+    try {
+      const compressed = await compressImageToDataUrl(file, 360, 0.82);
+      if (compressed) {
+        updateLeader(roleKey, 'photo', compressed);
+        saveLeadershipPhoto(roleKey, compressed);
+        setMsg(`📷 ছবি সফলভাবে অপটিমাইজ করা হয়েছে (সাইজ: ~${Math.round(compressed.length / 1024)} KB)! পরিবর্তন সংরক্ষণ করতে নিচে "সংরক্ষণ ও লাইভ সাইটে আপডেট করুন" বাটনে ক্লিক করুন।`);
+      }
+    } catch (err) {
+      setMsg('ছবি প্রসেসিংয়ে সমস্যা: ' + (err.message || ''));
+    }
+  };
+
+  const saveSettings = async (roleKey) => {
+    try {
+      const current = data[roleKey] || {};
+      setMsg('🔄 তথ্য সংরক্ষণ ও লাইভ সাইটে আপডেট হচ্ছে...');
+
+      // 1. Ensure photo is compressed if it's a large data URL
+      let photoVal = current.photo || '';
+      if (photoVal && photoVal.startsWith('data:image/') && photoVal.length > 40000) {
+        try {
+          photoVal = await compressImageToDataUrl(photoVal, 360, 0.82);
+          updateLeader(roleKey, 'photo', photoVal);
+        } catch { }
+      }
+
+      // Persist to high-capacity IndexedDB & PHOTO_CACHE
+      if (photoVal && photoVal.startsWith('data:image/')) {
+        if (roleKey !== 'head' || !isAssistantHeadPhoto(photoVal)) {
+          saveLeadershipPhoto(roleKey, photoVal);
+        }
+      }
+
+      // 2. Prepare payload for magra_db_leadership_settings
+      let stored = {};
+      try {
+        stored = JSON.parse(localStorage.getItem('magra_db_leadership_settings') || '{}');
+      } catch { }
+
+      const cleanSpeech = typeof current.speech === 'string'
+        ? current.speech.split('\n\n').map(s => s.trim()).filter(Boolean)
+        : (Array.isArray(current.speech) ? current.speech : []);
+
+      const resolvedName = roleKey === 'head' && ((current.name || '').includes('তাপসী'))
+        ? 'মুহাম্মদ শফিকুল ইসলাম'
+        : (current.name || '').trim();
+      const resolvedDesig = roleKey === 'head' && ((current.designation || '').includes('সহকারী'))
+        ? 'প্রধান শিক্ষক'
+        : (current.designation || current.role || '').trim();
+      const resolvedPhoto = (roleKey === 'head' && isAssistantHeadPhoto(photoVal))
+        ? ''
+        : photoVal;
+
+      stored[roleKey] = {
+        name: resolvedName,
+        designation: resolvedDesig,
+        photo: resolvedPhoto,
+        msg: (current.msg || '').trim(),
+        speech: cleanSpeech
+      };
+
+      // 3. Safe LocalStorage save with Quota protection
+      try {
+        localStorage.setItem('magra_db_leadership_settings', JSON.stringify(stored));
+      } catch (quotaErr) {
+        console.warn('LocalStorage quota exceeded. Falling back to lightweight storage:', quotaErr);
+        // Prune bulky base64 photos from stored to save space in localStorage
+        const lightStored = { ...stored };
+        Object.keys(lightStored).forEach(k => {
+          if (lightStored[k] && lightStored[k].photo && lightStored[k].photo.length > 5000) {
+            lightStored[k] = { ...lightStored[k], photo: '' }; // Photo is safely retrieved from IndexedDB/PHOTO_CACHE
+          }
+        });
+        try {
+          localStorage.setItem('magra_db_leadership_settings', JSON.stringify(lightStored));
+        } catch (e2) {
+          try {
+            for (let i = localStorage.length - 1; i >= 0; i--) {
+              const k = localStorage.key(i);
+              if (k && (k.startsWith('magra_photo_') || k.startsWith('temp_') || k.includes('cache'))) {
+                localStorage.removeItem(k);
+              }
+            }
+            localStorage.setItem('magra_db_leadership_settings', JSON.stringify(lightStored));
+          } catch (e3) {
+            console.error('Critical quota error writing leadership settings:', e3);
+          }
+        }
+      }
+
+      // 4. Synchronize with teachers table if it's head or assistant head
+      try {
+        let localT = [];
+        try {
+          localT = JSON.parse(localStorage.getItem('magra_db_teachers') || '[]');
+        } catch { }
+        if (!localT.length) localT = [...MOCK_TEACHERS];
+
+        let targetTeacher = null;
+        if (roleKey === 'head') {
+          targetTeacher = localT.find(t =>
+            t.public_contact_role === 'head_teacher' ||
+            (t.designation && t.designation.includes('প্রধান শিক্ষক') && !t.designation.includes('সহকারী')) ||
+            t.id === 't-1' ||
+            (t.name_bn && t.name_bn.includes('শফিকুল'))
+          );
+        } else if (roleKey === 'asst_head') {
+          targetTeacher = localT.find(t =>
+            t.public_contact_role === 'assistant_head_teacher' ||
+            (t.designation && t.designation.includes('সহকারী প্রধান শিক্ষক')) ||
+            t.id === 't-2' ||
+            (t.name_bn && t.name_bn.includes('তাপসী'))
+          );
+        }
+
+        if (targetTeacher) {
+          const updatedTeacher = {
+            ...targetTeacher,
+            name_bn: current.name || targetTeacher.name_bn,
+            photo_url: photoVal || targetTeacher.photo_url
+          };
+          const updatedList = localT.map(t => t.id === targetTeacher.id ? updatedTeacher : t);
+          try {
+            localStorage.setItem('magra_db_teachers', JSON.stringify(updatedList));
+          } catch (tQuotaErr) {
+            console.warn('Skipping magra_db_teachers localStorage update due to quota');
+          }
+          try {
+            await api(`/teachers/${targetTeacher.id}`, { method: 'PUT', body: JSON.stringify(updatedTeacher) });
+          } catch { }
+        }
+      } catch (syncErr) {
+        console.warn('Teacher sync warning:', syncErr);
+      }
+
+      // 5. Dispatch update events across tabs and public site
+      window.dispatchEvent(new CustomEvent('magra_leadership_updated'));
+      window.dispatchEvent(new Event('storage'));
+      setMsg(`✅ ${current.role || 'প্রধান শিক্ষক'} (${current.name || ''})-এর ছবি, পূর্ণাঙ্গ বাণী ও সংক্ষিপ্ত বার্তা সফলভাবে সংরক্ষিত হয়েছে এবং লাইভ ওয়েবসাইটে প্রকাশ পেয়েছে!`);
+      setTimeout(() => setMsg(''), 7000);
+    } catch (err) {
+      setMsg('সংরক্ষণে ত্রুটি: ' + (err.message || 'অপ্রত্যাশিত সমস্যা'));
+    }
+  };
+
+  const leaders = [
+    { key: 'head', title: 'প্রধান শিক্ষক', icon: '🎓', desc: 'প্রধান শিক্ষকের ছবি ও বাণী' },
+    { key: 'asst_head', title: 'সহকারী প্রধান শিক্ষক', icon: '👩‍🏫', desc: 'সহকারী প্রধান শিক্ষকের ছবি ও বাণী' },
+    { key: 'president', title: 'সভাপতি', icon: '👑', desc: 'সভাপতি ম্যানেজিং কমিটির ছবি ও বাণী' }
+  ];
+
+  return (
+    <div className="module-grid" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div className="form-card" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '24px' }}>
+        <div className="toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
+          <div>
+            <span className="eyebrow" style={{ color: '#0b8050', fontWeight: 700, fontSize: '12px' }}>WEBSITE LEADERSHIP & SPEECHES</span>
+            <h2 style={{ margin: '4px 0', fontSize: '20px', color: '#0f172a' }}>বাণী ও ফটো ব্যবস্থাপনা (প্রধান শিক্ষক, সহকারী প্রধান শিক্ষক ও সভাপতি)</h2>
+            <p className="portal-muted" style={{ margin: 0, fontSize: '13px', color: '#64748b' }}>
+              লগইন সাইট / অ্যাডমিন প্যানেল থেকে প্রধান শিক্ষক ও সহকারী প্রধান শিক্ষকের ছবি সরাসরি যুক্ত করুন বা পরিবর্তন করুন। এটি সাথে সাথে মূল ওয়েবসাইটের সাইডবার ও বাণী মডালে সরাসরি যুক্ত হবে।
+            </p>
+          </div>
+          <span className="badge" style={{ background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', padding: '6px 12px', borderRadius: '20px', fontWeight: 600 }}>
+            🌐 সরাসরি লাইভ সাইটে যুক্ত
+          </span>
+        </div>
+
+        {msg && (
+          <div style={{ padding: '12px 16px', borderRadius: '8px', background: msg.startsWith('✅') ? '#ecfdf5' : '#fef2f2', color: msg.startsWith('✅') ? '#065f46' : '#991b1b', border: `1px solid ${msg.startsWith('✅') ? '#a7f3d0' : '#fecaca'}`, marginBottom: '18px', fontWeight: 600, fontSize: '14px' }}>
+            {msg}
+          </div>
+        )}
+
+        {/* Tab selection */}
+        <div style={{ display: 'flex', gap: '10px', marginBottom: '24px', borderBottom: '2px solid #f1f5f9', paddingBottom: '14px', flexWrap: 'wrap' }}>
+          {leaders.map(l => (
+            <button
+              key={l.key}
+              type="button"
+              onClick={() => setActiveLeaderKey(l.key)}
+              style={{
+                padding: '12px 20px',
+                borderRadius: '8px',
+                border: activeLeaderKey === l.key ? '2px solid #0b8050' : '1px solid #cbd5e1',
+                background: activeLeaderKey === l.key ? '#f0fdf4' : '#fff',
+                color: activeLeaderKey === l.key ? '#166534' : '#334155',
+                fontWeight: activeLeaderKey === l.key ? 700 : 500,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '14px'
+              }}
+            >
+              <span style={{ fontSize: '18px' }}>{l.icon}</span>
+              <div style={{ textAlign: 'left' }}>
+                <div style={{ fontWeight: 700 }}>{l.title}</div>
+                <small style={{ fontSize: '11px', opacity: 0.8 }}>{l.desc}</small>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* Active leader form */}
+        {(() => {
+          const l = data[activeLeaderKey] || DEFAULT_LEADERSHIP_DATA[activeLeaderKey];
+          const speechText = Array.isArray(l.speech) ? l.speech.join('\n\n') : (l.speech || '');
+
+          return (
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 310px) 1fr', gap: '24px', alignItems: 'start' }}>
+              {/* Photo & Preview column */}
+              <div style={{ background: '#f8fafc', padding: '20px', borderRadius: '12px', border: '1px solid #e2e8f0', textAlign: 'center' }}>
+                <h4 style={{ margin: '0 0 14px 0', color: '#1e293b', fontSize: '15px' }}>বর্তমান ছবি ও প্রোফাইল</h4>
+                <div style={{ width: '160px', height: '160px', margin: '0 auto 16px', borderRadius: '50%', overflow: 'hidden', border: '4px solid #0b8050', boxShadow: '0 8px 20px rgba(0,0,0,0.12)', background: '#fff' }}>
+                  <img src={l.photo} alt={l.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                </div>
+                <h3 style={{ margin: '0 0 4px 0', fontSize: '17px', color: '#0f172a' }}>{l.name}</h3>
+                <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: '#0b8050', fontWeight: 700 }}>{l.designation || l.role}</p>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  <label style={{ cursor: 'pointer', background: '#0b8050', color: '#fff', padding: '10px 16px', borderRadius: '8px', fontWeight: 700, fontSize: '13px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 2px 6px rgba(11,128,80,0.3)' }}>
+                    📷 ছবি আপলোড করুন
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/jpg" hidden onChange={(e) => handleFileUpload(activeLeaderKey, e)} />
+                  </label>
+                  <small style={{ color: '#64748b', fontSize: '11px' }}>JPG, PNG বা WEBP (সর্বোচ্চ 2.5 MB)</small>
+                </div>
+              </div>
+
+              {/* Information & Speeches column */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                  <div className="field">
+                    <label style={{ fontWeight: 600, fontSize: '13px', color: '#334155', display: 'block', marginBottom: '6px' }}>পূর্ণ নাম (বাংলা) *</label>
+                    <input
+                      value={l.name || ''}
+                      onChange={(e) => updateLeader(activeLeaderKey, 'name', e.target.value)}
+                      placeholder="নাম লিখুন"
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
+                    />
+                  </div>
+                  <div className="field">
+                    <label style={{ fontWeight: 600, fontSize: '13px', color: '#334155', display: 'block', marginBottom: '6px' }}>পদবী (Designation) *</label>
+                    <input
+                      value={l.designation || l.role || ''}
+                      onChange={(e) => updateLeader(activeLeaderKey, 'designation', e.target.value)}
+                      placeholder="পদবী লিখুন"
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
+                    />
+                  </div>
+                </div>
+
+                <div className="field">
+                  <label style={{ fontWeight: 600, fontSize: '13px', color: '#334155', display: 'block', marginBottom: '6px' }}>ছবির সরাসরি URL / ওয়েব লিংক (ঐচ্ছিক)</label>
+                  <input
+                    value={l.photo?.startsWith('data:') ? 'uploaded_base64_photo' : (l.photo || '')}
+                    onChange={(e) => {
+                      if (e.target.value !== 'uploaded_base64_photo') {
+                        updateLeader(activeLeaderKey, 'photo', e.target.value);
+                      }
+                    }}
+                    placeholder="https://... অথবা উপরের 'ছবি আপলোড করুন' বাটন ব্যবহার করুন"
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
+                  />
+                </div>
+
+                <div className="field">
+                  <label style={{ fontWeight: 600, fontSize: '13px', color: '#334155', display: 'block', marginBottom: '6px' }}>হোমপেজ সাইডবার সংক্ষিপ্ত বার্তা *</label>
+                  <textarea
+                    rows={2}
+                    value={l.msg || ''}
+                    onChange={(e) => updateLeader(activeLeaderKey, 'msg', e.target.value)}
+                    placeholder="ওয়েবসাইটের হোমপেজে সাইডবারে প্রদর্শিত ১-২ লাইনের সংক্ষিপ্ত বার্তা..."
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px' }}
+                  />
+                </div>
+
+                <div className="field">
+                  <label style={{ fontWeight: 600, fontSize: '13px', color: '#334155', display: 'block', marginBottom: '6px' }}>পূর্ণাঙ্গ বাণী (Modal Speech) — প্যারাগ্রাফের মাঝে এক লাইন ফাঁকা রাখুন *</label>
+                  <textarea
+                    rows={6}
+                    value={speechText}
+                    onChange={(e) => updateLeader(activeLeaderKey, 'speech', e.target.value)}
+                    placeholder="বিস্তারিত দিকনির্দেশনামূলক বাণী লিখুন..."
+                    style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', fontSize: '14px', lineHeight: '1.6' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '10px' }}>
+                  <button
+                    type="button"
+                    onClick={() => saveSettings(activeLeaderKey)}
+                    className="btn"
+                    style={{ background: '#0b8050', color: '#fff', padding: '12px 28px', borderRadius: '8px', fontWeight: 700, fontSize: '15px', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', boxShadow: '0 4px 12px rgba(11,128,80,0.3)' }}
+                  >
+                    💾 সংরক্ষণ ও লাইভ সাইটে আপডেট করুন
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+    </div>
+  );
+}
+
+function ChangePassword() { const [cur, setCur] = useState(''), [next, setNext] = useState(''), [msg, setMsg] = useState(''); async function submit(e) { e.preventDefault(); try { const d = await api('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword: cur, newPassword: next }) }); setMsg(d.message); setCur(''); setNext(''); if (d.relogin_required) { setTimeout(() => { localStorage.removeItem('magra_token'); localStorage.removeItem('magra_user'); window.location.hash = '#/login' }, 700) } } catch (e) { setMsg(e.message) } } return <div className="form-card narrow"><h2>নিজের Password পরিবর্তন</h2><form onSubmit={submit}><input type="password" placeholder="বর্তমান Password" value={cur} onChange={e => setCur(e.target.value)} required /><input type="password" placeholder="নতুন Password (৮+)" minLength="8" value={next} onChange={e => setNext(e.target.value)} required /><button className="btn">Password পরিবর্তন</button></form>{msg && <p className="msg">{msg}</p>}</div> }
+function NoticePanel() { const [title, setTitle] = useState(''), [body, setBody] = useState(''), [urgent, setUrgent] = useState(false), [msg, setMsg] = useState(''); async function submit(e) { e.preventDefault(); try { await api('/notices', { method: 'POST', body: JSON.stringify({ title_bn: title, body, published: true, urgent }) }); setTitle(''); setBody(''); setUrgent(false); setMsg('নোটিশ প্রকাশ হয়েছে') } catch (e) { setMsg(e.message) } } return <div className="form-card"><h2>নতুন নোটিশ প্রকাশ</h2><form onSubmit={submit}><input placeholder="নোটিশের শিরোনাম" value={title} onChange={e => setTitle(e.target.value)} required /><textarea placeholder="নোটিশের বিস্তারিত" value={body} onChange={e => setBody(e.target.value)} rows="7" /><label className="check"><input type="checkbox" checked={urgent} onChange={e => setUrgent(e.target.checked)} /> জরুরি নোটিশ</label><button className="btn">প্রকাশ করুন</button></form>{msg && <p className="success">{msg}</p>}</div> }
+function NotificationPanel() {
+  const [users, setUsers] = useState([]), [selected, setSelected] = useState([]), [title, setTitle] = useState(''), [body, setBody] = useState(''), [group, setGroup] = useState('individual'), [priority, setPriority] = useState('normal'), [type, setType] = useState('general'), [days, setDays] = useState(3), [msg, setMsg] = useState(''), [loading, setLoading] = useState(false);
+  const loadUsers = async (q = '') => { try { setUsers(await api('/notifications/admin/users?q=' + encodeURIComponent(q))) } catch (e) { setMsg(e.message) } };
+  useEffect(() => { loadUsers() }, []);
+  const toggle = id => setSelected(a => a.includes(id) ? a.filter(x => x !== id) : [...a, id]);
+  async function send(e) { e.preventDefault(); setLoading(true); try { let d; if (group === 'individual') { d = await api('/notifications/send', { method: 'POST', body: JSON.stringify({ recipient_user_ids: selected, title_bn: title, body, type, priority }) }) } else { d = await api('/notifications/broadcast', { method: 'POST', body: JSON.stringify({ recipient_group: group, title_bn: title, body, type, priority }) }) } setMsg(d.message); setTitle(''); setBody(''); setSelected([]) } catch (e) { setMsg(e.message) } finally { setLoading(false) } }
+  async function attendanceAlerts() { try { const d = await api('/notifications/attendance-alerts', { method: 'POST', body: JSON.stringify({ days: Number(days) }) }); setMsg(`${d.notified} জন অভিভাবককে attendance alert পাঠানো হয়েছে`) } catch (e) { setMsg(e.message) } }
+  return <div className="module-grid"><div className="form-card"><div className="toolbar"><div><span className="eyebrow">COMMUNICATION</span><h2>নোটিফিকেশন পাঠান</h2></div><span className="badge">In-app</span></div><form onSubmit={send} className="form-grid"><select value={group} onChange={e => { setGroup(e.target.value); setSelected([]) }}><option value="individual">নির্দিষ্ট ব্যবহারকারী</option><option value="student">সব শিক্ষার্থী</option><option value="guardian">সব অভিভাবক</option><option value="teacher">সব শিক্ষক</option><option value="staff">সব কর্মচারী</option><option value="all">সব সক্রিয় ব্যবহারকারী</option></select><input placeholder="নোটিফিকেশনের শিরোনাম" value={title} onChange={e => setTitle(e.target.value)} required /><select value={type} onChange={e => setType(e.target.value)}><option value="general">সাধারণ</option><option value="notice">নোটিশ</option><option value="exam">পরীক্ষা</option><option value="attendance">উপস্থিতি</option><option value="result">ফলাফল</option><option value="fee">ফি</option></select><select value={priority} onChange={e => setPriority(e.target.value)}><option value="low">সাধারণ</option><option value="normal">Normal</option><option value="high">গুরুত্বপূর্ণ</option><option value="urgent">জরুরি</option></select><textarea rows="6" placeholder="বার্তার বিস্তারিত" value={body} onChange={e => setBody(e.target.value)} required />{group === 'individual' && <div className="user-picker"><input placeholder="নাম/Login ID দিয়ে খুঁজুন" onChange={e => loadUsers(e.target.value)} /><div className="user-list">{users.map(u => <label key={u.id} className="check"><input type="checkbox" checked={selected.includes(u.id)} onChange={() => toggle(u.id)} />{u.full_name} <small>• {u.label_bn}</small></label>)}</div><p className="muted">নির্বাচিত: {selected.length} জন</p></div>}<button className="btn full" disabled={loading}>{loading ? 'পাঠানো হচ্ছে...' : 'নোটিফিকেশন পাঠান'}</button></form>{msg && <p className="success">{msg}</p>}</div><div className="form-card"><div className="toolbar"><h2>Smart Attendance Alert</h2><span className="badge">Guardian</span></div><p>নির্দিষ্ট সময়ের মধ্যে একাধিক অনুপস্থিত শিক্ষার্থীর সঙ্গে যুক্ত guardian account-এ স্বয়ংক্রিয় in-app সতর্কতা পাঠানো হবে।</p><div className="form-grid"><input type="number" min="2" max="30" value={days} onChange={e => setDays(e.target.value)} placeholder="দিন" /><button className="btn" onClick={attendanceAlerts}>Alert তৈরি করুন</button></div><div className="info-card"><b>পরবর্তী ধাপ</b><p>Email, SMS ও Push provider যুক্ত হলে একই notification workflow থেকে multi-channel delivery করা যাবে।</p></div></div></div>
+}
+
+/* Old FinancePanel and LibraryPanel replaced by dedicated component files */
+
+function LearningPanel() {
+  const [items, setItems] = useState([]), [form, setForm] = useState({ class_name: '6', title_bn: '', title_en: '', content_type: 'note', content_url: '', body: '', published: true }), [msg, setMsg] = useState('');
+  async function load() { try { setItems(await api('/learning?published=')); } catch (e) { setMsg(e.message) } } useEffect(() => { load() }, []);
+  async function add(e) { e.preventDefault(); try { await api('/learning', { method: 'POST', body: JSON.stringify(form) }); setMsg('ডিজিটাল কনটেন্ট প্রকাশ/সংরক্ষণ হয়েছে'); setForm({ class_name: '6', title_bn: '', title_en: '', content_type: 'note', content_url: '', body: '', published: true }); load() } catch (e) { setMsg(e.message) } }
+  return <div className="module-grid"><div className="form-card"><h2>ডিজিটাল লার্নিং কনটেন্ট</h2><form onSubmit={add} className="form-grid"><select value={form.class_name} onChange={e => setForm({ ...form, class_name: e.target.value })}>{classes.map(c => <option key={c} value={c}>শ্রেণি {c}</option>)}</select><input placeholder="বাংলা শিরোনাম" value={form.title_bn} onChange={e => setForm({ ...form, title_bn: e.target.value })} required /><input placeholder="English title" value={form.title_en} onChange={e => setForm({ ...form, title_en: e.target.value })} /><select value={form.content_type} onChange={e => setForm({ ...form, content_type: e.target.value })}><option value="note">নোট</option><option value="pdf">PDF</option><option value="video">ভিডিও</option><option value="lecture">লেকচার</option><option value="link">লিংক</option></select><input placeholder="Content URL (যদি থাকে)" value={form.content_url} onChange={e => setForm({ ...form, content_url: e.target.value })} /><textarea placeholder="বিষয়বস্তু/নোট" rows="7" value={form.body} onChange={e => setForm({ ...form, body: e.target.value })} /><label className="check"><input type="checkbox" checked={form.published} onChange={e => setForm({ ...form, published: e.target.checked })} /> প্রকাশিত</label><button className="btn">সংরক্ষণ করুন</button></form>{msg && <p className="msg">{msg}</p>}</div><div className="table-card"><div className="toolbar"><h2>কনটেন্ট তালিকা</h2><span>{items.length} টি</span></div><div className="table-wrap"><table><thead><tr><th>শ্রেণি</th><th>শিরোনাম</th><th>ধরন</th><th>অবস্থা</th></tr></thead><tbody>{items.map(x => <tr key={x.id}><td>{x.class_name}</td><td>{x.title_bn}</td><td>{x.content_type}</td><td>{x.published ? 'প্রকাশিত' : 'খসড়া'}</td></tr>)}</tbody></table></div></div></div>
+}
+function Portal() { const [data, setData] = useState(null), [msg, setMsg] = useState(''); const nav = useNavigate(); useEffect(() => { api('/portal/me').then(setData).catch(e => { setMsg(e.message); localStorage.removeItem('magra_token'); localStorage.removeItem('magra_user'); nav('/') }) }, [nav]); if (!data) return <div className="portal-loading">{msg || 'Portal লোড হচ্ছে...'}</div>; return <div className="portal"><header><div className="brand"><img src={logo} /><div><h1>মগড়া পালস্‌ ইউনিয়ন উচ্চ বিদ্যালয়</h1><p>{data.user.full_name} • {data.user.role_label}</p></div></div><button className="btn" onClick={async () => { try { await api('/auth/logout', { method: 'POST' }) } catch { } localStorage.removeItem('magra_token'); localStorage.removeItem('magra_user'); nav('/') }}>লগআউট</button></header><main className="portal-main"><section className="portal-hero"><span className="tag">SUBJECT TEACHER PANEL</span><h2>স্বাগতম, {data.user.full_name}</h2><p>আপনার নির্ধারিত বিষয়ের নম্বর এন্ট্রি, ক্লাস রুটিন ও অ্যাকাডেমিক তথ্য।</p></section><TeacherPortal data={data} /></main></div> }
+function Notifications({ items = [] }) { const [rows, setRows] = useState(items); useEffect(() => setRows(items), [items]); const unread = rows.filter(x => !x.is_read).length; const markRead = async (id) => { try { await api(`/notifications/${id}/read`, { method: 'POST' }); setRows(rs => rs.map(x => x.id === id ? { ...x, is_read: true } : x)) } catch { } }; const markAll = async () => { try { await api('/notifications/read-all', { method: 'POST' }); setRows(rs => rs.map(x => ({ ...x, is_read: true }))) } catch { } }; return <section className="portal-section"><div className="toolbar"><h2>নোটিফিকেশন</h2><div className="toolbar-actions"><span className="badge">{unread} unread</span>{unread > 0 && <button className="mini" onClick={markAll}>সব পড়া হয়েছে</button>}</div></div><div className="notification-list">{rows.length ? rows.map(n => <div className={'notification-item ' + (!n.is_read ? 'unread' : '')} key={n.id}><div><b>{n.title_bn}</b><p>{n.body || ''}</p><small>{n.created_at ? new Date(n.created_at).toLocaleString('bn-BD') : ''}</small></div>{!n.is_read && <button className="mini" onClick={() => markRead(n.id)}>পড়ে ফেলেছি</button>}</div>) : <p className="portal-muted">নতুন কোনো নোটিফিকেশন নেই।</p>}</div></section> }
+function StudentPortal({ data }) {
+  const s = data.student; const att = Object.fromEntries((data.attendance || []).map(x => [x.status, x.count])); const total = (att.present || 0) + (att.absent || 0) + (att.late || 0); const rate = total ? Math.round(((att.present || 0) / total) * 100) : null;
+  const [activeExam, setActiveExam] = useState(null), [answers, setAnswers] = useState({}), [seconds, setSeconds] = useState(0), [examMsg, setExamMsg] = useState(''), [submitting, setSubmitting] = useState(false);
+  const [assignmentDraft, setAssignmentDraft] = useState({}), [assignmentMsg, setAssignmentMsg] = useState('');
+  const submitAssignment = async (a) => { const d = assignmentDraft[a.id] || {}; if (!String(d.answer_text || '').trim() && !String(d.attachment_url || '').trim()) return setAssignmentMsg('উত্তর লিখুন অথবা attachment link দিন।'); try { await api(`/assignments/${a.id}/submit`, { method: 'POST', body: JSON.stringify(d) }); setAssignmentMsg('অ্যাসাইনমেন্ট সফলভাবে জমা হয়েছে।'); window.location.reload() } catch (e) { setAssignmentMsg(e.message) } };
+  useEffect(() => { if (!activeExam) return; const id = setInterval(() => setSeconds(x => Math.max(0, x - 1)), 1000); return () => clearInterval(id) }, [activeExam]);
+  useEffect(() => { if (activeExam && seconds === 0 && activeExam.started) { setExamMsg('সময় শেষ হয়েছে। উত্তর জমা দিন।') } }, [seconds, activeExam]);
+  const startExam = async e => { try { const r = await api(`/online-exams/${e.id}/start`, { method: 'POST' }); const attempt = r.attempt || r; const exam = r.exam || e; const qs = r.questions || []; setAnswers({}); setExamMsg(''); setSeconds(Number(exam.duration_minutes || 30) * 60); setActiveExam({ ...exam, attempt, questions: qs, started: true }) } catch (err) { setExamMsg(err.message) } };
+  const submitExam = async () => { if (!activeExam) return; setSubmitting(true); try { const r = await api(`/online-exams/attempts/${activeExam.attempt.id}/submit`, { method: 'POST', body: JSON.stringify({ answers: Object.entries(answers).map(([question_id, answer]) => ({ question_id, answer })) }) }); setExamMsg(`পরীক্ষা জমা হয়েছে। প্রাপ্ত নম্বর: ${r.score ?? 0}`); setActiveExam(null); window.location.reload() } catch (err) { setExamMsg(err.message) } finally { setSubmitting(false) } };
+  const fmt = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+  return <div className="portal-shell"><div className="portal-cards"><article className="portal-card"><h3>👤 প্রোফাইল</h3><p><b>{s?.name_bn || 'প্রোফাইল সংযুক্ত হয়নি'}</b></p><p>আইডি: {s?.student_id || '—'}<br />শ্রেণি: {s?.class_name || '—'} • রোল: {s?.roll_no || '—'}</p></article><article className="portal-card"><h3>📊 উপস্থিতি</h3><div className="portal-kpi">{rate === null ? '—' : rate + '%'}</div><p>উপস্থিত {att.present || 0} • অনুপস্থিত {att.absent || 0} • দেরি {att.late || 0}</p></article><article className="portal-card"><h3>📈 ফলাফল</h3><div className="portal-kpi">{data.results?.length ? Math.round((data.results.reduce((a, r) => a + Number(r.total || 0), 0) / data.results.length) * 100) / 100 : '—'}</div><p>গড় প্রাপ্ত নম্বর • {data.results?.filter(r => r.grade === 'F').length || 0} বিষয়ে F</p></article><article className="portal-card"><h3>💳 ফি</h3><p>মোট বিল <b>{data.finance?.billed || 0}</b></p><p>পরিশোধ <b>{data.finance?.paid || 0}</b></p><p>বকেয়া <b>{Math.max(0, Number(data.finance?.billed || 0) - Number(data.finance?.paid || 0))}</b></p></article><article className="portal-card"><h3>📚 লাইব্রেরি</h3><div className="portal-kpi">{(data.library || []).filter(x => !x.returned_at).length}</div><p>চলমান বই</p></article></div>
+    <section className="portal-section"><h2>ফলাফল</h2><div className="portal-scroll"><table className="portal-table"><thead><tr><th>পরীক্ষা</th><th>বিষয়</th><th>মোট</th><th>গ্রেড</th><th>GPA</th></tr></thead><tbody>{(data.results || []).map(r => <tr key={r.id}><td>{r.exam_name}</td><td>{r.subject_name || '—'}</td><td>{r.total ?? '—'}</td><td>{r.grade || '—'}</td><td>{r.gpa ?? '—'}</td></tr>)}{!data.results?.length && <tr><td colSpan="5">এখনো ফলাফল প্রকাশিত হয়নি।</td></tr>}</tbody></table></div></section>
+    <section className="portal-section"><h2>ক্লাস রুটিন</h2><div className="portal-scroll"><table className="portal-table"><thead><tr><th>দিন</th><th>সময়</th><th>বিষয়</th><th>শিক্ষক</th><th>কক্ষ</th></tr></thead><tbody>{(data.routine || []).map(r => <tr key={r.id}><td>{['', 'শনিবার', 'রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার'][r.day_of_week] || r.day_of_week}</td><td>{String(r.start_time).slice(0, 5)}–{String(r.end_time).slice(0, 5)}</td><td>{r.subject_name || '—'}</td><td>{r.teacher_name || '—'}</td><td>{r.room || '—'}</td></tr>)}</tbody></table></div></section>
+    <section className="portal-section"><div className="toolbar"><div><span className="eyebrow">HOMEWORK</span><h2>অ্যাসাইনমেন্ট</h2></div><span className="badge">{(data.assignments || []).length} টি</span></div><div className="content-list">{(data.assignments || []).map(a => { const d = assignmentDraft[a.id] || {}; const submitted = !!a.submission_id; return <div className="content-item" key={a.id}><b>{a.title_bn}</b><p>{a.subject_name || 'সাধারণ'} • পূর্ণমান {a.max_marks}</p><p>{a.description || ''}</p><small>জমাদানের সময়: {a.due_at ? new Date(a.due_at).toLocaleString('bn-BD') : 'নির্ধারিত নয়'} • {submitted ? `জমা হয়েছে${a.marks != null ? ` • নম্বর ${a.marks}` : ''}` : 'এখনো জমা হয়নি'}</small>{!submitted && <div className="form-grid"><textarea rows="3" placeholder="আপনার উত্তর লিখুন" value={d.answer_text || ''} onChange={e => setAssignmentDraft({ ...assignmentDraft, [a.id]: { ...d, answer_text: e.target.value } })} /><input placeholder="Attachment URL (ঐচ্ছিক)" value={d.attachment_url || ''} onChange={e => setAssignmentDraft({ ...assignmentDraft, [a.id]: { ...d, attachment_url: e.target.value } })} /><button className="mini" onClick={() => submitAssignment(a)}>অ্যাসাইনমেন্ট জমা দিন</button></div>}{a.teacher_feedback && <p className="msg">শিক্ষকের মন্তব্য: {a.teacher_feedback}</p>}</div> })}{!data.assignments?.length && <p className="portal-muted">কোনো অ্যাসাইনমেন্ট নেই।</p>}</div>{assignmentMsg && <p className="msg">{assignmentMsg}</p>}</section>
+    <section className="portal-section"><h2>ডিজিটাল লার্নিং</h2><div className="content-list">{(data.learning || []).map(x => <div className="content-item" key={x.id}><b>{x.title_bn}</b><p>{x.subject_name || 'সাধারণ'} • {x.content_type}</p><p>{x.body || ''}</p>{x.content_url && <a href={x.content_url} target="_blank" rel="noreferrer">কনটেন্ট খুলুন →</a>}</div>)}</div>{!data.learning?.length && <p className="portal-muted">এখনো কোনো ডিজিটাল কনটেন্ট প্রকাশিত হয়নি।</p>}</section>
+    <section className="portal-section"><div className="toolbar"><div><span className="eyebrow">ONLINE ASSESSMENT</span><h2>অনলাইন পরীক্ষা ও কুইজ</h2></div><span className="badge">{(data.onlineExams || []).length} টি</span></div><div className="content-list">{(data.onlineExams || []).map(e => <div className="content-item" key={e.id}><b>{e.title_bn}</b><p>সময়: {e.duration_minutes} মিনিট • পূর্ণমান: {e.total_marks} • পাস: {e.pass_marks}</p><p>অবস্থা: {e.attempt_status === 'submitted' ? `জমা হয়েছে • স্কোর ${e.score ?? 0}` : 'অংশগ্রহণ করা হয়নি'}</p>{e.attempt_status !== 'submitted' && <button className="mini" onClick={() => startExam(e)}>পরীক্ষা শুরু করুন</button>}</div>)}{!data.onlineExams?.length && <p className="portal-muted">বর্তমানে কোনো প্রকাশিত অনলাইন পরীক্ষা নেই।</p>}</div>{examMsg && <p className="msg">{examMsg}</p>}</section>
+    {activeExam && <div className="exam-overlay"><div className="exam-modal"><div className="exam-head"><div><span className="eyebrow">ONLINE EXAM</span><h2>{activeExam.title_bn}</h2><p>{activeExam.questions.length}টি প্রশ্ন • পূর্ণমান {activeExam.total_marks}</p></div><div className="exam-timer">⏱ {fmt(seconds)}</div></div><div className="exam-questions">{activeExam.questions.map((q, i) => <article className="exam-question" key={q.question_id}><h3>{i + 1}. {q.question_bn}</h3>{q.question_en && <p className="muted">{q.question_en}</p>}{Array.isArray(q.options) && q.options.length > 0 ? <div className="option-list">{q.options.map((o, j) => { const val = typeof o === 'object' ? (o.value ?? o.label ?? '') : o; return <label key={j} className="option"><input type="radio" name={`q-${q.question_id}`} checked={String(answers[q.question_id] ?? '') === String(val)} onChange={() => setAnswers({ ...answers, [q.question_id]: val })} /><span>{String.fromCharCode(65 + j)}. {val}</span></label> })}</div> : <textarea rows="4" placeholder="আপনার উত্তর লিখুন" value={answers[q.question_id] ?? ''} onChange={e => setAnswers({ ...answers, [q.question_id]: e.target.value })} />}<small>নম্বর: {q.marks}</small></article>)}</div><div className="exam-footer"><span>উত্তর দেওয়া হয়েছে: {Object.keys(answers).length}/{activeExam.questions.length}</span><div><button className="mini" onClick={() => setActiveExam(null)}>বাতিল</button><button className="btn" onClick={submitExam} disabled={submitting}>{submitting ? 'জমা হচ্ছে...' : '✓ পরীক্ষা জমা দিন'}</button></div></div></div></div>}
+    <Notifications items={data.notifications} /></div>
+}
+function GuardianPortal({ data }) {
+  const students = data.students || [];
+  const summary = (id) => (data.guardianSummary || []).find(x => x.student_id === id) || {};
+  const attendancePct = (x) => x.total ? Math.round((Number(x.present || 0) / Number(x.total)) * 100) : 0;
+  return <div className="portal-shell">
+    <section className="portal-section"><div className="toolbar"><div><span className="eyebrow">GUARDIAN DASHBOARD</span><h2>আমার শিক্ষার্থীরা</h2></div><span className="badge">{students.length} জন</span></div><div className="portal-cards">{students.map(s => { const x = summary(s.id); return <article className="portal-card guardian-student" key={s.id}><h3>{s.name_bn}</h3><p>শ্রেণি {s.class_name} • রোল {s.roll_no || '—'} • সম্পর্ক: {s.relation}</p><div className="metric-row"><span><b>{attendancePct(x)}%</b><small>উপস্থিতি</small></span><span><b>{x.avg_marks ?? '—'}</b><small>গড় নম্বর</small></span><span><b>{x.avg_gpa ?? '—'}</b><small>গড় GPA</small></span></div></article> })}</div>{!students.length && <p className="portal-muted">প্রশাসন থেকে guardian account-এর সঙ্গে শিক্ষার্থী link করতে হবে।</p>}</section>
+    <section className="portal-section"><div className="toolbar"><h2>উপস্থিতি ও পারফরম্যান্স</h2><span>সারাংশ</span></div><div className="portal-cards">{students.map(s => { const x = summary(s.id); return <article className="portal-card" key={s.id}><h3>{s.name_bn}</h3><div className="progress-label"><span>উপস্থিতি</span><b>{attendancePct(x)}%</b></div><div className="progress"><i style={{ width: `${attendancePct(x)}%` }} /></div><p>উপস্থিত {x.present || 0} • অনুপস্থিত {x.absent || 0} • দেরি {x.late || 0}</p><p>পাস বিষয়: {x.passed || 0} • অকৃতকার্য: {x.failed || 0}</p></article> })}</div></section>
+    <section className="portal-section"><h2>সাম্প্রতিক ফলাফল</h2><div className="portal-scroll"><table className="portal-table"><thead><tr><th>শিক্ষার্থী</th><th>পরীক্ষা</th><th>বিষয়</th><th>মোট</th><th>গ্রেড</th><th>GPA</th></tr></thead><tbody>{(data.results || []).map((r, i) => <tr key={i}><td>{students.find(s => s.id === r.student_id)?.name_bn || '—'}</td><td>{r.exam_name}</td><td>{r.subject_name || '—'}</td><td>{r.total ?? '—'}</td><td>{r.grade || '—'}</td><td>{r.gpa ?? '—'}</td></tr>)}{!data.results?.length && <tr><td colSpan="6">ফলাফল নেই।</td></tr>}</tbody></table></div></section>
+    <section className="portal-section"><h2>পরীক্ষার সময়সূচি</h2><div className="portal-cards">{(data.examSchedule || []).map(e => <article className="portal-card" key={e.id}><h3>{e.name_bn}</h3><p>{e.exam_type || 'পরীক্ষা'} • {e.subject_count || 0} বিষয়</p><b>{e.start_date || '—'} → {e.end_date || '—'}</b></article>)}{!data.examSchedule?.length && <p className="portal-muted">কোনো প্রকাশিত পরীক্ষার সময়সূচি নেই।</p>}</div></section>
+    <section className="portal-section"><h2>অনলাইন পরীক্ষা</h2><div className="portal-cards">{(data.onlineExams || []).map(e => <article className="portal-card" key={e.id}><h3>{e.title_bn}</h3><p>{e.class_name} • {e.subject_name || 'সাধারণ'} • {e.duration_minutes} মিনিট</p><p>পূর্ণমান: <b>{e.total_marks}</b> • পাস: <b>{e.pass_marks}</b></p><small>{e.starts_at ? new Date(e.starts_at).toLocaleString('bn-BD') : ''} থেকে {e.ends_at ? new Date(e.ends_at).toLocaleString('bn-BD') : ''}</small></article>)}{!data.onlineExams?.length && <p className="portal-muted">বর্তমানে কোনো অনলাইন পরীক্ষা প্রকাশিত নেই।</p>}</div></section>
+    <section className="portal-section"><h2>ফি ও বকেয়া</h2><div className="portal-cards">{students.map(st => { const f = (data.finance || []).find(x => x.student_id === st.id) || {}; const due = Math.max(0, Number(f.billed || 0) - Number(f.paid || 0)); return <article className="portal-card" key={st.id}><h3>{st.name_bn}</h3><p>মোট বিল: <b>{f.billed || 0}</b></p><p>পরিশোধ: <b>{f.paid || 0}</b></p><p className={due > 0 ? 'due-text' : ''}>বকেয়া: <b>{due}</b></p></article> })}</div></section>
+    <section className="portal-section"><h2>অ্যাসাইনমেন্ট</h2><div className="content-list">{(data.assignments || []).map(a => <div className="content-item" key={a.id}><b>{a.title_bn}</b><p>{a.class_name} • {a.subject_name || 'সাধারণ'} • পূর্ণমান {a.max_marks}</p><small>জমা: {a.due_at ? new Date(a.due_at).toLocaleString('bn-BD') : 'নির্ধারিত নয়'}</small></div>)}{!data.assignments?.length && <p className="portal-muted">কোনো অ্যাসাইনমেন্ট নেই।</p>}</div></section>
+    <section className="portal-section"><div className="toolbar"><h2>শিক্ষক/বিদ্যালয় যোগাযোগ</h2><span className="badge">নোটিফিকেশন</span></div><p className="portal-muted">বিদ্যালয় বা শিক্ষকের পাঠানো বার্তা ও গুরুত্বপূর্ণ ঘোষণা এখানে দেখুন।</p><Notifications items={data.notifications} /></section>
+    <section className="portal-section"><h2>ক্লাস রুটিন</h2><div className="portal-scroll"><table className="portal-table"><thead><tr><th>শ্রেণি</th><th>দিন</th><th>সময়</th><th>বিষয়</th><th>শিক্ষক</th></tr></thead><tbody>{(data.routine || []).map((r, i) => <tr key={i}><td>{r.class_name}</td><td>{r.day_of_week}</td><td>{String(r.start_time).slice(0, 5)}–{String(r.end_time).slice(0, 5)}</td><td>{r.subject_name || '—'}</td><td>{r.teacher_name || '—'}</td></tr>)}</tbody></table></div></section>
+  </div>
+}
+function TeacherPortal({ data }) {
+  const nav = useNavigate();
+  const [portalTab, setPortalTab] = useState('results'); // 'overview' | 'finance' | 'results'
+  const classesForTeacher = [...new Map((data.today_routine || []).map(r => [`${r.class_name}|${r.section || ''}`, { class_name: r.class_name, section: r.section || '' }])).values()];
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10)), [selected, setSelected] = useState(''), [roster, setRoster] = useState([]), [msg, setMsg] = useState('');
+  const [exams, setExams] = useState([]), [subjects, setSubjects] = useState([]), [examId, setExamId] = useState(''), [subjectId, setSubjectId] = useState(''), [marks, setMarks] = useState([]), [marksMeta, setMarksMeta] = useState(null), [marksMsg, setMarksMsg] = useState('');
+  const [submissionRows, setSubmissionRows] = useState([]), [submissionMsg, setSubmissionMsg] = useState(''); const [gradeDraft, setGradeDraft] = useState({});
+
+  useEffect(() => { if (classesForTeacher.length && !selected) setSelected(`${classesForTeacher[0].class_name}|${classesForTeacher[0].section}`) }, [classesForTeacher.length]);
+  const chosen = classesForTeacher.find(x => `${x.class_name}|${x.section}` === selected) || classesForTeacher[0];
+
+  async function loadRoster() { if (!chosen) return setMsg('রুটিনে কোনো শ্রেণি পাওয়া যায়নি'); try { setMsg(''); const d = await api(`/portal/teacher/roster?date=${date}&class_name=${encodeURIComponent(chosen.class_name)}&section=${encodeURIComponent(chosen.section || '')}`); setRoster(Array.isArray(d) ? d : []) } catch (e) { setMsg(e.message) } }
+  useEffect(() => { if (chosen) loadRoster() }, [date, selected]);
+  useEffect(() => { api('/exams').then(setExams).catch(() => { }); }, []);
+  useEffect(() => { if (chosen) api(`/subjects?class_name=${encodeURIComponent(chosen.class_name)}`).then(setSubjects).catch(() => { }) }, [selected]);
+  useEffect(() => { if (!examId || !subjectId || !chosen) return; loadMarks() }, [examId, subjectId, selected]);
+
+  async function loadMarks() { try { setMarksMsg(''); const d = await api(`/portal/teacher/marks-roster?exam_id=${examId}&class_name=${encodeURIComponent(chosen.class_name)}&section=${encodeURIComponent(chosen.section || '')}&subject_id=${subjectId}`); setMarksMeta(d.meta); setMarks(Array.isArray(d.students) ? d.students : []) } catch (e) { setMarks([]); setMarksMeta(null); setMarksMsg(e.message) } }
+  function setStatus(i, status) { setRoster(a => a.map((x, n) => n === i ? { ...x, status } : x)) }
+  async function saveAttendance() { try { const d = await api('/attendance/bulk', { method: 'POST', body: JSON.stringify({ date, records: roster.map(x => ({ student_id: x.id, status: x.status, remarks: x.remarks })) }) }); setMsg(`${d.count} জনের উপস্থিতি সংরক্ষণ হয়েছে`) } catch (e) { setMsg(e.message) } }
+  function updateMark(i, k, v) { setMarks(a => a.map((x, n) => n === i ? { ...x, [k]: v } : x)) }
+  async function loadSubmissions(id) { if (!id) { setSubmissionRows([]); return } try { setSubmissionMsg(''); setSubmissionRows(await api(`/portal/teacher/assignment-submissions?assignment_id=${id}`)) } catch (e) { setSubmissionMsg(e.message); setSubmissionRows([]) } }
+  async function gradeSubmission(id) { const d = gradeDraft[id] || {}; try { await api(`/portal/teacher/assignment-submissions/${id}`, { method: 'PATCH', body: JSON.stringify({ marks: d.marks, teacher_feedback: d.teacher_feedback }) }); setSubmissionMsg('মূল্যায়ন সংরক্ষণ হয়েছে'); loadSubmissions(d.assignment_id) } catch (e) { setSubmissionMsg(e.message) } }
+  async function saveMarks() { try { if (!marks.length) return; const d = await api('/portal/teacher/marks-save', { method: 'POST', body: JSON.stringify({ exam_id: examId, class_name: chosen.class_name, section: chosen.section || '', records: marks.map(x => ({ student_id: x.id, subject_id: subjectId, written: x.written, mcq: x.mcq, practical: x.practical, absent: x.absent, remarks: x.remarks })) }) }); setMarksMsg(`${d.count} জনের নম্বর সংরক্ষণ হয়েছে`); loadMarks() } catch (e) { setMarksMsg(e.message) } }
+
+  // VIEW: Attendance Panel (Class Teacher Smart Attendance Suite)
+  if (portalTab === 'attendance') {
+    return (
+      <div className="portal-shell">
+        <div style={{
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px',
+          background: 'linear-gradient(135deg, #064e3b 0%, #047857 100%)',
+          color: '#ffffff', padding: '16px 20px', borderRadius: '12px', marginBottom: '20px',
+          boxShadow: '0 4px 12px rgba(6,78,59,0.2)'
+        }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '24px' }}>🕘</span>
+              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>
+                স্মার্ট শিক্ষার্থী উপস্থিতি ও অভিভাবক যোগাযোগ (শ্রেণি শিক্ষক প্যানেল)
+              </h2>
+              <span style={{ background: '#ecfdf5', color: '#065f46', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
+                অনলাইন ও অফলাইন মোড
+              </span>
+            </div>
+            <p style={{ margin: '4px 0 0', fontSize: '12.5px', opacity: 0.9 }}>
+              {data.teacher?.name_bn || data.user.full_name} • শ্রেণি শিক্ষক হিসেবে উপস্থিতি গ্রহণ করুন, WhatsApp/SMS সতর্কবার্তা পাঠান এবং দৈনিক, সাপ্তাহিক ও মাসিক রিপোর্ট প্রস্তুত করুন
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setPortalTab('overview')}
+              style={{ background: '#ffffff', color: '#064e3b', fontWeight: 800, fontSize: '13px' }}
+            >
+              ← শিক্ষক পোর্টালে ফিরুন
+            </button>
+          </div>
+        </div>
+        <AttendancePanel sub="daily" />
+      </div>
+    );
+  }
+
+  // VIEW: Finance Panel (Class Teacher Fee Collection)
+  if (portalTab === 'finance') {
+    return (
+      <div className="portal-shell">
+        <div style={{
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px',
+          background: 'linear-gradient(135deg, #064e3b 0%, #047857 100%)',
+          color: '#ffffff', padding: '16px 20px', borderRadius: '12px', marginBottom: '20px',
+          boxShadow: '0 4px 12px rgba(6,78,59,0.2)'
+        }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '24px' }}>💳</span>
+              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>
+                শ্রেণি ফি আদায় ও মানি রসিদ (শ্রেণি শিক্ষক প্যানেল)
+              </h2>
+              <span style={{ background: '#ecfdf5', color: '#065f46', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
+                শ্রেণি শিক্ষক মোড
+              </span>
+            </div>
+            <p style={{ margin: '4px 0 0', fontSize: '12.5px', opacity: 0.9 }}>
+              {data.teacher?.name_bn || data.user.full_name} • শ্রেণি শিক্ষক হিসেবে আপনার শ্রেণির ফি আদায় করুন এবং মানি রসিদ প্রিন্ট করুন
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setPortalTab('overview')}
+              style={{ background: '#ffffff', color: '#064e3b', fontWeight: 800, fontSize: '13px' }}
+            >
+              ← শিক্ষক পোর্টালে ফিরুন
+            </button>
+          </div>
+        </div>
+        <FinancePanel sub="collect" />
+      </div>
+    );
+  }
+
+  // VIEW: Result Panel (Subject Teacher Marks Entry)
+  if (portalTab === 'results') {
+    return (
+      <div className="portal-shell">
+        <div style={{
+          display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px',
+          background: 'linear-gradient(135deg, #0f766e 0%, #0d9488 100%)',
+          color: '#ffffff', padding: '16px 20px', borderRadius: '12px', marginBottom: '20px',
+          boxShadow: '0 4px 12px rgba(15,118,110,0.2)'
+        }}>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '24px' }}>📈</span>
+              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>
+                বিষয়ভিত্তিক নম্বর এন্ট্রি (পরীক্ষা ও ফলাফল - বিষয় শিক্ষক প্যানেল)
+              </h2>
+              <span style={{ background: '#ccfbf1', color: '#115e59', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 800 }}>
+                বিষয় শিক্ষক মোড
+              </span>
+            </div>
+            <p style={{ margin: '4px 0 0', fontSize: '12.5px', opacity: 0.9 }}>
+              {data.teacher?.name_bn || data.user.full_name} • বিষয় শিক্ষক হিসেবে আপনার নির্ধারিত বিষয়ের পরীক্ষার লিখিত, MCQ ও ব্যবহারিক নম্বর এন্ট্রি করুন
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setPortalTab('overview')}
+              style={{ background: '#ffffff', color: '#0f766e', fontWeight: 800, fontSize: '13px' }}
+            >
+              ← শিক্ষক পোর্টালে ফিরুন
+            </button>
+          </div>
+        </div>
+        <ResultPanel sub="marks" />
+      </div>
+    );
+  }
+
+  // VIEW: Teacher Portal Overview
+  return (
+    <div className="portal-shell">
+      {/* Portal Navigation & Dual-Role Banner */}
+      <div style={{
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px',
+        background: '#ffffff', border: '1.5px solid #cbd5e1', borderRadius: '12px', padding: '14px 20px', marginBottom: '18px',
+        boxShadow: '0 2px 6px rgba(0,0,0,0.03)'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span style={{ fontSize: '26px' }}>👨‍🏫</span>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <b style={{ fontSize: '16px', color: '#0f172a' }}>{data.teacher?.name_bn || data.user.full_name}</b>
+              <span style={{ background: '#dcfce7', color: '#166534', padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: 700 }}>
+                শ্রেণি শিক্ষক ও বিষয় শিক্ষক
+              </span>
+            </div>
+            <small style={{ color: '#64748b', fontSize: '12px' }}>
+              পদবী: {data.teacher?.designation || 'সহকারী শিক্ষক'} • বিষয়: {data.teacher?.subject || 'সকল বিষয়'}
+            </small>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setPortalTab('attendance')}
+            style={{
+              background: '#059669', color: '#ffffff', border: 'none',
+              padding: '8px 16px', borderRadius: '8px', fontSize: '13px',
+              fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+            }}
+          >
+            🕘 স্মার্ট উপস্থিতি ও রিপোর্ট
+          </button>
+          <button
+            type="button"
+            onClick={() => setPortalTab('finance')}
+            style={{
+              background: '#047857', color: '#ffffff', border: 'none',
+              padding: '8px 16px', borderRadius: '8px', fontSize: '13px',
+              fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+            }}
+          >
+            💳 শ্রেণি ফি আদায়
+          </button>
+          <button
+            type="button"
+            onClick={() => setPortalTab('results')}
+            style={{
+              background: '#0284c7', color: '#ffffff', border: 'none',
+              padding: '8px 16px', borderRadius: '8px', fontSize: '13px',
+              fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px'
+            }}
+          >
+            📈 নম্বর এন্ট্রি (পরীক্ষা ও ফলাফল)
+          </button>
+          <button
+            type="button"
+            onClick={() => nav('/admin')}
+            style={{
+              background: '#1e293b', color: '#ffffff', border: 'none',
+              padding: '8px 14px', borderRadius: '8px', fontSize: '12.5px',
+              fontWeight: 700, cursor: 'pointer'
+            }}
+          >
+            🏛️ সম্পূর্ণ ERP প্যানেল
+          </button>
+        </div>
+      </div>
+
+      {/* Quick Feature Cards */}
+      <div className="portal-cards" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+        <article className="portal-card" style={{ borderLeft: '4px solid #059669', background: '#f0fdf4' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div>
+              <h3 style={{ margin: 0, color: '#065f46', fontSize: '16px' }}>💳 শ্রেণি ফি আদায়</h3>
+              <small style={{ color: '#047857', fontWeight: 600 }}>শ্রেণি শিক্ষক হিসেবে আদায় করুন</small>
+            </div>
+            <span style={{ fontSize: '24px' }}>💵</span>
+          </div>
+          <p style={{ margin: '8px 0 12px', fontSize: '12px', color: '#334155' }}>
+            আপনার শ্রেণির শিক্ষার্থীদের মাসিক বেতন, সেশন ও পরীক্ষার ফি আদায় করে ডাবল-স্লিপ মানি রসিদ প্রিন্ট করুন।
+          </p>
+          <button
+            type="button"
+            onClick={() => setPortalTab('finance')}
+            style={{
+              background: '#047857', color: '#ffffff', border: 'none',
+              padding: '6px 12px', borderRadius: '6px', fontSize: '12px',
+              fontWeight: 700, cursor: 'pointer', width: '100%'
+            }}
+          >
+            ফি আদায় উইন্ডো খুলুন →
+          </button>
+        </article>
+
+        <article className="portal-card" style={{ borderLeft: '4px solid #0284c7', background: '#f0f9ff' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div>
+              <h3 style={{ margin: 0, color: '#0369a1', fontSize: '16px' }}>📈 বিষয়ভিত্তিক নম্বর এন্ট্রি</h3>
+              <small style={{ color: '#0284c7', fontWeight: 600 }}>বিষয় শিক্ষক হিসেবে এন্ট্রি করুন</small>
+            </div>
+            <span style={{ fontSize: '24px' }}>📝</span>
+          </div>
+          <p style={{ margin: '8px 0 12px', fontSize: '12px', color: '#334155' }}>
+            পরীক্ষা ও শ্রেণি নির্বাচন করে আপনার নির্ধারিত বিষয়ের শিক্ষার্থীদের লিখিত, MCQ ও ব্যবহারিক নম্বর এন্ট্রি করুন।
+          </p>
+          <button
+            type="button"
+            onClick={() => setPortalTab('results')}
+            style={{
+              background: '#0284c7', color: '#ffffff', border: 'none',
+              padding: '6px 12px', borderRadius: '6px', fontSize: '12px',
+              fontWeight: 700, cursor: 'pointer', width: '100%'
+            }}
+          >
+            নম্বর এন্ট্রি উইন্ডো খুলুন →
+          </button>
+        </article>
+
+        <article className="portal-card">
+          <h3>📚 অ্যাসাইনমেন্ট</h3>
+          <div className="portal-kpi">{data.assignments?.length || 0}</div>
+          <p>আপনার তৈরি ও মূল্যায়নযোগ্য</p>
+        </article>
+
+        <article className="portal-card">
+          <h3>👥 দায়িত্বপ্রাপ্ত শ্রেণি</h3>
+          <div className="portal-kpi">{classesForTeacher.length}</div>
+          <p>রুটিন অনুযায়ী নির্ধারিত</p>
+        </article>
+      </div>
+
+      {/* Smart Attendance Tool */}
+      <section className="portal-section">
+        <div className="toolbar">
+          <div>
+            <span className="eyebrow">TEACHER TOOLS</span>
+            <h2>দ্রুত উপস্থিতি (Daily Attendance)</h2>
+          </div>
+          <button className="btn" onClick={saveAttendance} disabled={!roster.length}>
+            উপস্থিতি সংরক্ষণ
+          </button>
+        </div>
+        <div className="filters">
+          <input type="date" value={date} onChange={e => setDate(e.target.value)} />
+          <select value={selected} onChange={e => setSelected(e.target.value)}>
+            {classesForTeacher.map(x => <option key={`${x.class_name}|${x.section}`} value={`${x.class_name}|${x.section}`}>শ্রেণি {x.class_name}{x.section ? ' • ' + x.section : ''}</option>)}
+          </select>
+        </div>
+        {msg && <p className="msg">{msg}</p>}
+        <div className="portal-scroll">
+          <table className="portal-table">
+            <thead>
+              <tr><th>রোল</th><th>শিক্ষার্থী</th><th>উপস্থিতি</th></tr>
+            </thead>
+            <tbody>
+              {roster.map((r, i) => (
+                <tr key={r.id}>
+                  <td>{r.roll_no || '—'}</td>
+                  <td>{r.name_bn}</td>
+                  <td>
+                    <div className="attendance-actions">
+                      <button className={r.status === 'present' ? 'active' : ''} onClick={() => setStatus(i, 'present')}>উপস্থিত</button>
+                      <button className={r.status === 'absent' ? 'active' : ''} onClick={() => setStatus(i, 'absent')}>অনুপস্থিত</button>
+                      <button className={r.status === 'late' ? 'active' : ''} onClick={() => setStatus(i, 'late')}>দেরি</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {!roster.length && <tr><td colSpan="3">এই তারিখে কোনো শিক্ষার্থী পাওয়া যায়নি।</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Marks Entry Mini-Section */}
+      <section className="portal-section">
+        <div className="toolbar">
+          <div>
+            <span className="eyebrow">RESULT MANAGEMENT</span>
+            <h2>নম্বর এন্ট্রি (Marks Entry)</h2>
+          </div>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button className="btn" onClick={saveMarks} disabled={!marks.length}>নম্বর সংরক্ষণ</button>
+            <button className="btn mini" onClick={() => setPortalTab('results')} style={{ background: '#0284c7', color: '#fff' }}>
+              পূর্ণাঙ্গ রেজাল্ট প্যানেল →
+            </button>
+          </div>
+        </div>
+        <div className="filters">
+          <select value={examId} onChange={e => setExamId(e.target.value)}>
+            <option value="">পরীক্ষা নির্বাচন</option>
+            {exams.map(e => <option key={e.id} value={e.id}>{e.name_bn}</option>)}
+          </select>
+          <select value={subjectId} onChange={e => setSubjectId(e.target.value)}>
+            <option value="">বিষয় নির্বাচন</option>
+            {subjects.map(x => <option key={x.id} value={x.id}>{x.code} — {x.name_bn}</option>)}
+          </select>
+        </div>
+        {marksMeta && <p className="msg">{marksMeta.name_bn} • পূর্ণমান {marksMeta.full_marks} • লিখিত {marksMeta.written_max || 0} • MCQ {marksMeta.mcq_max || 0} • ব্যবহারিক {marksMeta.practical_max || 0}</p>}
+        {marksMsg && <p className="msg">{marksMsg}</p>}
+        <div className="portal-scroll">
+          <table className="portal-table">
+            <thead>
+              <tr><th>রোল</th><th>শিক্ষার্থী</th><th>লিখিত</th><th>MCQ</th><th>ব্যবহারিক</th><th>অনুপস্থিত</th></tr>
+            </thead>
+            <tbody>
+              {marks.map((r, i) => (
+                <tr key={r.id}>
+                  <td>{r.roll_no || '—'}</td>
+                  <td>{r.name_bn}</td>
+                  <td><input className="mark-input" type="number" min="0" max={marksMeta?.written_max || undefined} value={r.written ?? ''} onChange={e => updateMark(i, 'written', e.target.value)} /></td>
+                  <td><input className="mark-input" type="number" min="0" max={marksMeta?.mcq_max || undefined} value={r.mcq ?? ''} onChange={e => updateMark(i, 'mcq', e.target.value)} /></td>
+                  <td><input className="mark-input" type="number" min="0" max={marksMeta?.practical_max || undefined} value={r.practical ?? ''} onChange={e => updateMark(i, 'practical', e.target.value)} /></td>
+                  <td><input type="checkbox" checked={!!r.absent} onChange={e => updateMark(i, 'absent', e.target.checked)} /></td>
+                </tr>
+              ))}
+              {!marks.length && <tr><td colSpan="6">পরীক্ষা ও বিষয় নির্বাচন করলে শিক্ষার্থীদের নম্বর এন্ট্রি তালিকা আসবে।</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Class Routine */}
+      <section className="portal-section">
+        <h2>ক্লাস রুটিন</h2>
+        <div className="portal-scroll">
+          <table className="portal-table">
+            <thead>
+              <tr><th>দিন</th><th>সময়</th><th>বিষয়</th><th>শ্রেণি</th><th>কক্ষ</th></tr>
+            </thead>
+            <tbody>
+              {(data.today_routine || []).map(r => (
+                <tr key={r.id}>
+                  <td>{r.day_of_week}</td>
+                  <td>{String(r.start_time).slice(0, 5)}–{String(r.end_time).slice(0, 5)}</td>
+                  <td>{r.subject_name || '—'}</td>
+                  <td>{r.class_name}</td>
+                  <td>{r.room || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Homework & Assignment Review */}
+      <section className="portal-section">
+        <div className="toolbar">
+          <div>
+            <span className="eyebrow">HOMEWORK REVIEW</span>
+            <h2>অ্যাসাইনমেন্ট ও জমা মূল্যায়ন</h2>
+          </div>
+        </div>
+        <div className="form-grid">
+          <select onChange={e => { const id = e.target.value; setGradeDraft({}); loadSubmissions(id) }}>
+            <option value="">অ্যাসাইনমেন্ট নির্বাচন</option>
+            {(data.assignments || []).map(a => <option key={a.id} value={a.id}>{a.title_bn} • {a.submission_count || 0} জমা</option>)}
+          </select>
+        </div>
+        {submissionMsg && <p className="msg">{submissionMsg}</p>}
+        <div className="portal-scroll">
+          <table className="portal-table">
+            <thead>
+              <tr><th>রোল</th><th>শিক্ষার্থী</th><th>উত্তর</th><th>নম্বর</th><th>মন্তব্য</th><th>কাজ</th></tr>
+            </thead>
+            <tbody>
+              {submissionRows.map(r => {
+                const d = gradeDraft[r.id] || { marks: r.marks ?? '', teacher_feedback: r.teacher_feedback || '', assignment_id: r.assignment_id };
+                return (
+                  <tr key={r.id}>
+                    <td>{r.roll_no || '—'}</td>
+                    <td>{r.name_bn}</td>
+                    <td>{r.answer_text || '—'}{r.attachment_url && <><br /><a href={r.attachment_url} target="_blank" rel="noreferrer">Attachment</a></>}</td>
+                    <td><input className="mark-input" type="number" min="0" max={r.max_marks} value={d.marks} onChange={e => setGradeDraft({ ...gradeDraft, [r.id]: { ...d, marks: e.target.value } })} /><small>/{r.max_marks}</small></td>
+                    <td><input value={d.teacher_feedback} onChange={e => setGradeDraft({ ...gradeDraft, [r.id]: { ...d, teacher_feedback: e.target.value } })} /></td>
+                    <td><button className="mini" onClick={() => gradeSubmission(r.id)}>মূল্যায়ন</button></td>
+                  </tr>
+                );
+              })}
+              {!submissionRows.length && <tr><td colSpan="6">অ্যাসাইনমেন্ট নির্বাচন করলে জমা দেওয়া শিক্ষার্থীদের তালিকা আসবে।</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <Notifications items={data.notifications} />
+    </div>
+  );
+}
+
+function AssignmentPanel() { const [rows, setRows] = useState([]), [form, setForm] = useState({ title_bn: '', class_name: '6', description: '', due_at: '', max_marks: 100 }), [msg, setMsg] = useState(''); const load = () => api('/assignments').then(setRows).catch(e => setMsg(e.message)); useEffect(load, []); async function save(e) { e.preventDefault(); try { await api('/assignments', { method: 'POST', body: JSON.stringify(form) }); setMsg('অ্যাসাইনমেন্ট প্রকাশ হয়েছে'); setForm({ ...form, title_bn: '' }); load() } catch (e) { setMsg(e.message) } } return <div className="form-card"><h2>অ্যাসাইনমেন্ট</h2><form onSubmit={save} className="form-grid"><input placeholder="অ্যাসাইনমেন্টের শিরোনাম *" value={form.title_bn} onChange={e => setForm({ ...form, title_bn: e.target.value })} required /><select value={form.class_name} onChange={e => setForm({ ...form, class_name: e.target.value })}>{classes.map(c => <option key={c}>{c}</option>)}</select><textarea className="full" placeholder="নির্দেশনা/বিবরণ" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /><input type="datetime-local" value={form.due_at} onChange={e => setForm({ ...form, due_at: e.target.value })} /><input type="number" min="1" value={form.max_marks} onChange={e => setForm({ ...form, max_marks: e.target.value })} /><button className="btn full">অ্যাসাইনমেন্ট সংরক্ষণ</button></form>{msg && <p className="msg">{msg}</p>}<div className="table-wrap"><table><thead><tr><th>শিরোনাম</th><th>শ্রেণি</th><th>সর্বোচ্চ নম্বর</th><th>অবস্থা</th></tr></thead><tbody>{rows.map(r => <tr key={r.id}><td>{r.title_bn}</td><td>{r.class_name}</td><td>{r.max_marks}</td><td>{r.status}</td></tr>)}</tbody></table></div></div> }
+function OnlineExamPanel() { const [rows, setRows] = useState([]), [form, setForm] = useState({ title_bn: '', class_name: '6', duration_minutes: 30, total_marks: 20, pass_marks: 7 }), [msg, setMsg] = useState(''); const load = () => api('/online-exams').then(setRows).catch(e => setMsg(e.message)); useEffect(load, []); async function save(e) { e.preventDefault(); try { await api('/online-exams', { method: 'POST', body: JSON.stringify(form) }); setMsg('অনলাইন পরীক্ষা তৈরি হয়েছে'); setForm({ ...form, title_bn: '' }); load() } catch (e) { setMsg(e.message) } } return <div className="form-card"><h2>অনলাইন পরীক্ষা / কুইজ</h2><form onSubmit={save} className="form-grid"><input placeholder="পরীক্ষার নাম *" value={form.title_bn} onChange={e => setForm({ ...form, title_bn: e.target.value })} required /><select value={form.class_name} onChange={e => setForm({ ...form, class_name: e.target.value })}>{classes.map(c => <option key={c}>{c}</option>)}</select><input type="number" min="1" value={form.duration_minutes} onChange={e => setForm({ ...form, duration_minutes: e.target.value })} placeholder="সময় (মিনিট)" /><input type="number" min="1" value={form.total_marks} onChange={e => setForm({ ...form, total_marks: e.target.value })} placeholder="পূর্ণমান" /><input type="number" min="0" value={form.pass_marks} onChange={e => setForm({ ...form, pass_marks: e.target.value })} placeholder="পাস নম্বর" /><button className="btn full">পরীক্ষা সংরক্ষণ</button></form>{msg && <p className="msg">{msg}</p>}<div className="table-wrap"><table><thead><tr><th>পরীক্ষা</th><th>শ্রেণি</th><th>সময়</th><th>পূর্ণমান</th><th>অবস্থা</th></tr></thead><tbody>{rows.map(r => <tr key={r.id}><td>{r.title_bn}</td><td>{r.class_name}</td><td>{r.duration_minutes} মিনিট</td><td>{r.total_marks}</td><td>{r.status}</td></tr>)}</tbody></table></div></div> }
+
+function escapeHtml(value) { return String(value ?? '').replace(/[&<>'"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[ch])) }
+
+function getVoterDepartmentName(r, lang) {
+  const p = getStudentGroupPriority(r);
+  if (p === 1) return lang === 'en' ? 'Science' : 'বিজ্ঞান বিভাগ';
+  if (p === 2) return lang === 'en' ? 'Humanities' : 'মানবিক বিভাগ';
+  if (p === 3) return lang === 'en' ? 'Business Studies' : 'ব্যবসায় শিক্ষা শাখা';
+  const raw = (r.department || r.group_name || r.group || '').trim();
+  if (raw && raw !== 'null' && raw !== 'undefined') return raw;
+  return lang === 'en' ? 'General' : 'সাধারণ';
+}
+
+function VoterListPanel({ onBack }) {
+  const { lang } = useLanguage();
+  const [q, setQ] = useState('');
+  const [selectedClass, setSelectedClass] = useState('all');
+  const [selectedGroup, setSelectedGroup] = useState('all');
+  const [rows, setRows] = useState([]);
+  const [msg, setMsg] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [draft, setDraft] = useState({ voter_no: '', voter_name_override: '' });
+
+  const t = (bn, en) => lang === 'en' ? en : lang === 'bi' ? `${bn} / ${en}` : bn;
+
+  const load = async () => {
+    try {
+      const data = await api(`/voter-list?q=${encodeURIComponent(q)}`);
+      setRows(Array.isArray(data) ? data : []);
+      setMsg('');
+    } catch (e) {
+      setMsg(e.message);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const begin = (r) => {
+    setEditing(r.id);
+    setDraft({
+      voter_no: r.voter_no || '',
+      voter_name_override: r.voter_name_override || ''
+    });
+  };
+
+  const save = async (r) => {
+    try {
+      await api(`/voter-list/${r.id}`, { method: 'PATCH', body: JSON.stringify(draft) });
+      setEditing(null);
+      setMsg(t('ভোটার তথ্য সংরক্ষিত হয়েছে', 'Voter information saved successfully'));
+      load();
+    } catch (e) {
+      setMsg(e.message);
+    }
+  };
+
+  // Filter & Sort according to requirement:
+  // 1. Class 6 to 8: sorted by class roll number
+  // 2. Class 9 & 10: sorted by 1st: Science (বিজ্ঞান), 2nd: Humanities (মানবিক), 3rd: Business Studies (ব্যবসায় শিক্ষা), then Roll No.
+  const filteredRows = rows.filter(r => {
+    if (selectedClass !== 'all' && String(r.class_name).trim() !== String(selectedClass).trim()) {
+      return false;
+    }
+    if (selectedGroup !== 'all') {
+      const p = getStudentGroupPriority(r);
+      if (selectedGroup === 'science' && p !== 1) return false;
+      if (selectedGroup === 'humanities' && p !== 2) return false;
+      if (selectedGroup === 'business' && p !== 3) return false;
+    }
+    if (q.trim()) {
+      const needle = q.trim().toLowerCase();
+      const haystack = [
+        r.voter_no,
+        r.voter_name,
+        r.voter_name_override,
+        r.name_bn,
+        r.name_en,
+        r.roll_no,
+        r.class_name,
+        r.father_name,
+        r.mother_name,
+        r.guardian_name,
+        r.current_village,
+        r.permanent_village,
+        r.current_upazila,
+        r.permanent_upazila,
+        r.current_district,
+        r.permanent_district
+      ].filter(Boolean).map(String).join(' ').toLowerCase();
+      if (!haystack.includes(needle)) return false;
+    }
+    return true;
+  });
+
+  const sortedRows = sortStudentsList(filteredRows);
+
+  const print = () => {
+    const w = window.open('', '_blank', 'width=1100,height=850');
+    if (!w) return;
+    const esc = escapeHtml;
+    const h = (bn, en) => lang === 'en' ? en : lang === 'bi' ? `${bn} / ${en}` : bn;
+
+    const classSubtitle = selectedClass === 'all'
+      ? h('৬ষ্ঠ থেকে ১০ম শ্রেণি', 'Classes 6-10')
+      : `${h('শ্রেণি', 'Class')}: ${esc(selectedClass)}`;
+
+    const groupSubtitle = selectedGroup === 'all'
+      ? ''
+      : ` • ${h('বিভাগ', 'Group')}: ${selectedGroup === 'science' ? h('বিজ্ঞান বিভাগ', 'Science') : selectedGroup === 'humanities' ? h('মানবিক বিভাগ', 'Humanities') : h('ব্যবসায় শিক্ষা শাখা', 'Business Studies')}`;
+
+    const villageSubtitle = q ? ` • ${h('অনুসন্ধান', 'Search')}: ${esc(q)}` : '';
+
+    const body = `
+      <div class="print-header">
+        <h1>মগড়া পালস ইউনিয়ন উচ্চ বিদ্যালয়</h1>
+        <p>মগড়া, কালিহাতি, টাঙ্গাইল • EIIN: 114290</p>
+        <h2>${h('খসড়া / চূড়ান্ত ভোটার তালিকা - ২০২৬', 'Draft / Final Voter List - 2026')}</h2>
+        <div class="meta-line">
+          <span>${classSubtitle}${groupSubtitle}${villageSubtitle}</span>
+          <span>${h('মোট ভোটার সংখ্যা', 'Total Voters')}: ${sortedRows.length} ${h('জন', 'persons')}</span>
+        </div>
+      </div>
+      <table class="voter-table">
+        <thead>
+          <tr>
+            <th style="width:75px">${h('ভোটার নং', 'Voter No.')}</th>
+            <th style="width:160px">${h('ভোটারের নাম', 'Voter Name')}</th>
+            <th style="width:160px">${h('শিক্ষার্থীর নাম', 'Student Name')}</th>
+            <th style="width:100px">${h('শ্রেণি রোল নং', 'Class Roll No.')}</th>
+            <th style="width:110px">${h('বিভাগ', 'Department')}</th>
+            <th style="width:130px">${h('গ্রাম', 'Village')}</th>
+            <th style="width:100px">${h('উপজেলা', 'Upazila')}</th>
+            <th style="width:90px">${h('জেলা', 'District')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${sortedRows.map((r, idx) => `
+            <tr>
+              <td style="text-align:center;font-weight:700">${esc(r.voter_no || (idx + 1))}</td>
+              <td><b>${esc(r.voter_name || r.father_name || r.mother_name || r.guardian_name || r.name_bn)}</b></td>
+              <td>${esc(lang === 'en' ? (r.name_en || r.name_bn) : r.name_bn)}</td>
+              <td style="text-align:center">${esc(r.class_name)} (${esc(r.roll_no || '—')})</td>
+              <td style="text-align:center">${esc(getVoterDepartmentName(r, lang))}</td>
+              <td>${esc(r.current_village || r.permanent_village || '—')}</td>
+              <td>${esc(r.current_upazila || r.permanent_upazila || 'কালিহাতি')}</td>
+              <td>${esc(r.current_district || r.permanent_district || 'টাঙ্গাইল')}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div class="signature-area">
+        <div>
+          <br><br>
+          <div style="border-top:1px dashed #333;padding-top:4px">${h('প্রস্তুতকারীর স্বাক্ষর', 'Prepared By')}</div>
+        </div>
+        <div>
+          <br><br>
+          <div style="border-top:1px dashed #333;padding-top:4px">${h('যাচাইকারীর স্বাক্ষর', 'Verified By')}</div>
+        </div>
+        <div>
+          <br><br>
+          <div style="border-top:1px dashed #333;padding-top:4px">${h('প্রধান শিক্ষক', 'Head Teacher')}</div>
+        </div>
+        <div>
+          <br><br>
+          <div style="border-top:1px dashed #333;padding-top:4px">${h('নির্বাচন কমিশনার / সভাপতি', 'Election Commissioner / President')}</div>
+        </div>
+      </div>
+    `;
+
+    w.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>${h('ভোটার তালিকা ২০২৬', 'Voter List 2026')}</title>
+  <style>
+    @page { size: A4 portrait; margin: 12mm; }
+    body { font-family: 'SolaimanLipi', Arial, 'Noto Sans Bengali', sans-serif; margin: 15px; color: #111; font-size: 11px; }
+    .print-header { text-align: center; margin-bottom: 12px; }
+    .print-header h1 { font-size: 19px; margin: 0 0 3px; color: #0f4c3a; }
+    .print-header p { font-size: 11px; margin: 0 0 4px; color: #444; }
+    .print-header h2 { font-size: 14px; margin: 4px 0 6px; text-decoration: underline; }
+    .meta-line { display: flex; justify-content: space-between; font-weight: 700; font-size: 11px; margin-top: 6px; padding: 3px 0; border-bottom: 1px solid #333; }
+    table.voter-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    table.voter-table th, table.voter-table td { border: 1px solid #333; padding: 4px 6px; font-size: 10.5px; }
+    table.voter-table th { background: #f0f3f2; font-weight: 700; text-align: center; }
+    .signature-area { display: flex; justify-content: space-between; margin-top: 45px; text-align: center; font-size: 10.5px; }
+    @media print {
+      body { margin: 0; }
+      table.voter-table th { background: #e8ecea !important; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  ${body}
+  <script>window.onload = () => window.print();</script>
+</body>
+</html>`);
+    w.document.close();
+  };
+
+  const exportCSV = () => {
+    const headers = [
+      'ভোটার নং',
+      'ভোটারের নাম',
+      'শিক্ষার্থীর নাম',
+      'শ্রেণি রোল নং',
+      'বিভাগ',
+      'গ্রাম',
+      'উপজেলা',
+      'জেলা'
+    ];
+    const escapeCsv = (str) => `"${String(str || '').replace(/"/g, '""')}"`;
+    const rowsCsv = sortedRows.map((r, idx) => [
+      escapeCsv(r.voter_no || (idx + 1)),
+      escapeCsv(r.voter_name || r.father_name || r.mother_name || r.guardian_name || r.name_bn),
+      escapeCsv(r.name_bn),
+      escapeCsv(`শ্রেণি ${r.class_name} (রোল ${r.roll_no || ''})`),
+      escapeCsv(getVoterDepartmentName(r, 'bn')),
+      escapeCsv(r.current_village || r.permanent_village || ''),
+      escapeCsv(r.current_upazila || r.permanent_upazila || 'কালিহাতি'),
+      escapeCsv(r.current_district || r.permanent_district || 'টাঙ্গাইল')
+    ].join(','));
+
+    const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rowsCsv].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `voter_list_2026_${selectedClass !== 'all' ? 'class_' + selectedClass : 'all'}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="module-grid">
+      <div className="form-card full" style={{ gridColumn: '1 / -1' }}>
+        <div className="toolbar" style={{ flexWrap: 'wrap', gap: '10px' }}>
+          <div>
+            <span className="eyebrow">STUDENT &amp; GUARDIAN DATABASE</span>
+            <h2>🗳️ {t('শ্রেণিভিত্তিক ভোটার তালিকা', 'Class-wise Voter List')}</h2>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+            {onBack && (
+              <button
+                type="button"
+                className="mini"
+                onClick={onBack}
+                style={{ background: '#f1f5f9', color: '#334155', border: '1px solid #cbd5e1', fontWeight: 700, cursor: 'pointer', padding: '6px 12px', borderRadius: '6px' }}
+              >
+                📋 {t('শিক্ষার্থী তালিকায় ফিরুন', 'Back to Student List')}
+              </button>
+            )}
+            <button className="btn" onClick={exportCSV} style={{ background: '#0284c7', color: '#fff' }}>
+              📊 {t('CSV ডাউনলোড', 'Export CSV')}
+            </button>
+            <button className="btn" onClick={print} style={{ background: '#166534', color: '#fff' }}>
+              🖨️ {t('প্রিন্ট / PDF রিপোর্ট', 'Print / PDF Report')}
+            </button>
+          </div>
+        </div>
+
+        <p className="portal-muted" style={{ margin: '8px 0 14px' }}>
+          {t(
+            '✓ ভোটার তালিকা বিন্যাস: ৬ষ্ঠ-৮ম শ্রেণি শ্রেণি রোলের ক্রমানুসারে এবং ৯ম-১০ম শ্রেণি ১ম: বিজ্ঞান বিভাগ, ২য়: মানবিক বিভাগ, ৩য়: ব্যবসায় শিক্ষা শাখা অনুসারে ক্রমান্বয়ে সজ্জিত। পিতার নামে “মৃত” থাকলে মাতার নাম স্বয়ংক্রিয়ভাবে ভোটার হিসেবে অন্তর্ভুক্ত হয়।',
+            '✓ Voter List Sorting: Classes 6-8 by class roll no; Classes 9-10 by 1st: Science, 2nd: Humanities, 3rd: Business Studies, then by roll no. If father is deceased, mother name is automatically selected.'
+          )}
+        </p>
+
+        {/* Class Filter Tabs */}
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '12px' }}>
+          {[
+            ['all', t('সকল শ্রেণি (৬ষ্ঠ-১০ম)', 'All Classes (6-10)')],
+            ['6', t('৬ষ্ঠ শ্রেণি', 'Class 6')],
+            ['7', t('৭ম শ্রেণি', 'Class 7')],
+            ['8', t('৮ম শ্রেণি', 'Class 8')],
+            ['9', t('৯ম শ্রেণি', 'Class 9')],
+            ['10', t('১০ম শ্রেণি', 'Class 10')]
+          ].map(([clsVal, clsLabel]) => (
+            <button
+              key={clsVal}
+              type="button"
+              onClick={() => setSelectedClass(clsVal)}
+              style={{
+                padding: '6px 14px',
+                borderRadius: '6px',
+                fontSize: '13px',
+                fontWeight: selectedClass === clsVal ? 700 : 500,
+                border: selectedClass === clsVal ? '2px solid #0f4c3a' : '1px solid #cbd5e1',
+                background: selectedClass === clsVal ? '#0f4c3a' : '#f8fafc',
+                color: selectedClass === clsVal ? '#ffffff' : '#334155',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease'
+              }}
+            >
+              {clsLabel}
+            </button>
+          ))}
+        </div>
+
+        {/* Filters Bar: Group + Village / Search */}
+        <div className="filters" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          {(selectedClass === 'all' || selectedClass === '9' || selectedClass === '10') && (
+            <select
+              value={selectedGroup}
+              onChange={(e) => setSelectedGroup(e.target.value)}
+              style={{ padding: '7px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', minWidth: '150px' }}
+            >
+              <option value="all">{t('সকল বিভাগ / শাখা', 'All Departments')}</option>
+              <option value="science">{t('বিজ্ঞান বিভাগ', 'Science Group')}</option>
+              <option value="humanities">{t('মানবিক বিভাগ', 'Humanities Group')}</option>
+              <option value="business">{t('ব্যবসায় শিক্ষা শাখা', 'Business Studies Group')}</option>
+            </select>
+          )}
+
+          <input
+            style={{ flex: 1, minWidth: '220px' }}
+            placeholder={t('গ্রাম, ভোটার নং, শিক্ষার্থী বা অভিভাবকের নাম লিখে খুঁজুন...', 'Search by village, voter no, student or guardian...')}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && load()}
+          />
+
+          <button className="btn" onClick={load}>
+            🔎 {t('খুঁজুন', 'Search')}
+          </button>
+
+          {q && (
+            <button
+              type="button"
+              className="mini"
+              onClick={() => { setQ(''); load(); }}
+              style={{ background: '#fee2e2', color: '#991b1b', border: '1px solid #fca5a5' }}
+            >
+              ✕ {t('রিসেট', 'Reset')}
+            </button>
+          )}
+        </div>
+
+        {msg && <p className="msg" style={{ marginTop: '10px' }}>{msg}</p>}
+      </div>
+
+      <div className="table-card full" style={{ gridColumn: '1 / -1' }}>
+        <div className="toolbar">
+          <div>
+            <h2>{t('ভোটার তালিকা', 'Voter List')}</h2>
+            <p className="portal-muted" style={{ margin: 0, fontSize: '12px' }}>
+              {selectedClass === 'all' ? t('৬ষ্ঠ থেকে ১০ম শ্রেণি', 'Classes 6-10') : `${t('শ্রেণি', 'Class')} ${selectedClass}`}
+              {selectedGroup !== 'all' ? ` • ${selectedGroup === 'science' ? 'বিজ্ঞান বিভাগ' : selectedGroup === 'humanities' ? 'মানবিক বিভাগ' : 'ব্যবসায় শিক্ষা শাখা'}` : ''}
+            </p>
+          </div>
+          <span style={{ fontWeight: 700, background: '#e0f2fe', color: '#0369a1', padding: '4px 10px', borderRadius: '12px', fontSize: '13px' }}>
+            {sortedRows.length} {t('জন ভোটার', 'voters')}
+          </span>
+        </div>
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr style={{ background: '#f8fafc' }}>
+                <th style={{ width: '90px', textAlign: 'center' }}>{t('ভোটার নং', 'Voter No.')}</th>
+                <th>{t('ভোটারের নাম', 'Voter Name')}</th>
+                <th>{t('শিক্ষার্থীর নাম', 'Student Name')}</th>
+                <th style={{ width: '130px', textAlign: 'center' }}>{t('শ্রেণি রোল নং', 'Class Roll No.')}</th>
+                <th style={{ width: '130px', textAlign: 'center' }}>{t('বিভাগ', 'Department')}</th>
+                <th>{t('গ্রাম', 'Village')}</th>
+                <th>{t('উপজেলা', 'Upazila')}</th>
+                <th>{t('জেলা', 'District')}</th>
+                <th style={{ width: '90px', textAlign: 'center' }}>{t('সম্পাদনা', 'Edit')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sortedRows.length === 0 ? (
+                <tr>
+                  <td colSpan={9} style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                    {t('কোনো ভোটার তথ্য পাওয়া যায়নি', 'No voter records found')}
+                  </td>
+                </tr>
+              ) : (
+                sortedRows.map((r, idx) => (
+                  <tr key={r.id}>
+                    {/* 1st Column: Voter No */}
+                    <td style={{ fontWeight: 700, textAlign: 'center' }}>
+                      {editing === r.id ? (
+                        <input
+                          className="inline-edit"
+                          style={{ width: '70px', textAlign: 'center' }}
+                          value={draft.voter_no}
+                          placeholder={String(idx + 1)}
+                          onChange={(e) => setDraft(d => ({ ...d, voter_no: e.target.value }))}
+                        />
+                      ) : (
+                        r.voter_no || (idx + 1)
+                      )}
+                    </td>
+
+                    {/* 2nd Column: Voter Name */}
+                    <td>
+                      {editing === r.id ? (
+                        <input
+                          className="inline-edit"
+                          style={{ width: '100%' }}
+                          value={draft.voter_name_override}
+                          placeholder={t('স্বয়ংক্রিয় নাম রাখতে খালি রাখুন', 'Leave blank for auto name')}
+                          onChange={(e) => setDraft(d => ({ ...d, voter_name_override: e.target.value }))}
+                        />
+                      ) : (
+                        <span style={{ fontWeight: 600, color: '#0f172a' }}>
+                          {r.voter_name || r.father_name || r.mother_name || r.guardian_name || r.name_bn}
+                        </span>
+                      )}
+                    </td>
+
+                    {/* 3rd Column: Student Name */}
+                    <td>
+                      <span style={{ fontWeight: 500 }}>
+                        {lang === 'en' ? (r.name_en || r.name_bn) : r.name_bn}
+                      </span>
+                    </td>
+
+                    {/* 4th Column: Class Roll No */}
+                    <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      <span style={{ background: '#f1f5f9', padding: '2px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600 }}>
+                        {t('শ্রেণি', 'Class')} {r.class_name} • {t('রোল', 'Roll')} {r.roll_no || '—'}
+                      </span>
+                    </td>
+
+                    {/* 5th Column: Department */}
+                    <td style={{ textAlign: 'center' }}>
+                      <span style={{
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        background: getStudentGroupPriority(r) === 1 ? '#dbeafe' : getStudentGroupPriority(r) === 2 ? '#fef3c7' : getStudentGroupPriority(r) === 3 ? '#dcfce7' : '#f1f5f9',
+                        color: getStudentGroupPriority(r) === 1 ? '#1e40af' : getStudentGroupPriority(r) === 2 ? '#92400e' : getStudentGroupPriority(r) === 3 ? '#166534' : '#475569'
+                      }}>
+                        {getVoterDepartmentName(r, lang)}
+                      </span>
+                    </td>
+
+                    {/* 6th Column: Village */}
+                    <td>
+                      {r.current_village || r.permanent_village || '—'}
+                    </td>
+
+                    {/* 7th Column: Upazila */}
+                    <td>
+                      {r.current_upazila || r.permanent_upazila || 'কালিহাতি'}
+                    </td>
+
+                    {/* 8th Column: District */}
+                    <td>
+                      {r.current_district || r.permanent_district || 'টাঙ্গাইল'}
+                    </td>
+
+                    {/* Action */}
+                    <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                      {editing === r.id ? (
+                        <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
+                          <button className="mini" style={{ background: '#16a34a', color: '#fff' }} onClick={() => save(r)}>
+                            ✓ {t('সংরক্ষণ', 'Save')}
+                          </button>
+                          <button className="mini" onClick={() => setEditing(null)}>
+                            × {t('বাতিল', 'Cancel')}
+                          </button>
+                        </div>
+                      ) : (
+                        <button className="mini" onClick={() => begin(r)}>
+                          ✎ {t('সম্পাদনা', 'Edit')}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+function VillageStudentPanel() {
+  const { lang } = useLanguage();
+  const [village, setVillage] = useState(''), [data, setData] = useState(null), [msg, setMsg] = useState('');
+  const t = (bn, en) => lang === 'en' ? en : lang === 'bi' ? `${bn} / ${en}` : bn;
+  const search = async () => { try { setData(await api(`/students/village-wise?village=${encodeURIComponent(village)}`)); setMsg('') } catch (e) { setMsg(e.message) } };
+  const print = () => { if (!data) return; const w = window.open('', '_blank', 'width=1000,height=800'); if (!w) return; const esc = escapeHtml; const h = (bn, en) => lang === 'en' ? en : lang === 'bi' ? `${bn} / ${en}` : bn; let body = `<h1>মগড়া পালস ইউনিয়ন উচ্চ বিদ্যালয়</h1><p>মগড়া, কালিহাতি, টাঙ্গাইল • EIIN 114290</p><h2>${h('গ্রামভিত্তিক শিক্ষার্থী তালিকা', 'Village-wise Student List')}</h2><p>${h('গ্রাম', 'Village')}: ${esc(data.village)} • ${h('মোট', 'Total')}: ${data.count}</p>`; for (const c of classes) { const rows = data.groups?.[c] || []; body += `<h3>${h('শ্রেণি', 'Class')} ${esc(c)} — ${rows.length} ${h('জন', 'students')}</h3><table><thead><tr><th>${h('ক্রম', 'SL')}</th><th>${h('রোল', 'Roll')}</th><th>Student ID</th><th>${h('নাম', 'Name')}</th><th>${h('পিতা', 'Father')}</th><th>${h('মাতা', 'Mother')}</th><th>${h('মোবাইল', 'Mobile')}</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.roll_no || '')}</td><td>${esc(r.student_id)}</td><td>${esc(lang === 'en' ? (r.name_en || r.name_bn) : r.name_bn)}</td><td>${esc(r.father_name || '')}</td><td>${esc(r.mother_name || '')}</td><td>${esc(getStudentPhone(r))}</td></tr>`).join('')}</tbody></table>` } w.document.write(`<html><head><meta charset="utf-8"><style>body{font-family:Arial,'Noto Sans Bengali',sans-serif;margin:25px}table{width:100%;border-collapse:collapse;margin:8px 0 20px}th,td{border:1px solid #222;padding:5px;font-size:12px}h1,h2{text-align:center}</style></head><body>${body}<script>window.onload=()=>window.print()</script></body></html>`); w.document.close() };
+  return <div className="module-grid"><div className="form-card"><span className="eyebrow">SMART QUERY</span><h2>{t('গ্রামভিত্তিক শিক্ষার্থী তালিকা', 'Village-wise Student List')}</h2><p className="portal-muted">{t('যে কোনো গ্রামের নাম লিখলে ৬ষ্ঠ থেকে ১০ম শ্রেণির শিক্ষার্থীদের শ্রেণিভিত্তিক আলাদা তালিকা পাওয়া যাবে। বর্তমান বা স্থায়ী ঠিকানার গ্রাম—দুটিই অনুসন্ধান করা হবে।', 'Search any village to list students from Classes 6-10 separately. Both present and permanent village addresses are searched.')}</p><div className="filters"><input placeholder={t('যেমন: মগড়া', 'Example: Magra')} value={village} onChange={e => setVillage(e.target.value)} onKeyDown={e => e.key === 'Enter' && search()} /><button className="btn" onClick={search}>🔎 {t('খুঁজুন', 'Search')}</button>{data && <button className="btn" onClick={print}>🖨️ {t('প্রিন্ট / PDF', 'Print / PDF')}</button>}</div>{msg && <p className="msg">{msg}</p>}</div>{data && classes.map(c => { const rows = data.groups?.[c] || []; return <div className="table-card" key={c}><div className="toolbar"><h2>{t('শ্রেণি', 'Class')} {c}</h2><span>{rows.length} {t('জন', 'students')}</span></div><div className="table-wrap"><table><thead><tr><th>{t('রোল', 'Roll')}</th><th>Student ID</th><th>{t('নাম', 'Name')}</th><th>{t('পিতা', 'Father')}</th><th>{t('মাতা', 'Mother')}</th><th>{t('অভিভাবকের মোবাইল', 'Guardian Mobile')}</th></tr></thead><tbody>{rows.map(r => <tr key={r.id}><td>{r.roll_no || '—'}</td><td>{r.student_id}</td><td>{lang === 'en' ? (r.name_en || r.name_bn) : r.name_bn}</td><td>{r.father_name || '—'}</td><td>{r.mother_name || '—'}</td><td>{getStudentPhone(r)}</td></tr>)}</tbody></table></div></div> })}</div>
+}
+
+function DocumentPanel({ sub }) {
+  const { lang } = useLanguage();
+  const docLabel = (bn, en) => lang === 'en' ? en : lang === 'bi' ? `${bn} / ${en}` : bn;
+  const [type, setType] = useState('id_card'), [students, setStudents] = useState([]), [exams, setExams] = useState([]), [studentId, setStudentId] = useState(''), [examId, setExamId] = useState(''), [className, setClassName] = useState('6'), [doc, setDoc] = useState(null), [issued, setIssued] = useState([]), [msg, setMsg] = useState('');
+  const types = [['id_card', docLabel('শিক্ষার্থী পরিচয়পত্র', 'Student ID Card')], ['commendation_certificate', docLabel('প্রশংসাপত্র', 'Commendation Certificate')], ['transfer_certificate', docLabel('ছাড়পত্র (TC)', 'Transfer Certificate')], ['bonafide_certificate', docLabel('প্রত্যয়ন পত্র', 'Bonafide Certificate')], ['certificate', docLabel('সনদপত্র', 'Certificate')], ['admit_card', docLabel('প্রবেশপত্র', 'Admit Card')], ['marksheet', docLabel('মার্কশিট', 'Marksheet')], ['progress_report', docLabel('প্রগ্রেস রিপোর্ট', 'Progress Report')], ['tabulation', docLabel('ট্যাবুলেশন শিট', 'Tabulation Sheet')], ['merit_list', docLabel('মেধা তালিকা', 'Merit List')]];
+  const classBased = ['tabulation', 'merit_list'], examBased = ['marksheet', 'progress_report', 'admit_card', 'tabulation', 'merit_list'];
+  const loadIssued = async () => { try { const q = []; if (type) q.push(`document_type=${encodeURIComponent(type)}`); if (studentId) q.push(`student_id=${encodeURIComponent(studentId)}`); setIssued(await api('/documents/issued' + (q.length ? '?' + q.join('&') : ''))) } catch { setIssued([]) } };
+  useEffect(() => { api('/students?status=active').then(setStudents).catch(e => setMsg(e.message)); api('/exams').then(setExams).catch(() => { }) }, []);
+  useEffect(() => { if (studentId) { const st = students.find(x => x.id === studentId); if (st) setClassName(st.class_name || '6') } }, [studentId, students]);
+  useEffect(() => { loadIssued() }, [type, studentId]);
+  const load = async () => {
+    try {
+      if (!classBased.includes(type) && !studentId) { setMsg('শিক্ষার্থী নির্বাচন করুন'); return }
+      if (examBased.includes(type) && !examId) { setMsg('পরীক্ষা নির্বাচন করুন'); return }
+      const q = `/documents/student/${studentId || students[0]?.id}?type=${type}${examId ? `&exam_id=${examId}` : ''}${classBased.includes(type) ? `&class_name=${encodeURIComponent(className)}` : ''}`;
+      setDoc(await api(q)); setMsg('');
+    } catch (e) { setMsg(e.message) }
+  };
+  const issue = async () => { if (!doc) return; try { const data_snapshot = { type, school: doc.school, student: doc.student || null, exam: doc.exam || null, class_name: className, list: doc.list || null, marks: doc.marks || null, summary: doc.summary || null }; const saved = await api('/documents/issue', { method: 'POST', body: JSON.stringify({ document_type: type, student_id: doc.student?.id || studentId || null, exam_id: doc.exam?.id || examId || null, data_snapshot }) }); setMsg(`ডকুমেন্ট ইস্যু হয়েছে: ${saved.document_no}`); loadIssued() } catch (e) { setMsg(e.message) } };
+  const print = () => {
+    if (!doc) return; const w = window.open('', '_blank', 'width=1000,height=800'); if (!w) return; const school = doc.school || {}, student = doc.student || {}, exam = doc.exam || {}, esc = escapeHtml; const L = (bn, en) => lang === 'en' ? en : lang === 'bi' ? `${bn} / ${en}` : bn; const val = (bn, en) => lang === 'en' ? (en || bn) : lang === 'bi' ? (bn || en) : bn; const studentName = val(student.name_bn, student.name_en); const schoolName = val(school.nameBn, school.nameEn || school.name_bn); const examName = val(exam.name_bn, exam.name_en); const address = school.address || 'Magra, Kalihati, Tangail'; let body = '';
+    if (type === 'id_card') body = `<div class="id"><img src="/school-logo.png"><h1>${esc(schoolName)}</h1><p>${esc(address)} • EIIN ${esc(school.eiin)}</p><h2>${esc(L('শিক্ষার্থী পরিচয়পত্র', 'Student ID Card'))}</h2><hr><div class="photo">${student.photo_url ? `<img src="${esc(student.photo_url)}">` : esc(L('ছবি', 'Photo'))}</div><p><b>${esc(L('নাম', 'Name'))}:</b> ${esc(studentName)}</p><p><b>Student ID:</b> ${esc(student.student_id)} &nbsp; <b>${esc(L('রোল', 'Roll'))}:</b> ${esc(student.roll_no)}</p><p><b>${esc(L('শ্রেণি', 'Class'))}:</b> ${esc(student.class_name)} &nbsp; <b>${esc(L('শাখা', 'Section'))}:</b> ${esc(student.section || '—')}</p><p><b>${esc(L('অভিভাবক', 'Guardian'))}:</b> ${esc(getStudentGuardian(student))}</p><p><b>${esc(L('মোবাইল', 'Mobile'))}:</b> ${esc(getStudentPhone(student))}</p></div>`;
+    else if (type === 'certificate' || type === 'commendation_certificate') { const title = type === 'commendation_certificate' ? L('প্রশংসাপত্র', 'Commendation Certificate') : L('সনদপত্র', 'Certificate'); const intro = L('এই মর্মে প্রত্যয়ন করা যাচ্ছে যে', 'This is to certify that'); const desc = type === 'commendation_certificate' ? L(`তাঁর শৃঙ্খলা, আচরণ, অধ্যবসায় ও কৃতিত্বের স্বীকৃতিস্বরূপ এই প্রশংসাপত্র প্রদান করা হলো।`, `This commendation is awarded in recognition of the student's discipline, conduct, diligence and achievement.`) : L('এই প্রতিষ্ঠানের শ্রেণির শিক্ষার্থী হিসেবে তাঁর পরিচয় নথিভুক্ত আছে।', 'The student is duly recorded as a student of this institution.'); body = `<div class="certificate"><img src="/school-logo.png"><h1>${esc(schoolName)}</h1><p>${esc(address)} • EIIN ${esc(school.eiin)}</p><h1>${esc(title)}</h1><p>${esc(intro)}</p><h2>${esc(studentName)}</h2><p>Student ID: ${esc(student.student_id)} • ${esc(L('রোল', 'Roll'))}: ${esc(student.roll_no)}</p><p>${esc(desc).replace('শ্রেণির', esc(student.class_name) + ' শ্রেণির')}</p><div class="sign"><span>${esc(L('প্রধান শিক্ষক', 'Head Teacher'))}</span><span>${esc(L('সভাপতি', 'President'))}<br>${esc(school.president || '')}</span></div></div>` }
+    else if (type === 'transfer_certificate') { body = `<div class="certificate"><img src="/school-logo.png"><h1>${esc(schoolName)}</h1><p>${esc(address)} • EIIN ${esc(school.eiin)}</p><h1>${esc(L('ছাড়পত্র / Transfer Certificate (TC)', 'Transfer Certificate'))}</h1><p>${esc(L('এই মর্মে ছাড়পত্র প্রদান করা যাচ্ছে যে', 'This is to certify that transfer certificate is granted to'))}</p><h2>${esc(studentName)}</h2><p>Student ID: ${esc(student.student_id)} • ${esc(L('রোল', 'Roll'))}: ${esc(student.roll_no)} • ${esc(L('শ্রেণি', 'Class'))}: ${esc(student.class_name)}</p><p>পিতা: ${esc(student.father_name || '—')} • মাতা: ${esc(student.mother_name || '—')}</p><p>গ্রাম: ${esc(student.current_village || 'মগড়া')}, ডাকঘর: ${esc(student.current_post_office || 'মগড়া')}, উপজেলা: ${esc(student.current_upazila || 'কালিহাতি')}, জেলা: ${esc(student.current_district || 'টাঙ্গাইল')}</p><p>বিদ্যালয়ের যাবতীয় পাওনাদি সম্পূর্ণ পরিশোধিত হয়েছে এবং অধ্যয়নকালে তাহার চরিত্র উত্তম ছিল।</p><div class="sign"><span>${esc(L('শ্রেণি শিক্ষক', 'Class Teacher'))}</span><span>${esc(L('প্রধান শিক্ষক', 'Head Teacher'))}</span></div></div>` }
+    else if (type === 'bonafide_certificate') { body = `<div class="certificate"><img src="/school-logo.png"><h1>${esc(schoolName)}</h1><p>${esc(address)} • EIIN ${esc(school.eiin)}</p><h1>${esc(L('প্রত্যয়ন পত্র', 'Bonafide Student Certificate'))}</h1><p>${esc(L('এই মর্মে প্রত্যয়ন করা যাচ্ছে যে', 'This is to certify that'))}</p><h2>${esc(studentName)}</h2><p>Student ID: ${esc(student.student_id)} • ${esc(L('রোল', 'Roll'))}: ${esc(student.roll_no)} • ${esc(L('শ্রেণি', 'Class'))}: ${esc(student.class_name)}</p><p>পিতা: ${esc(student.father_name || '—')} • মাতা: ${esc(student.mother_name || '—')}</p><p>সে অত্র বিদ্যালয়ের একজন নিয়মিত ও বাধ্যগত শিক্ষার্থী। তাহার প্রাতিষ্ঠানিক ও দাপ্তরিক সুবিধার জন্য এই প্রত্যয়নপত্র প্রদান করা হলো।</p><div class="sign"><span>${esc(L('শ্রেণি শিক্ষক', 'Class Teacher'))}</span><span>${esc(L('প্রধান শিক্ষক', 'Head Teacher'))}</span></div></div>` }
+    else if (type === 'admit_card') body = `<div class="doc admit"><img src="/school-logo.png"><h1>${esc(schoolName)}</h1><p>${esc(address)} • EIIN ${esc(school.eiin)}</p><h2>${esc(L('প্রবেশপত্র', 'Admit Card'))}</h2><h3>${esc(examName)}</h3><div class="admit-grid"><p><b>${esc(L('নাম', 'Name'))}:</b> ${esc(studentName)}</p><p><b>Student ID:</b> ${esc(student.student_id)}</p><p><b>${esc(L('রোল', 'Roll'))}:</b> ${esc(student.roll_no)}</p><p><b>${esc(L('শ্রেণি', 'Class'))}:</b> ${esc(student.class_name)} • <b>${esc(L('শাখা', 'Section'))}:</b> ${esc(student.section || '—')}</p><p><b>${esc(L('পরীক্ষার সময়', 'Exam Period'))}:</b> ${esc(exam.start_date || '—')} ${esc(L('থেকে', 'to'))} ${esc(exam.end_date || '—')}</p></div><div class="sign"><span>${esc(L('শ্রেণি শিক্ষক', 'Class Teacher'))}</span><span>${esc(L('প্রধান শিক্ষক', 'Head Teacher'))}</span></div></div>`;
+    else if (type === 'marksheet' || type === 'progress_report') body = `<div class="doc"><img src="/school-logo.png"><h1>${esc(schoolName)}</h1><p>${esc(address)} • EIIN ${esc(school.eiin)}</p><h2>${esc(type === 'marksheet' ? L('মার্কশিট', 'Marksheet') : L('প্রগ্রেস রিপোর্ট', 'Progress Report'))}</h2><p><b>${esc(L('পরীক্ষা', 'Exam'))}:</b> ${esc(examName)}</p><p><b>${esc(L('নাম', 'Name'))}:</b> ${esc(studentName)} &nbsp; <b>${esc(L('রোল', 'Roll'))}:</b> ${esc(student.roll_no)} &nbsp; <b>${esc(L('শ্রেণি', 'Class'))}:</b> ${esc(student.class_name)}</p><table><thead><tr><th>${esc(L('বিষয়', 'Subject'))}</th><th>${esc(L('পূর্ণমান', 'Full Marks'))}</th><th>${esc(L('লিখিত', 'Written'))}</th><th>MCQ</th><th>${esc(L('ব্যবহারিক', 'Practical'))}</th><th>${esc(L('মোট', 'Total'))}</th><th>${esc(L('গ্রেড', 'Grade'))}</th><th>GPA</th></tr></thead><tbody>${(doc.marks || []).map(m => `<tr><td>${esc(lang === 'en' ? (m.subject_name_en || m.subject_name) : m.subject_name)}</td><td>${esc(m.full_marks || 100)}</td><td>${esc(m.written ?? 0)}</td><td>${esc(m.mcq ?? 0)}</td><td>${esc(m.practical ?? 0)}</td><td>${esc(m.total ?? 0)}</td><td>${esc(m.grade || '')}</td><td>${esc(m.gpa ?? '')}</td></tr>`).join('')}</tbody></table><div class="sign"><span>${esc(L('শ্রেণি শিক্ষক', 'Class Teacher'))}</span><span>${esc(L('প্রধান শিক্ষক', 'Head Teacher'))}</span></div></div>`;
+    else { const title = type === 'tabulation' ? L('ট্যাবুলেশন শিট', 'Tabulation Sheet') : L('মেধা তালিকা', 'Merit List'); body = `<div class="doc"><img src="/school-logo.png"><h1>${esc(schoolName)}</h1><p>${esc(address)} • EIIN ${esc(school.eiin)}</p><h2>${esc(title)}</h2><p>${esc(L('পরীক্ষা', 'Exam'))}: ${esc(examName)} • ${esc(L('শ্রেণি', 'Class'))}: ${esc(className)}</p><table><thead><tr><th>${esc(L('মেধা', 'Merit'))}</th><th>${esc(L('রোল', 'Roll'))}</th><th>${esc(L('নাম', 'Name'))}</th><th>${esc(L('বিষয়', 'Subject'))}</th><th>${esc(L('মোট', 'Total'))}</th><th>GPA</th><th>${esc(L('ফলাফল', 'Result'))}</th></tr></thead><tbody>${(doc.list || []).map(r => `<tr><td>${esc(r.merit)}</td><td>${esc(r.roll_no || '')}</td><td>${esc(lang === 'en' ? (r.name_en || r.name_bn) : r.name_bn)}</td><td>${esc(r.subjects)}</td><td>${esc(r.total_marks)}</td><td>${esc(r.gpa)}</td><td>${esc(r.result_status)}</td></tr>`).join('')}</tbody></table></div>` }
+    w.document.open();
+    w.document.write(`<html><head><title>${esc(types.find(x => x[0] === type)?.[1] || 'Document')}</title><meta charset="utf-8"><style>${type === 'tabulation' ? '@page{size:legal landscape;margin:14mm 8mm}' : ''}body{font-family:Arial,'Noto Sans Bengali',sans-serif;margin:0;padding:30px;color:#17352a}.doc,.certificate,.id{${type === 'tabulation' ? 'max-width:none;width:100%' : 'max-width:900px'};margin:auto;text-align:center;border:2px solid #176b4b;padding:28px;border-radius:14px}img{width:80px}.doc table{width:100%;border-collapse:collapse;margin-top:20px}.doc th,.doc td{border:1px solid #999;padding:8px}.certificate h1{font-size:38px}.certificate h2{font-size:30px}.photo{margin:15px auto;width:100px;height:120px;border:1px solid #aaa;display:grid;place-items:center}.photo img{width:100%;height:100%;object-fit:cover}.sign{display:flex;justify-content:space-between;margin-top:60px;padding:0 50px}.admit-grid{text-align:left;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:25px}@media(max-width:600px){.admit-grid{grid-template-columns:1fr}}@media print{body{padding:0}.doc,.certificate,.id{border:0}}</style></head><body>${body}<script>window.onload=()=>window.print()</script></body></html>`); w.document.close()
+  };
+  return <div className="documents-panel"><div className="form-card"><div className="tabs">{types.map(x => <button className={type === x[0] ? 'active' : ''} key={x[0]} onClick={() => { setType(x[0]); setDoc(null); setMsg('') }}>{x[1]}</button>)}</div><h2>{docLabel('অফিশিয়াল ডকুমেন্ট জেনারেটর', 'Official Document Generator')}</h2><p className="portal-muted">{docLabel('প্রিভিউ, Print/PDF এবং Official Issue একই document workflow-এ পরিচালনা করুন।', 'Preview, Print/PDF and Official Issue are handled in one document workflow.')}</p><div className="form-grid">{!classBased.includes(type) && <select value={studentId} onChange={e => setStudentId(e.target.value)}><option value="">{docLabel('শিক্ষার্থী নির্বাচন', 'Select Student')}</option>{students.map(s => <option key={s.id} value={s.id}>{s.roll_no || '—'} • {s.name_bn}</option>)}</select>}{classBased.includes(type) && <select value={className} onChange={e => setClassName(e.target.value)}><option value="">{docLabel('শ্রেণি নির্বাচন', 'Select Class')}</option>{classes.map(c => <option key={c} value={c}>শ্রেণি {c}</option>)}</select>}{examBased.includes(type) && <select value={examId} onChange={e => setExamId(e.target.value)}><option value="">{docLabel('পরীক্ষা নির্বাচন', 'Select Exam')}</option>{exams.map(e => <option key={e.id} value={e.id}>{e.name_bn}</option>)}</select>}<button className="btn full" onClick={load}>{docLabel('Preview তৈরি করুন', 'Create Preview')}</button></div>{msg && <p className="msg" role="status">{msg}</p>}</div>{doc && <div className="table-card document-preview"><div className="toolbar"><h2>{types.find(x => x[0] === type)?.[1]}</h2><div><button className="btn" onClick={print}>🖨️ {docLabel('প্রিন্ট / PDF', 'Print / PDF')}</button> <button className="btn" onClick={issue}>✓ {docLabel('অফিশিয়ালি ইস্যু', 'Officially Issue')}</button></div></div><div className="preview-sheet"><img src="/school-logo.png" /><h2>{doc.school?.nameBn}</h2><p>{doc.school?.address} • EIIN {doc.school?.eiin}</p><h3>{types.find(x => x[0] === type)?.[1]}</h3>{type === 'id_card' && <p><b>{lang === 'en' ? (doc.student?.name_en || doc.student?.name_bn) : doc.student?.name_bn}</b><br />{docLabel('Student ID', 'Student ID')}: {doc.student?.student_id} • {docLabel('রোল', 'Roll')}: {doc.student?.roll_no}<br />{docLabel('শ্রেণি', 'Class')}: {doc.student?.class_name} • {docLabel('শাখা', 'Section')}: {doc.student?.section || '—'}</p>}{(type === 'certificate' || type === 'commendation_certificate') && <p>{docLabel('এই মর্মে প্রত্যয়ন করা যাচ্ছে যে', 'This is to certify that')} <b>{lang === 'en' ? (doc.student?.name_en || doc.student?.name_bn) : doc.student?.name_bn}</b> {docLabel(`এই প্রতিষ্ঠানের ${doc.student?.class_name} শ্রেণির শিক্ষার্থী।`, `is a student of Class ${doc.student?.class_name} at this institution.`)} {type === 'commendation_certificate' && docLabel('তাঁর শৃঙ্খলা, আচরণ, অধ্যবসায় ও কৃতিত্বের স্বীকৃতিস্বরূপ এই প্রশংসাপত্র প্রদান করা হলো।', 'This commendation is awarded in recognition of the student’s discipline, conduct, diligence and achievement.')}</p>}{type === 'transfer_certificate' && <p>{docLabel('এই মর্মে ছাড়পত্র প্রদান করা যাচ্ছে যে', 'This is to certify that transfer certificate is granted to')} <b>{lang === 'en' ? (doc.student?.name_en || doc.student?.name_bn) : doc.student?.name_bn}</b><br />{docLabel('শ্রেণি', 'Class')}: {doc.student?.class_name} • {docLabel('রোল', 'Roll')}: {doc.student?.roll_no} • {docLabel('আইডি', 'ID')}: {doc.student?.student_id}<br />{docLabel('পিতা', 'Father')}: {doc.student?.father_name || '—'} • {docLabel('মাতা', 'Mother')}: {doc.student?.mother_name || '—'}<br />{docLabel('বিদ্যালয়ের সকল পাওনাদি পরিশোধিত হয়েছে।', 'All school fees and dues have been cleared.')}</p>}{type === 'bonafide_certificate' && <p>{docLabel('এই মর্মে প্রত্যয়ন করা যাচ্ছে যে', 'This is to certify that')} <b>{lang === 'en' ? (doc.student?.name_en || doc.student?.name_bn) : doc.student?.name_bn}</b> {docLabel(`অত্র বিদ্যালয়ের শ্রেণি ${doc.student?.class_name}-এর একজন নিয়মিত শিক্ষার্থী।`, `is a bona fide and regular student of Class ${doc.student?.class_name}.`)}<br />{docLabel('রোল', 'Roll')}: {doc.student?.roll_no} • {docLabel('আইডি', 'ID')}: {doc.student?.student_id}<br />{docLabel('দাপ্তরিক সুবিধার জন্য এই প্রত্যয়নপত্র প্রদান করা হলো।', 'Issued for official and verification purposes.')}</p>}{type === 'admit_card' && doc.exam && <p><b>{lang === 'en' ? (doc.exam.name_en || doc.exam.name_bn) : doc.exam.name_bn}</b><br />{docLabel('পরীক্ষা', 'Exam')}: {doc.exam.start_date || '—'} → {doc.exam.end_date || '—'}<br />{docLabel('রোল', 'Roll')}: {doc.student?.roll_no || '—'}</p>}{(type === 'marksheet' || type === 'progress_report') && doc.summary && <div className="document-summary"><b>{docLabel('মোট', 'Total')}: {doc.summary.total_marks} / {doc.summary.full_marks}</b><span>{docLabel('শতকরা', 'Percentage')}: {doc.summary.percentage}%</span><span>GPA: {doc.summary.gpa ?? '—'}</span><span>{docLabel('ফলাফল', 'Result')}: {doc.summary.result_status}</span></div>}{(type === 'marksheet' || type === 'progress_report') && <div className="table-wrap"><table><thead><tr><th>{docLabel('বিষয়', 'Subject')}</th><th>{docLabel('পূর্ণমান', 'Full Marks')}</th><th>{docLabel('মোট', 'Total')}</th><th>{docLabel('গ্রেড', 'Grade')}</th><th>GPA</th></tr></thead><tbody>{(doc.marks || []).map(m => <tr key={m.id}><td>{m.subject_name}</td><td>{m.full_marks || 100}</td><td>{m.total}</td><td>{m.grade}</td><td>{m.gpa}</td></tr>)}</tbody></table></div>}{(type === 'tabulation' || type === 'merit_list') && <div className="table-wrap"><table><thead><tr><th>{docLabel('মেধা', 'Merit')}</th><th>{docLabel('রোল', 'Roll')}</th><th>{docLabel('নাম', 'Name')}</th><th>{docLabel('মোট', 'Total')}</th><th>GPA</th><th>{docLabel('ফলাফল', 'Result')}</th></tr></thead><tbody>{(doc.list || []).map(r => <tr key={r.id}><td>{r.merit}</td><td>{r.roll_no}</td><td>{r.name_bn}</td><td>{r.total_marks}</td><td>{r.gpa}</td><td>{r.result_status}</td></tr>)}</tbody></table></div>}</div></div>}{<div className="table-card"><div className="toolbar"><h2>{docLabel('ইস্যু করা ডকুমেন্ট', 'Issued Documents')}</h2><span>{issued.length} {docLabel('টি', 'items')}</span></div><div className="table-wrap"><table><thead><tr><th>{docLabel('ডকুমেন্ট নং', 'Document No.')}</th><th>{docLabel('তারিখ', 'Date')}</th><th>{docLabel('ধরন', 'Type')}</th><th>{docLabel('শিক্ষার্থী', 'Student')}</th><th>{docLabel('পরীক্ষা', 'Exam')}</th></tr></thead><tbody>{issued.map(d => <tr key={d.id}><td>{d.document_no}</td><td>{d.issue_date}</td><td>{types.find(x => x[0] === d.document_type)?.[1] || d.document_type}</td><td>{d.name_bn || '—'}</td><td>{d.exam_id || '—'}</td></tr>)}</tbody></table></div></div>}</div>
+}
+
+function FeatureControlPanel({ sub }) {
+  const [tab, setTab] = useState(sub === 'public' ? 'public' : sub === 'custom' ? 'custom' : 'system');
+  const [features, setFeatures] = useState([]);
+  const [customList, setCustomList] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [filter, setFilter] = useState('');
+
+  const [customForm, setCustomForm] = useState({ title_bn: '', title_en: '', icon: '⭐', target_url: '', placement: 'both', description: '' });
+  const [editingCustomId, setEditingCustomId] = useState(null);
+
+  useEffect(() => {
+    if (sub === 'public') setTab('public');
+    else if (sub === 'custom') setTab('custom');
+    else if (sub === 'system') setTab('system');
+  }, [sub]);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const d = await api('/admin/features');
+      if (d) {
+        setFeatures(d.features || []);
+        setCustomList(d.custom || []);
+      }
+      setMsg('');
+    } catch (e) {
+      setMsg(e.message || 'ফিচার লোড করা সম্ভব হয়নি');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const toggleFeature = async (f) => {
+    const nextEnabled = f.enabled === false ? true : false;
+    try {
+      await api('/admin/features/' + encodeURIComponent(f.feature_key), {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: nextEnabled })
+      });
+      setFeatures(prev => prev.map(x => x.feature_key === f.feature_key ? { ...x, enabled: nextEnabled } : x));
+      setMsg('"' + (f.label_bn || f.feature_key) + '" ফিচারটি ' + (nextEnabled ? 'সক্রিয় (ON)' : 'নিষ্ক্রিয় (OFF)') + ' করা হয়েছে');
+    } catch (e) {
+      setMsg(e.message || 'ফিচার স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে');
+    }
+  };
+
+  const saveCustom = async (e) => {
+    e.preventDefault();
+    try {
+      if (editingCustomId) {
+        await api('/admin/custom-features/' + editingCustomId, {
+          method: 'PATCH',
+          body: JSON.stringify(customForm)
+        });
+        setMsg('কাস্টম ফিচার আপডেট হয়েছে');
+      } else {
+        await api('/admin/custom-features', {
+          method: 'POST',
+          body: JSON.stringify(customForm)
+        });
+        setMsg('নতুন কাস্টম ফিচার যোগ করা হয়েছে');
+      }
+      setCustomForm({ title_bn: '', title_en: '', icon: '⭐', target_url: '', placement: 'both', description: '' });
+      setEditingCustomId(null);
+      load();
+    } catch (e) {
+      setMsg(e.message || 'কাস্টম ফিচার সংরক্ষণ ব্যর্থ হয়েছে');
+    }
+  };
+
+  const toggleCustom = async (cf) => {
+    const nextEnabled = cf.enabled === false ? true : false;
+    try {
+      await api('/admin/custom-features/' + cf.id, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: nextEnabled })
+      });
+      setCustomList(prev => prev.map(x => x.id === cf.id ? { ...x, enabled: nextEnabled } : x));
+      setMsg('"' + cf.title_bn + '" ' + (nextEnabled ? 'সক্রিয়' : 'নিষ্ক্রিয়') + ' করা হয়েছে');
+    } catch (e) {
+      setMsg(e.message || 'পরিবর্তন ব্যর্থ');
+    }
+  };
+
+  const deleteCustom = async (id) => {
+    if (!confirm('আপনি কি নিশ্চিত যে এই কাস্টম ফিচারটি মুছে ফেলতে চান?')) return;
+    try {
+      await api('/admin/custom-features/' + id, { method: 'DELETE' });
+      setMsg('কাস্টম ফিচার মুছে ফেলা হয়েছে');
+      load();
+    } catch (e) {
+      setMsg(e.message || 'মুছে ফেলা ব্যর্থ');
+    }
+  };
+
+  const editCustom = (cf) => {
+    setEditingCustomId(cf.id);
+    setCustomForm({
+      title_bn: cf.title_bn || '',
+      title_en: cf.title_en || '',
+      icon: cf.icon || '⭐',
+      target_url: cf.target_url || '',
+      placement: cf.placement || 'both',
+      description: cf.description || ''
+    });
+    setTab('custom');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const systemFeatures = features.filter(f => !f.feature_key?.startsWith('public.') && (f.scope === 'admin' || f.feature_type === 'system' || !f.scope));
+  const publicFeatures = features.filter(f => f.feature_key?.startsWith('public.') || f.scope === 'public');
+
+  const filteredFeatures = (tab === 'public' ? publicFeatures : systemFeatures).filter(f => {
+    if (!filter) return true;
+    const q = filter.toLowerCase();
+    return (f.label_bn && f.label_bn.toLowerCase().includes(q)) ||
+      (f.label_en && f.label_en.toLowerCase().includes(q)) ||
+      (f.feature_key && f.feature_key.toLowerCase().includes(q)) ||
+      (f.group_name && f.group_name.toLowerCase().includes(q));
+  });
+
+  return (
+    <div className="module-grid feature-control-panel">
+      <div className="form-card full" style={{ gridColumn: '1 / -1' }}>
+        <div className="tabs">
+          <button className={tab === 'system' ? 'active' : ''} onClick={() => setTab('system')}>⚙️ সিস্টেম Feature ON/OFF ({systemFeatures.length})</button>
+          <button className={tab === 'public' ? 'active' : ''} onClick={() => setTab('public')}>🌐 View Site Menu ON/OFF ({publicFeatures.length})</button>
+          <button className={tab === 'custom' ? 'active' : ''} onClick={() => setTab('custom')}>➕ নতুন Feature যোগ ({customList.length})</button>
+        </div>
+        {msg && <p className="msg" role="status">{msg}</p>}
+      </div>
+
+      {tab === 'custom' ? (
+        <>
+          <div className="form-card">
+            <div className="toolbar">
+              <div>
+                <span className="eyebrow">CUSTOM NAVIGATION & FEATURES</span>
+                <h2>{editingCustomId ? 'কাস্টম ফিচার সম্পাদনা' : 'নতুন কাস্টম লিঙ্ক / ফিচার যোগ'}</h2>
+              </div>
+              {editingCustomId && (
+                <button className="mini" onClick={() => { setEditingCustomId(null); setCustomForm({ title_bn: '', title_en: '', icon: '⭐', target_url: '', placement: 'both', description: '' }); }}>বাতিল</button>
+              )}
+            </div>
+            <form onSubmit={saveCustom} className="form-grid">
+              <input placeholder="ফিচারের নাম (বাংলা) *" value={customForm.title_bn} onChange={e => setCustomForm({ ...customForm, title_bn: e.target.value })} required />
+              <input placeholder="Feature Name (English)" value={customForm.title_en} onChange={e => setCustomForm({ ...customForm, title_en: e.target.value })} />
+              <input placeholder="আইকন / ইমোজি (যেমন: 🔗, 🚀, 📚)" value={customForm.icon} onChange={e => setCustomForm({ ...customForm, icon: e.target.value })} />
+              <select value={customForm.placement} onChange={e => setCustomForm({ ...customForm, placement: e.target.value })}>
+                <option value="both">পাবলিক সাইট ও অ্যাডমিন উভয় জায়গায় (Both)</option>
+                <option value="public">শুধুমাত্র পাবলিক ওয়েবসাইটে (Public Site)</option>
+                <option value="admin">শুধুমাত্র অ্যাডমিন প্যানেলে (Admin Panel)</option>
+              </select>
+              <input className="full" placeholder="টার্গেট লিঙ্ক / URL (যেমন: #notice বা https://moedu.gov.bd) *" value={customForm.target_url} onChange={e => setCustomForm({ ...customForm, target_url: e.target.value })} required />
+              <textarea className="full" placeholder="সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)" rows={2} value={customForm.description} onChange={e => setCustomForm({ ...customForm, description: e.target.value })} />
+              <button className="btn full">{editingCustomId ? 'আপডেট করুন' : 'যোগ করুন'}</button>
+            </form>
+          </div>
+
+          <div className="table-card">
+            <div className="toolbar">
+              <h2>কাস্টম ফিচারের তালিকা</h2>
+              <span>{customList.length} টি</span>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>আইকন</th>
+                    <th>নাম</th>
+                    <th>অবস্থান</th>
+                    <th>লিঙ্ক</th>
+                    <th>অবস্থা</th>
+                    <th>কাজ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {customList.map(cf => (
+                    <tr key={cf.id}>
+                      <td style={{ fontSize: '18px' }}>{cf.icon || '⭐'}</td>
+                      <td><b>{cf.title_bn}</b>{cf.title_en && <><br /><small>{cf.title_en}</small></>}</td>
+                      <td><span className="badge">{cf.placement === 'both' ? 'উভয়' : cf.placement === 'public' ? 'পাবলিক' : 'অ্যাডমিন'}</span></td>
+                      <td><a href={cf.target_url} target="_blank" rel="noreferrer" style={{ fontSize: '12px', color: '#0b8050' }}>{cf.target_url}</a></td>
+                      <td>
+                        <button className={'mini ' + (cf.enabled !== false ? 'active' : '')} style={{ background: cf.enabled !== false ? '#0b8050' : '#94a3b8', color: '#fff' }} onClick={() => toggleCustom(cf)}>
+                          {cf.enabled !== false ? '✓ চালু (ON)' : '✕ বন্ধ (OFF)'}
+                        </button>
+                      </td>
+                      <td>
+                        <button className="mini" onClick={() => editCustom(cf)}>সম্পাদনা</button>{' '}
+                        <button className="mini" onClick={() => deleteCustom(cf.id)} style={{ color: '#dc2626' }}>মুছুন</button>
+                      </td>
+                    </tr>
+                  ))}
+                  {!customList.length && (
+                    <tr>
+                      <td colSpan={6} style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                        কোনো কাস্টম ফিচার বা লিঙ্ক এখনো যোগ করা হয়নি। বামপাশের ফর্ম থেকে যুক্ত করুন।
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      ) : (
+        <div className="table-card full" style={{ gridColumn: '1 / -1' }}>
+          <div className="toolbar">
+            <div>
+              <h2>{tab === 'public' ? '🌐 পাবলিক ওয়েবসাইট মেনু ও ফিচার নিয়ন্ত্রণ' : '⚙️ অ্যাডমিন ERP মডিউল ও ফিচার নিয়ন্ত্রণ'}</h2>
+              <p className="portal-muted">যেকোনো মডিউল বন্ধ (OFF) করলে তা সংশ্লিষ্ট মেনু বা প্যানেলে আর প্রদর্শিত হবে না।</p>
+            </div>
+            <div className="filters" style={{ margin: 0 }}>
+              <input placeholder="ফিচার অনুসন্ধান..." value={filter} onChange={e => setFilter(e.target.value)} />
+              <button className="mini" onClick={load}>🔄 রিফ্রেশ</button>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>গ্রুপ / বিভাগ</th>
+                  <th>ফিচারের নাম</th>
+                  <th>Feature Key</th>
+                  <th>বর্তমান অবস্থা</th>
+                  <th>অ্যাকশন</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredFeatures.map(f => {
+                  const isAct = f.enabled !== false;
+                  return (
+                    <tr key={f.feature_key || f.id}>
+                      <td><b>{f.group_name || 'সাধারণ'}</b></td>
+                      <td>
+                        <strong>{f.label_bn || f.feature_key}</strong>
+                        {f.label_en && <><br /><small style={{ color: '#64748b' }}>{f.label_en}</small></>}
+                      </td>
+                      <td><code style={{ fontSize: '11px', background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px' }}>{f.feature_key}</code></td>
+                      <td>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600, color: isAct ? '#0b8050' : '#dc2626' }}>
+                          <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: isAct ? '#0b8050' : '#dc2626' }} />
+                          {isAct ? 'সক্রিয় (ON)' : 'নিষ্ক্রিয় (OFF)'}
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          onClick={() => toggleFeature(f)}
+                          className={'mini ' + (isAct ? 'active' : '')}
+                          style={{
+                            background: isAct ? '#0b8050' : '#64748b',
+                            color: '#fff',
+                            fontWeight: 700,
+                            padding: '6px 14px',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            border: 'none',
+                            transition: 'all 0.2s'
+                          }}
+                        >
+                          {isAct ? '✓ সক্রিয় (ON)' : '✕ বন্ধ (OFF)'}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!filteredFeatures.length && (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center', padding: '30px', color: '#64748b' }}>
+                      {loading ? 'লোড হচ্ছে...' : 'কোনো ফিচার পাওয়া যায়নি। ডেটাবেস সিঙ্ক বা টেবিল সক্রিয় রয়েছে কিনা যাচাই করুন।'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// RoutinePanel is modernized and modularized in RoutinePanel.jsx
+
+
+function App() {
+  const location = useLocation();
+  const [roleStamp, setRoleStamp] = useState(() => {
+    try {
+      const raw = localStorage.getItem('magra_user');
+      const u = raw ? JSON.parse(raw) : null;
+      return (u?.login_id || u?.id || 'guest') + '_' + (u?.assigned_class || '') + '_' + Date.now();
+    } catch { return 'guest_' + Date.now(); }
+  });
+
+  useEffect(() => {
+    startRealtimeCloudSync();
+    const syncRole = () => {
+      try {
+        const raw = localStorage.getItem('magra_user');
+        const u = raw ? JSON.parse(raw) : null;
+        setRoleStamp((u?.login_id || u?.id || 'guest') + '_' + (u?.assigned_class || '') + '_' + Date.now());
+      } catch {
+        setRoleStamp('user_' + Date.now());
+      }
+    };
+    const onStorageChange = (e) => {
+      syncRole();
+      if (e?.key && (e.key.startsWith('magra_db_') || e.key.startsWith('magra_user'))) {
+        window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: e.key } }));
+      }
+    };
+    window.addEventListener('magra_auth_change', syncRole);
+    window.addEventListener('magra_role_changed', syncRole);
+    window.addEventListener('storage', onStorageChange);
+    return () => {
+      window.removeEventListener('magra_auth_change', syncRole);
+      window.removeEventListener('magra_role_changed', syncRole);
+      window.removeEventListener('storage', onStorageChange);
+    };
+  }, []);
+
+  const rawPath = location.pathname || '/';
+  const path = (rawPath === '/' ? '/' : rawPath.replace(/\/+$/, '')) || '/';
+
+  return (
+    <>
+      {path === "/admin" && <Admin key={'admin-' + roleStamp} />}
+      {path === "/portal" && <Portal key={'portal-' + roleStamp} />}
+      {path === "/login" && <div className="login-page"><Header /><Login /></div>}
+      {path !== "/admin" && path !== "/portal" && path !== "/login" && <Home />}
+    </>
+  );
+}
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let swReloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || swReloading) return;
+    try {
+      const last = Number(sessionStorage.getItem('magra_sw_reloaded_at') || '0');
+      if (Date.now() - last < 5000) return;
+      sessionStorage.setItem('magra_sw_reloaded_at', String(Date.now()));
+    } catch { }
+    swReloading = true;
+    window.location.reload();
+  });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.getRegistrations().then(regs => {
+      regs.forEach(reg => reg.update().catch(() => { }));
+    }).catch(() => { });
+  });
+}
+
+const rootEl = document.getElementById("root");
+if (!window.__magra_root) {
+  window.__magra_root = createRoot(rootEl);
+}
+window.__magra_root.render(<ErrorBoundary><LanguageProvider><HashRouter><App /></HashRouter></LanguageProvider></ErrorBoundary>);

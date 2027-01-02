@@ -41,6 +41,8 @@ export function PromotionPanel({
   const [sscRoster, setSscRoster] = useState([]); // Array of class 10 SSC candidate items
   const [historyList, setHistoryList] = useState([]);
   const [existingTargetCount, setExistingTargetCount] = useState(0);
+  const [targetPreviewList, setTargetPreviewList] = useState([]);
+  const [showTargetPreview, setShowTargetPreview] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [lastExecVerification, setLastExecVerification] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -156,13 +158,16 @@ export function PromotionPanel({
 
       try {
         const targetStdRaw = await api(`/students?class_name=${nextCls}&academic_year=${encodeURIComponent(targetYear)}`);
-        const alreadyInTarget = (Array.isArray(targetStdRaw) ? targetStdRaw : []).filter(s =>
+        const targetArr = Array.isArray(targetStdRaw) ? targetStdRaw : [];
+        setTargetPreviewList(targetArr);
+        const alreadyInTarget = targetArr.filter(s =>
           String(s.academic_year || '') === String(targetYear) &&
           Array.isArray(s.extended_profile?.promotion_history) &&
           s.extended_profile.promotion_history.some(h => h.action === 'promote' && String(h.to_year) === String(targetYear) && String(h.from_class) === String(clsToFetch))
         ).length;
-        setExistingTargetCount(alreadyInTarget);
+        setExistingTargetCount(alreadyInTarget || targetArr.length);
       } catch (_) {
+        setTargetPreviewList([]);
         setExistingTargetCount(0);
       }
 
@@ -741,10 +746,13 @@ export function PromotionPanel({
         showNotification && showNotification('⚠️ প্রমোশন ডেটাবেসে ম্যাচ হয়নি (০ জন আপডেট হয়েছে)। দয়া করে পেজ রিফ্রেশ করে আবার চেষ্টা করুন।', 'error');
       } else {
         setHasUnsavedChanges(false);
-        let verifiedCount = promotedTotal;
+        let verifiedCount = Number(res?.verified_target_count ?? promotedTotal);
         try {
           const checkList = await api(`/students?class_name=${encodeURIComponent(targetClass)}&academic_year=${encodeURIComponent(targetYear)}`);
-          if (Array.isArray(checkList)) verifiedCount = checkList.length;
+          if (Array.isArray(checkList)) {
+            verifiedCount = checkList.length;
+            setTargetPreviewList(checkList);
+          }
         } catch { }
         setLastExecVerification({
           targetYear,
@@ -1163,11 +1171,27 @@ export function PromotionPanel({
                 marginBottom: '12px',
                 fontSize: '12.5px',
                 color: '#065f46',
-                fontWeight: 700
+                fontWeight: 700,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '8px'
               }}
             >
-              ✅ সরাসরি যাচাই সম্পন্ন: {toBnDigits(lastExecVerification.targetYear)} শিক্ষাবর্ষের শ্রেণি {toBnDigits(lastExecVerification.targetClass)} তালিকায় বর্তমানে মোট{' '}
-              <b>{toBnDigits(lastExecVerification.verifiedCount)} জন</b> শিক্ষার্থী সংরক্ষিত পাওয়া গেছে (সর্বশেষ সেভ: {toBnDigits(lastExecVerification.promotedCount)} জন{lastExecVerification.scopeLabel || ''})।
+              <span>
+                ✅ সরাসরি যাচাই সম্পন্ন: {toBnDigits(lastExecVerification.targetYear)} শিক্ষাবর্ষের শ্রেণি {toBnDigits(lastExecVerification.targetClass)} তালিকায় বর্তমানে মোট{' '}
+                <b>{toBnDigits(lastExecVerification.verifiedCount)} জন</b> শিক্ষার্থী সংরক্ষিত পাওয়া গেছে (সর্বশেষ সেভ: {toBnDigits(lastExecVerification.promotedCount)} জন{lastExecVerification.scopeLabel || ''})।
+              </span>
+              {targetPreviewList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowTargetPreview(v => !v)}
+                  style={{ border: '1px solid #059669', background: '#ffffff', color: '#065f46', borderRadius: '6px', padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {showTargetPreview ? '▲ তালিকা লুকান' : `👁️ ${toBnDigits(targetYear)}-এর তালিকা দেখুন (${toBnDigits(targetPreviewList.length)} জন)`}
+                </button>
+              )}
             </div>
           )}
 
@@ -1182,11 +1206,73 @@ export function PromotionPanel({
                 marginBottom: '12px',
                 fontSize: '12.5px',
                 color: '#166534',
-                fontWeight: 600
+                fontWeight: 600,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '8px'
               }}
             >
-              ✅ সংরক্ষিত: এই {isGroupScoped ? `${departmentFilter} বিভাগের ` : 'শ্রেণির '}
-              <b>{toBnDigits(metrics.alreadySavedCount)} জন</b> শিক্ষার্থী ইতিমধ্যে <b>{toBnDigits(targetYear)} শিক্ষাবর্ষে</b> (শ্রেণি {toBnDigits(targetClass)}) প্রমোশন পেয়ে সংরক্ষিত আছে। নতুন কাউকে যোগ/পরিবর্তন করলে পুনরায় চূড়ান্ত কার্যকর করুন।
+              <span>
+                ✅ সংরক্ষিত: এই {isGroupScoped ? `${departmentFilter} বিভাগের ` : 'শ্রেণির '}
+                <b>{toBnDigits(metrics.alreadySavedCount)} জন</b> শিক্ষার্থী ইতিমধ্যে <b>{toBnDigits(targetYear)} শিক্ষাবর্ষে</b> (শ্রেণি {toBnDigits(targetClass)}) প্রমোশন পেয়ে সংরক্ষিত আছে। নতুন কাউকে যোগ/পরিবর্তন করলে পুনরায় চূড়ান্ত কার্যকর করুন।
+              </span>
+              {targetPreviewList.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowTargetPreview(v => !v)}
+                  style={{ border: '1px solid #16a34a', background: '#ffffff', color: '#166534', borderRadius: '6px', padding: '4px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {showTargetPreview ? '▲ তালিকা লুকান' : `👁️ ${toBnDigits(targetYear)}-এ সংরক্ষিত ${toBnDigits(targetPreviewList.length)} জন দেখুন`}
+                </button>
+              )}
+            </div>
+          )}
+
+          {showTargetPreview && targetPreviewList.length > 0 && (
+            <div
+              className="no-print"
+              style={{
+                background: '#ffffff',
+                border: '1.5px solid #10b981',
+                borderRadius: '10px',
+                padding: '12px',
+                marginBottom: '14px',
+                maxHeight: '320px',
+                overflowY: 'auto'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <b style={{ fontSize: '13px', color: '#065f46' }}>
+                  🎓 {toBnDigits(targetYear)} শিক্ষাবর্ষ • শ্রেণি {toBnDigits(targetClass)} — সংরক্ষিত শিক্ষার্থীর তালিকা ({toBnDigits(targetPreviewList.length)} জন)
+                </b>
+                <button type="button" onClick={() => setShowTargetPreview(false)} style={{ border: 'none', background: '#f1f5f9', borderRadius: '6px', padding: '2px 8px', cursor: 'pointer', fontWeight: 700 }}>✕</button>
+              </div>
+              <table className="modern-exam-table promo-table" style={{ fontSize: '12px' }}>
+                <thead>
+                  <tr>
+                    <th>নতুন রোল</th>
+                    <th>আইডি</th>
+                    <th>শিক্ষার্থীর নাম</th>
+                    <th>শ্রেণি / শিক্ষাবর্ষ</th>
+                    <th>বিভাগ</th>
+                    <th>পিতার নাম / মোবাইল</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {targetPreviewList.map((st, idx) => (
+                    <tr key={st.id || st.student_id || idx}>
+                      <td className="text-center"><b>{toBnDigits(st.roll_no)}</b></td>
+                      <td><span className="code-pill">{st.student_id}</span></td>
+                      <td><b>{st.name_bn}</b></td>
+                      <td>শ্রেণি {toBnDigits(st.class_name)} • {toBnDigits(st.academic_year)}</td>
+                      <td>{st.department || 'সাধারণ'}</td>
+                      <td>{st.father_name || st.guardian_name || '—'} {st.father_mobile || st.guardian_phone ? `(${st.father_mobile || st.guardian_phone})` : ''}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
 
