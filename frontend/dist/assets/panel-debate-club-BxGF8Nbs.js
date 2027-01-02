@@ -1,1 +1,0 @@
-import"./rolldown-runtime-hePW80VL.js";import{G as e,K as t}from"./panel-admission-p20BnJ7-.js";import"./data-mock-NoFZ9PL7.js";e(),t();

@@ -3694,6 +3694,12 @@ function handleMockRequest(path, opts = {}) {
     if (targetYearUpdatedList.length > 0) {
       snapshotStudentsToArchive(tgtYr, targetYearUpdatedList, { mergeWithExisting: true });
     }
+    try {
+      pushKeyToCloud('magra_db_student_year_archives', getStoredYearArchives());
+    } catch { }
+    try {
+      window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: 'magra_db_student_year_archives' } }));
+    } catch { }
     return {
       ok: true,
       count: promotedCount,

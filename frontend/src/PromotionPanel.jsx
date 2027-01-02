@@ -3,6 +3,16 @@ import { requestApi as api } from './apiClient';
 import { toBnDigits } from './boardExamEngine';
 import { MOCK_SCHOOL } from './mockData';
 
+const PROMO_GROUPS = ['বিজ্ঞান', 'মানবিক', 'ব্যবসায় শিক্ষা'];
+
+const normalizePromoGroup = (raw, studentId = '') => {
+  const text = `${String(raw || '').replace(/\u09AF\u09BC/g, '\u09DF')} ${String(studentId || '')}`.toLowerCase();
+  if (text.includes('মানবিক') || text.includes('hum') || text.includes('arts')) return 'মানবিক';
+  if (text.includes('ব্যবসায়') || text.includes('ব্যবসা') || text.includes('বাণিজ্য') || text.includes('business') || text.includes('com') || /(^|[^a-z0-9])(bs|bstu)([^a-z0-9]|$)/.test(text)) return 'ব্যবসায় শিক্ষা';
+  if (text.includes('বিজ্ঞান') || text.includes('sci')) return 'বিজ্ঞান';
+  return (raw && String(raw).trim()) || 'সাধারণ';
+};
+
 export function PromotionPanel({
   selectedYear: initialYear,
   academicYears = [],
@@ -31,6 +41,7 @@ export function PromotionPanel({
   const [sscRoster, setSscRoster] = useState([]); // Array of class 10 SSC candidate items
   const [historyList, setHistoryList] = useState([]);
   const [existingTargetCount, setExistingTargetCount] = useState(0);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -70,10 +81,13 @@ export function PromotionPanel({
     }
   }, [selectedYear]);
 
-  // Auto-switch mode based on class selection
+  // Auto-switch mode / reset group filter based on class selection
   useEffect(() => {
     if (currentClass === '10') {
       setActiveMode('ssc_form_fillup');
+    }
+    if (currentClass !== '9') {
+      setDepartmentFilter('all');
     }
   }, [currentClass]);
 
@@ -128,8 +142,8 @@ export function PromotionPanel({
       const nextClsMap = { '6': '7', '7': '8', '8': '9', '9': '10', '10': '10' };
       const nextCls = nextClsMap[clsToFetch] || '7';
 
-      // 1. Fetch Students & filter out students who already moved into this class for targetYear
-      const stdListRaw = await api(`/students?class_name=${clsToFetch}`);
+      // 1. Fetch Students for selectedYear (from year archive/session) & guard against already-promoted incoming targetYear students
+      const stdListRaw = await api(`/students?class_name=${clsToFetch}&academic_year=${encodeURIComponent(selectedYear)}`);
       const isAlreadyPromotedIntoCurrentClassForTargetYear = (s) => {
         if (!targetYear || String(targetYear) === String(selectedYear)) return false;
         if (String(s.academic_year || '') !== String(targetYear)) return false;
@@ -182,7 +196,7 @@ export function PromotionPanel({
       });
 
       if (activeMode === 'annual_promotion') {
-        // Build Annual Promotion Roster
+        // Build Annual Promotion Roster (preserving any previously saved targetYear promotion state)
         const candidateList = (stdList || []).map(student => {
           const res = resultMap.get(String(student.student_id)) || resultMap.get(String(student.id)) || {};
           const isPass = res.is_pass === true;
@@ -198,14 +212,40 @@ export function PromotionPanel({
               ? failedSubjects.length
               : (typeof res.failed_count === 'number' && res.failed_count > 0 ? res.failed_count : 1));
 
-          // Default state: passed get Merit Promoted; failed & all-absent get Repeat
+          const promoHist = Array.isArray(student.extended_profile?.promotion_history)
+            ? student.extended_profile.promotion_history
+            : [];
+          const savedTargetHist = [...promoHist].reverse().find(h =>
+            String(h.from_year) === String(selectedYear) &&
+            String(h.to_year) === String(targetYear) &&
+            String(h.from_class) === String(clsToFetch)
+          );
+          const alreadyPromotedToTarget = !!(savedTargetHist && savedTargetHist.action === 'promote');
+
+          let promotionAction = isPass ? 'promote' : 'repeat';
+          let promotionMethod = isPass ? 'merit' : 'repeat';
+          let headTeacherApproved = isPass;
+          let approvalNote = isPass ? 'মেধানুযায়ী উত্তীর্ণ' : (isAllAbsent ? 'সকল বিষয়ে অনুপস্থিত' : '');
+
+          if (alreadyPromotedToTarget && savedTargetHist.method === 'special_approval' && !isPass) {
+            promotionAction = 'promote';
+            promotionMethod = 'special_approval';
+            headTeacherApproved = true;
+            approvalNote = savedTargetHist.approval_note || `প্রধান শিক্ষকের বিশেষ বিবেচনায় উত্তীর্ণ (${toBnDigits(failedCount)} বিষয়ে ছাড়)`;
+          }
+
+          const canonicalDept = clsToFetch === '9'
+            ? normalizePromoGroup(student.department || student.group_name || student.group || student.section, student.student_id)
+            : (student.department || student.group_name || 'সাধারণ');
+
+          // Default state: passed get Merit Promoted; failed & all-absent get Repeat (unless previously special-approved & saved)
           return {
             id: student.id,
             student_id: student.student_id,
             name_bn: student.name_bn,
             current_roll: student.roll_no || 0,
-            department: student.department || student.group_name || 'সাধারণ',
-            target_department: student.department || 'বিজ্ঞান', // for class 8 -> 9
+            department: canonicalDept,
+            target_department: clsToFetch === '8' ? normalizePromoGroup(student.department || 'বিজ্ঞান', student.student_id) : canonicalDept, // for class 8 -> 9
             merit_position: merit,
             gpa,
             final_grade: grade,
@@ -214,17 +254,20 @@ export function PromotionPanel({
             is_all_absent: isAllAbsent,
             failed_count: failedCount,
             failed_subjects: failedSubjects,
-            promotion_action: isPass ? 'promote' : 'repeat',
-            promotion_method: isPass ? 'merit' : 'repeat',
-            head_teacher_approved: isPass, // automatically approved for merit
-            approval_note: isPass ? 'মেধানুযায়ী উত্তীর্ণ' : (isAllAbsent ? 'সকল বিষয়ে অনুপস্থিত' : ''),
+            promotion_action: promotionAction,
+            promotion_method: promotionMethod,
+            head_teacher_approved: headTeacherApproved,
+            approval_note: approvalNote,
+            already_saved_to_target: alreadyPromotedToTarget,
+            saved_target_roll: savedTargetHist?.to_roll || null,
             new_roll: ''
           };
         });
 
-        // Compute initial roll numbers
-        const assignedRoster = assignRollNumbers(candidateList);
+        // Compute initial roll numbers (per-group 1..N for Class 9, whole-class 1..N for 6-8)
+        const assignedRoster = assignRollNumbers(candidateList, clsToFetch);
         setRoster(assignedRoster);
+        setHasUnsavedChanges(false);
       } else if (activeMode === 'ssc_form_fillup') {
         // Build SSC Form Fill-up Candidate List for Class 10
         const sscList = (stdList || []).map(student => {
@@ -310,10 +353,10 @@ export function PromotionPanel({
   // 2. Head Teacher Special Approval promoted students, grouped by fail count (1 -> 2 -> 3 -> 4 -> 5 -> 6+),
   //    each group sorted strictly by Total Marks Descending (মোট নাম্বারের ভিত্তিতে) -> current_roll asc
   // 3. Repeated students: retain current roll
-  const assignRollNumbers = (list) => {
-    const meritPromoted = list.filter(s => s.promotion_action === 'promote' && s.promotion_method === 'merit');
-    const specialPromoted = list.filter(s => s.promotion_action === 'promote' && s.promotion_method === 'special_approval');
-    const repeatStudents = list.filter(s => s.promotion_action === 'repeat');
+  const assignRollsForSubset = (list) => {
+    const meritPromoted = list.filter(s => s.promotion_action === 'promote' && s.promotion_method === 'merit').map(s => ({ ...s }));
+    const specialPromoted = list.filter(s => s.promotion_action === 'promote' && s.promotion_method === 'special_approval').map(s => ({ ...s }));
+    const repeatStudents = list.filter(s => s.promotion_action === 'repeat').map(s => ({ ...s }));
 
     // Tier 0: Merit Promoted by merit position asc -> total marks desc -> current roll asc
     meritPromoted.sort((a, b) => {
@@ -369,7 +412,31 @@ export function PromotionPanel({
     return [...meritPromoted, ...specialPromoted, ...repeatStudents];
   };
 
+  // Class 9 -> 10 assigns independent rolls (1..N) inside each group (বিজ্ঞান, মানবিক, ব্যবসায় শিক্ষা)
+  const assignRollNumbers = (list, clsOverride = currentClass) => {
+    if (String(clsOverride) === '9') {
+      const grouped = new Map();
+      PROMO_GROUPS.forEach(g => grouped.set(g, []));
+      list.forEach(s => {
+        const gKey = normalizePromoGroup(s.department, s.student_id);
+        if (!grouped.has(gKey)) grouped.set(gKey, []);
+        grouped.get(gKey).push(s);
+      });
+      const result = [];
+      grouped.forEach(groupItems => {
+        if (groupItems.length > 0) {
+          result.push(...assignRollsForSubset(groupItems));
+        }
+      });
+      return result;
+    }
+    return assignRollsForSubset(list);
+  };
+
   // ==================== HANDLERS: ANNUAL PROMOTION ====================
+  const isGroupScoped = currentClass === '9' && departmentFilter !== 'all';
+  const matchesSelectedGroup = (s) => !isGroupScoped || normalizePromoGroup(s.department, s.student_id) === departmentFilter;
+
   // Toggle Head Teacher Special Approval for an individual student
   const handleToggleSpecialApproval = (id, checked) => {
     setRoster(prev => {
@@ -395,8 +462,9 @@ export function PromotionPanel({
         }
         return s;
       });
-      return assignRollNumbers(updated);
+      return assignRollNumbers(updated, currentClass);
     });
+    setHasUnsavedChanges(true);
   };
 
   // Change promotion action directly (dropdown)
@@ -424,30 +492,35 @@ export function PromotionPanel({
         }
         return s;
       });
-      return assignRollNumbers(updated);
+      return assignRollNumbers(updated, currentClass);
     });
+    setHasUnsavedChanges(true);
   };
 
   // Update Custom Note
   const handleUpdateNote = (id, note) => {
     setRoster(prev => prev.map(s => s.id === id ? { ...s, approval_note: note } : s));
+    setHasUnsavedChanges(true);
   };
 
   // Update Editable New Roll
   const handleUpdateNewRoll = (id, val) => {
     setRoster(prev => prev.map(s => s.id === id ? { ...s, new_roll: val } : s));
+    setHasUnsavedChanges(true);
   };
 
   // Update target department for class 8 -> 9
   const handleUpdateTargetDept = (id, dept) => {
     setRoster(prev => prev.map(s => s.id === id ? { ...s, target_department: dept } : s));
+    setHasUnsavedChanges(true);
   };
 
   // Sequential Head Teacher Special Approval by failed subject count (1, 2, 3, 4, 5)
   const handleToggleApproveByFailCount = (failCountTier) => {
-    const eligible = roster.filter(s => !s.is_pass && !s.is_all_absent && Number(s.failed_count) === failCountTier);
+    const eligible = roster.filter(s => matchesSelectedGroup(s) && !s.is_pass && !s.is_all_absent && Number(s.failed_count) === failCountTier);
+    const scopeLabel = isGroupScoped ? ` (${departmentFilter} বিভাগ)` : '';
     if (!eligible.length) {
-      showNotification && showNotification(`${toBnDigits(failCountTier)} বিষয়ে অকৃতকার্য কোনো শিক্ষার্থী পাওয়া যায়নি।`, 'info');
+      showNotification && showNotification(`${toBnDigits(failCountTier)} বিষয়ে অকৃতকার্য কোনো শিক্ষার্থী${scopeLabel} পাওয়া যায়নি।`, 'info');
       return;
     }
     const allAlreadyApproved = eligible.every(s => s.promotion_action === 'promote' && s.head_teacher_approved);
@@ -455,7 +528,7 @@ export function PromotionPanel({
 
     setRoster(prev => {
       const updated = prev.map(s => {
-        if (!s.is_pass && !s.is_all_absent && Number(s.failed_count) === failCountTier) {
+        if (matchesSelectedGroup(s) && !s.is_pass && !s.is_all_absent && Number(s.failed_count) === failCountTier) {
           if (nextAction === 'promote') {
             return {
               ...s,
@@ -475,17 +548,18 @@ export function PromotionPanel({
         }
         return s;
       });
-      return assignRollNumbers(updated);
+      return assignRollNumbers(updated, currentClass);
     });
+    setHasUnsavedChanges(true);
 
     if (nextAction === 'promote') {
       showNotification && showNotification(
-        `প্রধান শিক্ষকের অনুমতিক্রমে ${toBnDigits(failCountTier)} বিষয়ে অকৃতকার্য ${toBnDigits(eligible.length)} জন শিক্ষার্থী মোট নাম্বারের ভিত্তিতে ${toBnDigits(targetYear)} শিক্ষাবর্ষের পরবর্তী শ্রেণিতে যুক্ত হয়েছে!`,
+        `${toBnDigits(failCountTier)} বিষয়ে অকৃতকার্য ${toBnDigits(eligible.length)} জন${scopeLabel} প্রমোশন তালিকায় নির্বাচিত হয়েছে — ${toBnDigits(targetYear)} শিক্ষাবর্ষে স্থায়ীভাবে সেভ করতে '🚀 প্রমোশন চূড়ান্ত কার্যকর করুন' বাটনে ক্লিক করুন!`,
         'success'
       );
     } else {
       showNotification && showNotification(
-        `${toBnDigits(failCountTier)} বিষয়ে অকৃতকার্য ${toBnDigits(eligible.length)} জন শিক্ষার্থীর প্রমোশন প্রত্যাহার করা হয়েছে।`,
+        `${toBnDigits(failCountTier)} বিষয়ে অকৃতকার্য ${toBnDigits(eligible.length)} জন${scopeLabel} শিক্ষার্থীর প্রমোশন নির্বাচন প্রত্যাহার করা হয়েছে।`,
         'info'
       );
     }
@@ -493,11 +567,16 @@ export function PromotionPanel({
 
   // Bulk Special Approval for students failing 1 or 2 subjects (excluding all-absent)
   const handleBulkApproveBorderline = () => {
-    let approvedCount = 0;
+    const scopeLabel = isGroupScoped ? ` (${departmentFilter} বিভাগ)` : '';
+    const eligibleCount = roster.filter(s => matchesSelectedGroup(s) && !s.is_pass && !s.is_all_absent && s.failed_count > 0 && s.failed_count <= 2).length;
+    if (!eligibleCount) {
+      showNotification && showNotification(`১ বা ২ বিষয়ে অনুত্তীর্ণ কোনো শিক্ষার্থী${scopeLabel} পাওয়া যায়নি।`, 'info');
+      return;
+    }
+
     setRoster(prev => {
       const updated = prev.map(s => {
-        if (!s.is_pass && !s.is_all_absent && s.failed_count > 0 && s.failed_count <= 2) {
-          approvedCount++;
+        if (matchesSelectedGroup(s) && !s.is_pass && !s.is_all_absent && s.failed_count > 0 && s.failed_count <= 2) {
           return {
             ...s,
             head_teacher_approved: true,
@@ -508,28 +587,29 @@ export function PromotionPanel({
         }
         return s;
       });
-      return assignRollNumbers(updated);
+      return assignRollNumbers(updated, currentClass);
     });
+    setHasUnsavedChanges(true);
 
-    if (approvedCount > 0) {
-      showNotification && showNotification(`১ বা ২ বিষয়ে অনুত্তীর্ণ ${toBnDigits(approvedCount)} জন শিক্ষার্থীকে প্রধান শিক্ষকের বিশেষ বিবেচনায় প্রমোশন দেওয়া হয়েছে!`, 'success');
-    } else {
-      showNotification && showNotification('১ বা ২ বিষয়ে অনুত্তীর্ণ কোনো নতুন শিক্ষার্থী পাওয়া যায়নি।', 'info');
-    }
+    showNotification && showNotification(`১ বা ২ বিষয়ে অনুত্তীর্ণ ${toBnDigits(eligibleCount)} জন${scopeLabel} নির্বাচিত হয়েছে — চূড়ান্ত সেভ করতে '🚀 প্রমোশন চূড়ান্ত কার্যকর করুন' বাটনে ক্লিক করুন!`, 'success');
   };
 
   // Auto Reset to Pure Merit Roll
   const handleResetToMerit = () => {
     setRoster(prev => {
-      const reset = prev.map(s => ({
-        ...s,
-        head_teacher_approved: s.is_pass,
-        promotion_action: s.is_pass ? 'promote' : 'repeat',
-        promotion_method: s.is_pass ? 'merit' : 'repeat',
-        approval_note: s.is_pass ? 'মেধানুযায়ী উত্তীর্ণ' : ''
-      }));
-      return assignRollNumbers(reset);
+      const reset = prev.map(s => {
+        if (!matchesSelectedGroup(s)) return s;
+        return {
+          ...s,
+          head_teacher_approved: s.is_pass,
+          promotion_action: s.is_pass ? 'promote' : 'repeat',
+          promotion_method: s.is_pass ? 'merit' : 'repeat',
+          approval_note: s.is_pass ? 'মেধানুযায়ী উত্তীর্ণ' : ''
+        };
+      });
+      return assignRollNumbers(reset, currentClass);
     });
+    setHasUnsavedChanges(true);
     showNotification && showNotification('মেধাতালিকা অনুযায়ী রোল নম্বর ও প্রমোশন তালিকা পুনরায় বিন্যস্ত করা হয়েছে।', 'info');
   };
 
@@ -543,7 +623,7 @@ export function PromotionPanel({
     try {
       setIsLoading(true);
       const subs = classSubjects.length ? classSubjects : await api(`/subjects?class_name=${currentClass}`);
-      const stds = allStudents.length ? allStudents : await api(`/students?class_name=${currentClass}`);
+      const stds = allStudents.length ? allStudents : await api(`/students?class_name=${currentClass}&academic_year=${encodeURIComponent(selectedYear)}`);
 
       if (!subs.length || !stds.length) {
         showNotification && showNotification('শিক্ষার্থী বা বিষয়ের তালিকা পাওয়া যায়নি', 'error');
@@ -603,17 +683,40 @@ export function PromotionPanel({
     }
   };
 
+  // Scope roster to selected group when in Class 9 group-wise mode
+  const activeScopeRoster = useMemo(() => {
+    if (currentClass === '9' && departmentFilter !== 'all') {
+      return roster.filter(s => normalizePromoGroup(s.department, s.student_id) === departmentFilter);
+    }
+    return roster;
+  }, [roster, currentClass, departmentFilter]);
+
+  const classGroupStats = useMemo(() => {
+    const groups = PROMO_GROUPS.map(g => {
+      const list = roster.filter(s => normalizePromoGroup(s.department, s.student_id) === g);
+      return {
+        name: g,
+        total: list.length,
+        promoted: list.filter(s => s.promotion_action === 'promote').length,
+        saved: list.filter(s => s.already_saved_to_target).length
+      };
+    });
+    return groups;
+  }, [roster]);
+
   // ==================== EXECUTE ANNUAL PROMOTION ====================
   const handleExecutePromotion = async () => {
     setIsExecuting(true);
     setShowConfirmModal(false);
     try {
+      const executionList = activeScopeRoster;
+      const scopeLabel = isGroupScoped ? ` (${departmentFilter} বিভাগ)` : '';
       const payload = {
         source_year: selectedYear,
         target_year: targetYear,
         source_class: currentClass,
         target_class: targetClass,
-        promotions: roster.map(r => ({
+        promotions: executionList.map(r => ({
           id: r.id,
           student_id: r.student_id,
           action: r.promotion_action,
@@ -629,8 +732,13 @@ export function PromotionPanel({
         body: JSON.stringify(payload)
       });
 
-      showNotification && showNotification(`🎉 অভিনন্দন! শ্রেণি ${toBnDigits(currentClass)} থেকে শ্রেণি ${toBnDigits(targetClass)} এ ${toBnDigits(res.count)} জন শিক্ষার্থীর প্রমোশন সফলভাবে সম্পন্ন ও ডাটাবেসে সংরক্ষিত হয়েছে!`, 'success');
+      setHasUnsavedChanges(false);
+      showNotification && showNotification(`🎉 অভিনন্দন! শ্রেণি ${toBnDigits(currentClass)}${scopeLabel} থেকে শ্রেণি ${toBnDigits(targetClass)} (${toBnDigits(targetYear)} শিক্ষাবর্ষ) এ ${toBnDigits(res.count)} জন শিক্ষার্থীর প্রমোশন সফলভাবে সম্পন্ন ও ডাটাবেসে সংরক্ষিত হয়েছে!`, 'success');
       
+      try {
+        window.dispatchEvent(new CustomEvent('magra_students_updated'));
+      } catch { }
+
       // Reload promotion history and data
       loadPromotionData();
     } catch (err) {
@@ -668,7 +776,7 @@ export function PromotionPanel({
       return `"${v.replace(/"/g, '""')}"`;
     };
 
-    const rows = roster.map(r => [
+    const rows = activeScopeRoster.map(r => [
       escapeCsv(r.merit_position),
       escapeCsv(r.current_roll),
       escapeCsv(r.student_id),
@@ -693,7 +801,8 @@ export function PromotionPanel({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Promotion_Class_${currentClass}_to_${targetClass}_${selectedYear}.csv`;
+    const deptSuffix = isGroupScoped ? `_${departmentFilter}` : '';
+    a.download = `Promotion_Class_${currentClass}_to_${targetClass}_${selectedYear}${deptSuffix}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showNotification && showNotification('প্রমোশন শিট এক্সেল/CSV সফলভাবে ডাউনলোড হয়েছে!', 'success');
@@ -704,26 +813,26 @@ export function PromotionPanel({
     window.print();
   };
 
-  // Step-by-step Tier Statistics for 2026 -> 2027 Promotion
+  // Step-by-step Tier Statistics for selected scope
   const tierStats = useMemo(() => {
-    const merit = roster.filter(s => s.is_pass);
+    const merit = activeScopeRoster.filter(s => s.is_pass);
     const tierMap = {};
     [1, 2, 3, 4, 5].forEach(n => {
-      const list = roster.filter(s => !s.is_pass && !s.is_all_absent && Number(s.failed_count) === n);
+      const list = activeScopeRoster.filter(s => !s.is_pass && !s.is_all_absent && Number(s.failed_count) === n);
       tierMap[n] = {
         total: list.length,
         approved: list.filter(s => s.promotion_action === 'promote').length,
         allApproved: list.length > 0 && list.every(s => s.promotion_action === 'promote' && s.head_teacher_approved)
       };
     });
-    const sixPlus = roster.filter(s => !s.is_pass && !s.is_all_absent && Number(s.failed_count) >= 6);
-    const allAbsent = roster.filter(s => !s.is_pass && s.is_all_absent);
+    const sixPlus = activeScopeRoster.filter(s => !s.is_pass && !s.is_all_absent && Number(s.failed_count) >= 6);
+    const allAbsent = activeScopeRoster.filter(s => !s.is_pass && s.is_all_absent);
     return { meritCount: merit.length, tierMap, sixPlusCount: sixPlus.length, allAbsentCount: allAbsent.length };
-  }, [roster]);
+  }, [activeScopeRoster]);
 
   // Filtered Roster for View
   const filteredRoster = useMemo(() => {
-    return roster.filter(item => {
+    return activeScopeRoster.filter(item => {
       if (tierFilter === 'merit' && !item.is_pass) return false;
       if (['1', '2', '3', '4', '5'].includes(tierFilter)) {
         if (item.is_pass || item.is_all_absent || Number(item.failed_count) !== Number(tierFilter)) return false;
@@ -742,16 +851,17 @@ export function PromotionPanel({
       }
       return true;
     });
-  }, [roster, searchQuery, tierFilter]);
+  }, [activeScopeRoster, searchQuery, tierFilter]);
   // Metrics
   const metrics = useMemo(() => {
-    const total = roster.length;
-    const meritPromoted = roster.filter(s => s.promotion_action === 'promote' && s.promotion_method === 'merit').length;
-    const specialPromoted = roster.filter(s => s.promotion_action === 'promote' && s.promotion_method === 'special_approval').length;
-    const repeat = roster.filter(s => s.promotion_action === 'repeat').length;
+    const total = activeScopeRoster.length;
+    const meritPromoted = activeScopeRoster.filter(s => s.promotion_action === 'promote' && s.promotion_method === 'merit').length;
+    const specialPromoted = activeScopeRoster.filter(s => s.promotion_action === 'promote' && s.promotion_method === 'special_approval').length;
+    const repeat = activeScopeRoster.filter(s => s.promotion_action === 'repeat').length;
     const targetTotal = meritPromoted + specialPromoted;
-    return { total, meritPromoted, specialPromoted, repeat, targetTotal };
-  }, [roster]);
+    const alreadySavedCount = activeScopeRoster.filter(s => s.already_saved_to_target).length;
+    return { total, meritPromoted, specialPromoted, repeat, targetTotal, alreadySavedCount };
+  }, [activeScopeRoster]);
 
   return (
     <div className="promotion-panel-container">
@@ -921,6 +1031,125 @@ export function PromotionPanel({
             </div>
           </div>
 
+          {/* Class 9 Group-wise Promotion Selector (৯ম -> ১০ম শ্রেণি গ্রুপভিত্তিক প্রমোশন) */}
+          {currentClass === '9' && (
+            <div
+              className="no-print"
+              style={{
+                background: 'linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%)',
+                border: '1px solid #93c5fd',
+                borderRadius: '10px',
+                padding: '12px 14px',
+                marginBottom: '12px'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px' }}>
+                <div>
+                  <h4 style={{ margin: 0, fontSize: '13.5px', fontWeight: 800, color: '#1e3a8a' }}>
+                    📚 ৯ম ➔ ১০ম শ্রেণি গ্রুপভিত্তিক প্রমোশন (প্রতি বিভাগের আলাদা রোল ১..N)
+                  </h4>
+                  <small style={{ color: '#1e40af', fontSize: '11.5px' }}>
+                    বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা বিভাগের রোল নম্বর আলাদাভাবে ১ থেকে সাজানো হয়েছে। আপনি সব বিভাগ একসাথে অথবা একটি নির্দিষ্ট বিভাগ সিলেক্ট করে প্রমোশন কার্যকর করতে পারবেন।
+                  </small>
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => setDepartmentFilter('all')}
+                  style={{
+                    border: departmentFilter === 'all' ? '2px solid #1d4ed8' : '1px solid #bfdbfe',
+                    background: departmentFilter === 'all' ? '#1d4ed8' : '#ffffff',
+                    color: departmentFilter === 'all' ? '#ffffff' : '#1e3a8a',
+                    borderRadius: '8px',
+                    padding: '6px 12px',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  সকল বিভাগ ({toBnDigits(roster.length)} জন • প্রমোশন: {toBnDigits(roster.filter(s => s.promotion_action === 'promote').length)})
+                </button>
+                {classGroupStats.map(g => {
+                  const icon = g.name === 'বিজ্ঞান' ? '🔬' : g.name === 'মানবিক' ? '📖' : '📊';
+                  const active = departmentFilter === g.name;
+                  return (
+                    <button
+                      key={g.name}
+                      type="button"
+                      onClick={() => setDepartmentFilter(g.name)}
+                      style={{
+                        border: active ? '2px solid #0b8050' : '1px solid #bfdbfe',
+                        background: active ? '#0b8050' : '#ffffff',
+                        color: active ? '#ffffff' : '#0f172a',
+                        borderRadius: '8px',
+                        padding: '6px 12px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer'
+                      }}
+                    >
+                      {icon} {g.name} ({toBnDigits(g.total)} জন • প্রমোশন: {toBnDigits(g.promoted)}{g.saved > 0 ? ` • সেভড: ${toBnDigits(g.saved)}` : ''})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Save Status & Unsaved Warning Banner */}
+          {roster.length > 0 && (hasUnsavedChanges || (metrics.targetTotal > 0 && metrics.alreadySavedCount < metrics.targetTotal)) && (
+            <div
+              className="no-print"
+              style={{
+                background: '#fffbeb',
+                border: '2px solid #f59e0b',
+                borderRadius: '10px',
+                padding: '10px 14px',
+                marginBottom: '12px',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '10px'
+              }}
+            >
+              <div style={{ fontSize: '12.5px', color: '#78350f', lineHeight: 1.45 }}>
+                <b>⚠️ এখনো চূড়ান্ত সংরক্ষণ (Save) করা হয়নি!</b> এই তালিকা কেবল প্রিভিউ/নির্বাচন পর্যায়ে আছে।
+                {' '}<b>{toBnDigits(targetYear)} শিক্ষাবর্ষের</b> &ldquo;অধ্যয়নরত শিক্ষার্থী&rdquo; তালিকায় যুক্ত করতে ডানের{' '}
+                <b>&ldquo;🚀 প্রমোশন চূড়ান্ত কার্যকর করুন&rdquo;</b> বাটনে ক্লিক করে কনফার্ম করুন।
+              </div>
+              <button
+                type="button"
+                className="btn-promo-primary"
+                onClick={() => setShowConfirmModal(true)}
+                disabled={isExecuting || !activeScopeRoster.length}
+                style={{ whiteSpace: 'nowrap' }}
+              >
+                🚀 এখনই {toBnDigits(targetYear)} শিক্ষাবর্ষে সেভ করুন ({toBnDigits(metrics.targetTotal)} জন)
+              </button>
+            </div>
+          )}
+
+          {roster.length > 0 && !hasUnsavedChanges && metrics.alreadySavedCount > 0 && metrics.alreadySavedCount >= metrics.targetTotal && (
+            <div
+              className="no-print"
+              style={{
+                background: '#f0fdf4',
+                border: '1px solid #86efac',
+                borderRadius: '10px',
+                padding: '9px 14px',
+                marginBottom: '12px',
+                fontSize: '12.5px',
+                color: '#166534',
+                fontWeight: 600
+              }}
+            >
+              ✅ সংরক্ষিত: এই {isGroupScoped ? `${departmentFilter} বিভাগের ` : 'শ্রেণির '}
+              <b>{toBnDigits(metrics.alreadySavedCount)} জন</b> শিক্ষার্থী ইতিমধ্যে <b>{toBnDigits(targetYear)} শিক্ষাবর্ষে</b> (শ্রেণি {toBnDigits(targetClass)}) প্রমোশন পেয়ে সংরক্ষিত আছে। নতুন কাউকে যোগ/পরিবর্তন করলে পুনরায় চূড়ান্ত কার্যকর করুন।
+            </div>
+          )}
+
           {/* Metrics Overview Cards */}
           <div className="promo-stats-cards no-print">
             <div className="promo-card">
@@ -985,7 +1214,7 @@ export function PromotionPanel({
                   {toBnDigits(tierStats.meritCount)} জন (মেধাভিত্তিক)
                 </div>
                 <span style={{ display: 'inline-block', fontSize: '10.5px', background: '#dcfce7', color: '#166534', padding: '2px 7px', borderRadius: '4px', fontWeight: 700 }}>
-                  ✓ স্বয়ংক্রিয়ভাবে যুক্ত
+                  {metrics.alreadySavedCount > 0 && !hasUnsavedChanges ? '✓ প্রমোশন তালিকায় সংরক্ষিত' : '✓ প্রমোশনের জন্য প্রস্তুত (সেভ বাকি)'}
                 </span>
               </div>
 
@@ -1032,8 +1261,8 @@ export function PromotionPanel({
                       {st.total === 0
                         ? 'শিক্ষার্থী নেই'
                         : st.allApproved
-                          ? `✓ যুক্ত হয়েছে (সরান)`
-                          : `+ অনুমতিক্রমে যুক্ত করুন`}
+                          ? `✓ তালিকায় যুক্ত (সরান)`
+                          : `+ তালিকায় যুক্ত করুন`}
                     </button>
                   </div>
                 );
@@ -1044,7 +1273,7 @@ export function PromotionPanel({
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '10px', paddingTop: '8px', borderTop: '1px dashed #e2e8f0', alignItems: 'center' }}>
               <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#475569' }}>তালিকা ফিল্টার:</span>
               {[
-                { key: 'all', label: `সবাই (${toBnDigits(roster.length)})` },
+                { key: 'all', label: `সবাই (${toBnDigits(activeScopeRoster.length)})` },
                 { key: 'merit', label: `মেধা কৃতকার্য (${toBnDigits(tierStats.meritCount)})` },
                 { key: '1', label: `১ বিষয় ফেল (${toBnDigits(tierStats.tierMap[1]?.total || 0)})` },
                 { key: '2', label: `২ বিষয় ফেল (${toBnDigits(tierStats.tierMap[2]?.total || 0)})` },
@@ -1081,7 +1310,7 @@ export function PromotionPanel({
             <h4>EIIN: {MOCK_SCHOOL.eiin} • মগড়া, কালিহাতি, টাঙ্গাইল</h4>
             <h3>বার্ষিক পরীক্ষা {toBnDigits(selectedYear)} শেষে শ্রেণি প্রমোশন ও মেধা তালিকা শিট</h3>
             <p>
-              বর্তমান শ্রেণি: <b>{toBnDigits(currentClass)}</b> ➔ পরবর্তী উত্তীর্ণ শ্রেণি: <b>{toBnDigits(targetClass)} ({toBnDigits(targetYear)} শিক্ষাবর্ষ)</b>
+              বর্তমান শ্রেণি: <b>{toBnDigits(currentClass)}</b>{currentClass === '9' ? ` (${isGroupScoped ? `${departmentFilter} বিভাগ` : 'সকল বিভাগ — গ্রুপভিত্তিক আলাদা রোল'})` : ''} ➔ পরবর্তী উত্তীর্ণ শ্রেণি: <b>{toBnDigits(targetClass)} ({toBnDigits(targetYear)} শিক্ষাবর্ষ)</b>
             </p>
           </div>
 
@@ -1089,7 +1318,7 @@ export function PromotionPanel({
           <div className="promo-table-card">
             <div className="table-header-flex no-print">
               <h3>
-                📋 শ্রেণি {toBnDigits(currentClass)} থেকে শ্রেণি {toBnDigits(targetClass)} এ প্রমোশন তালিকা ({toBnDigits(filteredRoster.length)} জন)
+                📋 শ্রেণি {toBnDigits(currentClass)}{isGroupScoped ? ` (${departmentFilter} বিভাগ)` : ''} থেকে শ্রেণি {toBnDigits(targetClass)} এ প্রমোশন তালিকা ({toBnDigits(filteredRoster.length)} জন)
               </h3>
               <div className="table-legend">
                 <span className="legend-item"><span className="dot dot-green"></span> মেধানুযায়ী প্রমোশন</span>
@@ -1356,8 +1585,15 @@ export function PromotionPanel({
             </div>
             <div className="promo-modal-body">
               <p className="lead-text">
-                আপনি কি নিশ্চিত যে <b>শ্রেণি {toBnDigits(currentClass)}</b> এর শিক্ষার্থীদের ফলাফল অনুযায়ী <b>শ্রেণি {toBnDigits(targetClass)}</b> ({toBnDigits(targetYear)} শিক্ষাবর্ষ) এ প্রমোশন কার্যকর করতে চান?
+                আপনি কি নিশ্চিত যে <b>শ্রেণি {toBnDigits(currentClass)}{isGroupScoped ? ` — ${departmentFilter} বিভাগ` : ''}</b> এর শিক্ষার্থীদের ফলাফল অনুযায়ী <b>শ্রেণি {toBnDigits(targetClass)}</b> ({toBnDigits(targetYear)} শিক্ষাবর্ষ) এ প্রমোশন কার্যকর করতে চান?
               </p>
+              {currentClass === '9' && (
+                <div style={{ background: '#eff6ff', border: '1px solid #93c5fd', borderRadius: '8px', padding: '8px 10px', marginBottom: '10px', fontSize: '12px', color: '#1e3a8a', fontWeight: 600 }}>
+                  {isGroupScoped
+                    ? `📌 কেবল "${departmentFilter}" বিভাগের প্রমোশন কার্যকর হবে এবং অন্যান্য বিভাগের শিক্ষার্থীরা অপরিবর্তিত থাকবে।`
+                    : '📌 বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা প্রতিটি বিভাগের নতুন রোল নম্বর আলাদাভাবে ১ থেকে কার্যকর হবে।'}
+                </div>
+              )}
 
               <div className="promo-summary-breakdown">
                 <div className="breakdown-item text-success">
