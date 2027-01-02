@@ -4039,6 +4039,66 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
   const [ageFilter, setAgeFilter] = useState('');
   const [sameAddress, setSameAddress] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
+  const [showDirectPromoModal, setShowDirectPromoModal] = useState(false);
+  const [directPromoTargetYear, setDirectPromoTargetYear] = useState('2027');
+  const [directPromoTargetClass, setDirectPromoTargetClass] = useState('8');
+  const [directPromoRollMode, setDirectPromoRollMode] = useState('sequential');
+  const [directPromoRunning, setDirectPromoRunning] = useState(false);
+
+  const openDirectPromoModal = () => {
+    const candidates = selectedIds.length > 0
+      ? studentList.filter(s => selectedIds.includes(s.id))
+      : studentList;
+    if (!candidates.length) {
+      setMsg('প্রমোশনের জন্য তালিকা থেকে অন্তত ১ জন শিক্ষার্থী নির্বাচন বা ফিল্টার করুন।');
+      return;
+    }
+    const srcYr = (academicYear && academicYear !== 'all') ? academicYear : activeCurrentYear;
+    const nextYrNum = (parseInt(normalizeYearStr(srcYr, '2026'), 10) || 2026) + 1;
+    const firstCls = normalizeClassCode(className || candidates[0]?.class_name || '7', '7');
+    const nextClsMap = { '6': '7', '7': '8', '8': '9', '9': '10', '10': 'graduated' };
+    const defaultNextCls = nextClsMap[firstCls] || '8';
+    setDirectPromoTargetYear(String(nextYrNum));
+    setDirectPromoTargetClass(defaultNextCls);
+    setDirectPromoRollMode(firstCls === '9' ? 'group_separate' : 'sequential');
+    setShowDirectPromoModal(true);
+  };
+
+  const executeDirectPromote = async () => {
+    const candidates = selectedIds.length > 0
+      ? studentList.filter(s => selectedIds.includes(s.id))
+      : studentList;
+    if (!candidates.length) return;
+    const srcYr = (academicYear && academicYear !== 'all') ? academicYear : activeCurrentYear;
+    setDirectPromoRunning(true);
+    try {
+      const res = await api('/students/direct-promote', {
+        method: 'POST',
+        body: JSON.stringify({
+          source_year: srcYr,
+          target_year: directPromoTargetYear,
+          target_class: directPromoTargetClass,
+          roll_mode: directPromoRollMode,
+          students: candidates
+        })
+      });
+      setShowDirectPromoModal(false);
+      setSelectedIds([]);
+      setMsg(`✅ ${res?.message || `${candidates.length} জন শিক্ষার্থীকে ${toBnDigitsYear(directPromoTargetYear)} শিক্ষাবর্ষে স্থানান্তর করা হয়েছে!`}`);
+      // Switch view immediately to target year & class so user sees promoted students live
+      setAcademicYear(String(directPromoTargetYear));
+      if (directPromoTargetClass !== 'graduated') {
+        setClassName(String(directPromoTargetClass));
+        setStatus('active');
+      } else {
+        setStatus('graduated');
+      }
+    } catch (err) {
+      setMsg('⚠️ সরাসরি প্রমোশন ব্যর্থ: ' + (err?.message || 'অজানা ত্রুটি'));
+    } finally {
+      setDirectPromoRunning(false);
+    }
+  };
 
   const remove = async (s) => {
     if (!confirm(`আপনি কি নিশ্চিত যে "${s.name_bn || s.student_id}" শিক্ষার্থীর সকল তথ্য স্থায়ীভাবে মুছে ফেলতে চান?`)) return;
@@ -5147,8 +5207,18 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
               📁 সনদ অফিস কপি আর্কাইভ
             </button>
             {selectedIds.length > 0 && (
-              <button className="mini" type="button" onClick={deleteSelected} style={{ background: '#dc2626', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer', padding: '6px 14px', borderRadius: '6px', boxShadow: '0 2px 4px rgba(220,38,38,0.2)' }}>
-                🗑️ নির্বাচিত ({selectedIds.length}) মুছুন
+              <>
+                <button className="mini" type="button" onClick={openDirectPromoModal} style={{ background: '#4f46e5', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer', padding: '6px 14px', borderRadius: '6px', boxShadow: '0 2px 4px rgba(79,70,229,0.25)' }}>
+                  🎓 নির্বাচিত ({selectedIds.length}) প্রমোশন
+                </button>
+                <button className="mini" type="button" onClick={deleteSelected} style={{ background: '#dc2626', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer', padding: '6px 14px', borderRadius: '6px', boxShadow: '0 2px 4px rgba(220,38,38,0.2)' }}>
+                  🗑️ নির্বাচিত ({selectedIds.length}) মুছুন
+                </button>
+              </>
+            )}
+            {studentList.length > 0 && (
+              <button className="mini" type="button" onClick={openDirectPromoModal} style={{ background: '#4f46e5', color: '#fff', border: 'none', fontWeight: 700, cursor: 'pointer', padding: '7px 13px', borderRadius: '6px', boxShadow: '0 2px 4px rgba(79,70,229,0.25)' }} title="বর্তমান তালিকার বা টিক চিহ্নিত শিক্ষার্থীদের সরাসরি পরবর্তী শিক্ষাবর্ষ ও শ্রেণিতে প্রমোশন দিন">
+                🎓 সরাসরি প্রমোশন ({selectedIds.length > 0 ? selectedIds.length : studentList.length})
               </button>
             )}
             {studentList.length > 0 && (
@@ -5529,6 +5599,62 @@ function StudentPanel({ sub, onLivePreview, onNavigatePromotion }) {
     {showIdCardModal && <StudentIdCardModal isOpen={showIdCardModal} onClose={() => setShowIdCardModal(false)} students={students} initialStudentId={idCardStudentId} />}
     {showCertModal && <StudentCertificatesModal isOpen={showCertModal} onClose={() => setShowCertModal(false)} students={students} initialStudentId={certStudentId} initialCertType={certType} />}
     {profileStudent && <StudentProfileModal isOpen={!!profileStudent} onClose={() => setProfileStudent(null)} student={profileStudent} onEditStudent={edit} onOpenIdCard={handleOpenIdCard} onOpenCertificate={handleOpenCert} />}
+    {showDirectPromoModal && (
+      <div className="promo-modal-backdrop" style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.55)', zIndex: 10050, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+        <div style={{ background: '#ffffff', borderRadius: '14px', maxWidth: '520px', width: '100%', padding: '20px', boxShadow: '0 20px 50px rgba(0,0,0,0.25)', border: '1px solid #cbd5e1' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #e2e8f0', paddingBottom: '10px', marginBottom: '14px' }}>
+            <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#1e293b' }}>🎓 সরাসরি পরবর্তী শিক্ষাবর্ষ / শ্রেণিতে প্রমোশন</h3>
+            <button type="button" onClick={() => setShowDirectPromoModal(false)} style={{ border: 'none', background: '#f1f5f9', borderRadius: '6px', padding: '4px 10px', cursor: 'pointer', fontWeight: 700 }}>✕</button>
+          </div>
+          {(() => {
+            const countSel = selectedIds.length > 0 ? studentList.filter(s => selectedIds.includes(s.id)).length : studentList.length;
+            const srcYr = (academicYear && academicYear !== 'all') ? academicYear : activeCurrentYear;
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                <div style={{ background: '#eff6ff', border: '1px solid #93c5fd', borderRadius: '8px', padding: '10px 12px', fontSize: '13px', color: '#1e3a8a', fontWeight: 600 }}>
+                  📌 <b>উৎস:</b> {toBnDigitsYear(srcYr)} শিক্ষাবর্ষ {className ? `• শ্রেণি ${className}` : ''} — মোট <b>{countSel} জন</b> শিক্ষার্থী নির্বাচিত হয়েছে।
+                  <div style={{ fontSize: '11.5px', color: '#334155', marginTop: '3px' }}>
+                    ℹ️ {toBnDigitsYear(srcYr)}-এর পুরনো শ্রেণি ও রোল আর্কাইভে স্থায়ীভাবে সুরক্ষিত থাকবে।
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>লক্ষ্য শিক্ষাবর্ষ:</label>
+                    <select value={directPromoTargetYear} onChange={e => setDirectPromoTargetYear(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: 700 }}>
+                      {academicYearsList.map(ay => (
+                        <option key={ay.id || ay.year} value={String(ay.year)}>{ay.title_bn || `${toBnDigitsYear(ay.year)} শিক্ষাবর্ষ`}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>লক্ষ্য শ্রেণি:</label>
+                    <select value={directPromoTargetClass} onChange={e => setDirectPromoTargetClass(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: 700 }}>
+                      {classes.map(c => <option key={c} value={c}>শ্রেণি {c}</option>)}
+                      <option value="graduated">উত্তীর্ণ / প্রাক্তন</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 700, marginBottom: '4px' }}>নতুন রোল নম্বর নির্ধারণ পদ্ধতি:</label>
+                  <select value={directPromoRollMode} onChange={e => setDirectPromoRollMode(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', fontWeight: 600 }}>
+                    <option value="sequential">১) বর্তমান রোল ক্রমানুসারে ১..N সিরিয়াল</option>
+                    <option value="group_separate">২) ৯ম ➔ ১০ম গ্রুপভিত্তিক আলাদা রোল (বিজ্ঞান ১..S, মানবিক ১..H, ব্যবসা ১..B)</option>
+                    <option value="merit">৩) বার্ষিক পরীক্ষার মেধাক্রম অনুযায়ী (পাস আগে ➔ মোট নম্বরে)</option>
+                    <option value="keep">৪) বর্তমান রোল নম্বরই অপরিবর্তিত রাখুন</option>
+                  </select>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px', paddingTop: '10px', borderTop: '1px solid #e2e8f0' }}>
+                  <button type="button" className="mini" onClick={() => setShowDirectPromoModal(false)} style={{ padding: '8px 14px' }}>বাতিল</button>
+                  <button type="button" className="btn" disabled={directPromoRunning} onClick={executeDirectPromote} style={{ background: '#047857', color: '#fff', fontWeight: 700, padding: '8px 16px', border: 'none', borderRadius: '8px', cursor: 'pointer' }}>
+                    {directPromoRunning ? '⏳ স্থানান্তর হচ্ছে...' : `✓ ${toBnDigitsYear(directPromoTargetYear)} শিক্ষাবর্ষে স্থানান্তর করুন`}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      </div>
+    )}
   </div>;
 }
 // AdmissionPanel is modernized and modularized in AdmissionPanel.jsx
