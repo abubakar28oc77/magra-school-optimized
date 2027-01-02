@@ -1,7 +1,7 @@
 // Shared Academic Year Catalog & Per-Year Student Session Snapshot Helpers
 // Supports 2024..2030+ and any dynamically created academic years without altering existing profiles.
 
-import { isStudentDeleted } from './supabaseClient.js';
+import { isStudentDeleted, markLocalMutation } from './supabaseClient.js';
 
 export const ACADEMIC_YEARS_STORAGE_KEY = 'magra_db_academic_years';
 export const STUDENT_YEAR_ARCHIVES_KEY = 'magra_db_student_year_archives';
@@ -94,6 +94,7 @@ export function saveStoredYearArchives(archives) {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
     localStorage.setItem(STUDENT_YEAR_ARCHIVES_KEY, JSON.stringify(archives || {}));
+    markLocalMutation(STUDENT_YEAR_ARCHIVES_KEY);
   } catch {}
 }
 
@@ -164,7 +165,8 @@ export function buildStudentSessionRecord(s, targetYear) {
     religion: s.religion || '',
     guardian_name: s.guardian_name || s.father_name || '',
     guardian_phone: s.guardian_phone || s.father_mobile || '',
-    approval_note: s.approval_note || ''
+    approval_note: s.approval_note || '',
+    updated_at: s.updated_at || new Date().toISOString()
   };
 }
 

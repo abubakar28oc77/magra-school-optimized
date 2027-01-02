@@ -3599,6 +3599,14 @@ function handleMockRequest(path, opts = {}) {
     const srcYr = normalizeYearStr(source_year || getActiveAcademicYear(), '2026');
     const tgtYr = normalizeYearStr(target_year || String(Number(srcYr) + 1), '2027');
     let students = getLocalStore('students', MOCK_STUDENTS);
+    if (!Array.isArray(students)) students = [];
+
+    // Monotonic timestamp strictly ahead of any clock-skewed existing student updated_at
+    const maxExistingTs = students.reduce((mx, s) => {
+      const t = s?.updated_at ? (Date.parse(s.updated_at) || 0) : 0;
+      return t > mx ? t : mx;
+    }, 0);
+    const nowIso = new Date(Math.max(Date.now(), maxExistingTs + 1000)).toISOString();
 
     // Freeze full pre-promotion snapshot of source_year before updating any student
     const prePromoSourceStudents = students.filter(s => s && normalizeYearStr(s.academic_year || '2026', '2026') === srcYr);
@@ -3607,35 +3615,36 @@ function handleMockRequest(path, opts = {}) {
     }
 
     let promotedCount = 0;
-    const promoMap = new Map();
+    const normId = (v) => String(v || '').trim().toLowerCase();
+    const normSid = (v) => String(v || '').trim().toUpperCase();
+    const promoById = new Map();
+    const promoBySid = new Map();
+    const matchedPromoRefs = new Set();
+
     (promotions || []).forEach(p => {
-      if (p.student_id) promoMap.set(String(p.student_id), p);
-      if (p.id) promoMap.set(String(p.id), p);
+      if (!p) return;
+      if (p.id !== undefined && p.id !== null && String(p.id).trim() !== '') promoById.set(normId(p.id), p);
+      if (p.student_id !== undefined && p.student_id !== null && String(p.student_id).trim() !== '') promoBySid.set(normSid(p.student_id), p);
     });
 
-    const targetYearUpdatedList = [];
-
-    students = students.map(s => {
-      const p = promoMap.get(String(s.student_id)) || promoMap.get(String(s.id));
-      if (!p) return s;
-
-      const oldClass = s.class_name;
-      const oldRoll = s.roll_no;
+    const applyPromotionToStudent = (s, p) => {
+      const oldClass = s.class_name || source_class || '6';
+      const oldRoll = s.roll_no ?? p.current_roll ?? '';
       const nextRoll = Number(p.new_roll) || oldRoll;
       const nextClass = p.action === 'promote' ? String(target_class) : String(oldClass);
       const nextDept = p.action === 'promote' ? (p.department || s.department || 'সাধারণ') : (s.department || 'সাধারণ');
       const nextSection = p.action === 'promote' ? (p.section || s.section || 'A') : (s.section || 'A');
 
       const historyItem = {
-        date: new Date().toISOString().slice(0, 10),
+        date: nowIso.slice(0, 10),
         from_year: srcYr,
         to_year: tgtYr,
         from_class: oldClass,
         to_class: nextClass,
         from_roll: oldRoll,
         to_roll: nextRoll,
-        action: p.action, // 'promote' or 'repeat'
-        method: p.method, // 'merit' or 'special_approval'
+        action: p.action,
+        method: p.method,
         approval_note: p.approval_note || ''
       };
 
@@ -3646,7 +3655,7 @@ function handleMockRequest(path, opts = {}) {
 
       if (p.action === 'promote') {
         promotedCount++;
-        const promotedStudent = {
+        return {
           ...s,
           class_name: nextClass,
           roll_no: nextRoll,
@@ -3656,39 +3665,82 @@ function handleMockRequest(path, opts = {}) {
           group: nextDept,
           section: nextSection,
           status: 'active',
-          updated_at: new Date().toISOString(),
+          updated_at: nowIso,
           extended_profile: {
             ...ext,
             promotion_history: history,
             session_records: {
               ...existingSessions,
               [srcYr]: sourceSessionEntry,
-              [tgtYr]: buildStudentSessionRecord({ ...s, class_name: nextClass, roll_no: nextRoll, department: nextDept, group_name: nextDept, section: nextSection, status: 'active', approval_note: p.approval_note }, tgtYr)
+              [tgtYr]: buildStudentSessionRecord({ ...s, class_name: nextClass, roll_no: nextRoll, department: nextDept, group_name: nextDept, section: nextSection, status: 'active', approval_note: p.approval_note, updated_at: nowIso }, tgtYr)
             }
           }
         };
-        targetYearUpdatedList.push(promotedStudent);
-        return promotedStudent;
-      } else {
-        const repeatStudent = {
-          ...s,
-          roll_no: nextRoll,
-          academic_year: tgtYr,
-          updated_at: new Date().toISOString(),
-          extended_profile: {
-            ...ext,
-            promotion_history: history,
-            session_records: {
-              ...existingSessions,
-              [srcYr]: sourceSessionEntry,
-              [tgtYr]: buildStudentSessionRecord({ ...s, class_name: oldClass, roll_no: nextRoll, status: s.status || 'active', approval_note: p.approval_note }, tgtYr)
-            }
-          }
-        };
-        targetYearUpdatedList.push(repeatStudent);
-        return repeatStudent;
       }
+      return {
+        ...s,
+        roll_no: nextRoll,
+        academic_year: tgtYr,
+        status: s.status || 'active',
+        updated_at: nowIso,
+        extended_profile: {
+          ...ext,
+          promotion_history: history,
+          session_records: {
+            ...existingSessions,
+            [srcYr]: sourceSessionEntry,
+            [tgtYr]: buildStudentSessionRecord({ ...s, class_name: oldClass, roll_no: nextRoll, status: s.status || 'active', approval_note: p.approval_note, updated_at: nowIso }, tgtYr)
+          }
+        }
+      };
+    };
+
+    const targetYearUpdatedList = [];
+
+    students = students.map(s => {
+      if (!s) return s;
+      const p = (s.student_id && promoBySid.get(normSid(s.student_id))) || (s.id && promoById.get(normId(s.id)));
+      if (!p) return s;
+      matchedPromoRefs.add(p);
+      const updated = applyPromotionToStudent(s, p);
+      targetYearUpdatedList.push(updated);
+      return updated;
     });
+
+    // Fallback for any student present in source_year archive / roster but missing from live magra_db_students
+    const archivesForSrc = getStoredYearArchives();
+    const srcArchList = Array.isArray(archivesForSrc?.[srcYr]?.students) ? archivesForSrc[srcYr].students : [];
+    const srcArchById = new Map();
+    const srcArchBySid = new Map();
+    srcArchList.forEach(a => {
+      if (!a) return;
+      if (a.id) srcArchById.set(normId(a.id), a);
+      if (a.student_id) srcArchBySid.set(normSid(a.student_id), a);
+    });
+
+    (promotions || []).forEach(p => {
+      if (!p || matchedPromoRefs.has(p)) return;
+      const archSrc = (p.student_id && srcArchBySid.get(normSid(p.student_id))) || (p.id && srcArchById.get(normId(p.id)));
+      const baseStudent = archSrc
+        ? { ...archSrc }
+        : {
+            id: p.id || `std_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            student_id: p.student_id || '',
+            name_bn: p.name_bn || '',
+            class_name: String(source_class || '6'),
+            roll_no: p.current_roll || '',
+            department: p.department || 'সাধারণ',
+            status: 'active'
+          };
+      const updated = applyPromotionToStudent(baseStudent, p);
+      students.push(updated);
+      targetYearUpdatedList.push(updated);
+    });
+
+    // Ensure promoted students are not blocked by stale deletion tombstones
+    if (targetYearUpdatedList.length > 0) {
+      clearStudentDeletions(targetYearUpdatedList);
+    }
 
     setLocalStore('students', students);
     if (targetYearUpdatedList.length > 0) {
@@ -3703,6 +3755,7 @@ function handleMockRequest(path, opts = {}) {
     return {
       ok: true,
       count: promotedCount,
+      total_processed: targetYearUpdatedList.length,
       message: `শ্রেণি ${source_class} থেকে শ্রেণি ${target_class} (${toBnDigitsYear(tgtYr)} শিক্ষাবর্ষ)-এ ${promotedCount} জন শিক্ষার্থীর প্রমোশন সফলভাবে সম্পন্ন ও ${toBnDigitsYear(srcYr)} আর্কাইভ সংরক্ষিত হয়েছে`
     };
   }

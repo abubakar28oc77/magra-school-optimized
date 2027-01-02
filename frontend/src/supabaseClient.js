@@ -355,6 +355,19 @@ export function pushKeyToCloud(key, value) {
       if (typeof payload === 'string') {
         try { payload = JSON.parse(payload); } catch { }
       }
+      if (key === 'magra_db_students' && Array.isArray(payload)) {
+        const roughSize = JSON.stringify(payload).length;
+        if (roughSize > 1400000) {
+          payload = payload.map(s => {
+            if (!s || typeof s !== 'object') return s;
+            const copy = { ...s };
+            if (typeof copy.photo_url === 'string' && copy.photo_url.length > 4000) delete copy.photo_url;
+            if (typeof copy.photo === 'string' && copy.photo.length > 4000) delete copy.photo;
+            if (typeof copy.image === 'string' && copy.image.length > 4000) delete copy.image;
+            return copy;
+          });
+        }
+      }
       await supabaseRequest('app_sync_store', {
         method: 'POST',
         body: {
@@ -881,32 +894,67 @@ export async function pullAllFromCloud() {
 
         if (r.key === 'magra_db_student_year_archives' && r.value && typeof r.value === 'object' && !Array.isArray(r.value)) {
           if (shouldSkipPullOverwrite(r.key, pullStartedAt)) return;
-          const sanitizedArchives = {};
-          let purgedDeleted = false;
-          Object.keys(r.value).forEach(yr => {
-            const entry = r.value[yr];
-            if (!entry || typeof entry !== 'object') return;
+          let localArchives = {};
+          try {
+            if (cur) {
+              const p = JSON.parse(cur);
+              if (p && typeof p === 'object' && !Array.isArray(p)) localArchives = p;
+            }
+          } catch { localArchives = {}; }
+
+          const sanitizeEntry = (entry) => {
+            if (!entry || typeof entry !== 'object') return { entry: null, purged: false };
             const origList = Array.isArray(entry.students) ? entry.students : [];
+            let purged = false;
             const filtered = origList.filter(s => {
               if (!s || isLegacyClass7SeedStudent(s)) return false;
               const recTs = s.updated_at ? (Date.parse(s.updated_at) || 0) : 0;
               if (isStoreRecordDeleted('magra_db_students', s, recTs)) {
-                purgedDeleted = true;
+                purged = true;
                 return false;
               }
               return true;
             });
-            sanitizedArchives[yr] = { ...entry, students: filtered, count: filtered.length };
+            return { entry: { ...entry, students: filtered, count: filtered.length }, purged };
+          };
+
+          const allYears = new Set([...Object.keys(localArchives), ...Object.keys(r.value)]);
+          const mergedArchives = {};
+          let localHasUnsynced = false;
+
+          allYears.forEach(yr => {
+            const cRes = sanitizeEntry(r.value[yr]);
+            const lRes = sanitizeEntry(localArchives[yr]);
+            if (cRes.purged || lRes.purged) localHasUnsynced = true;
+            const cEntry = cRes.entry;
+            const lEntry = lRes.entry;
+
+            if (lEntry && !cEntry) {
+              mergedArchives[yr] = lEntry;
+              localHasUnsynced = true;
+            } else if (!lEntry && cEntry) {
+              mergedArchives[yr] = cEntry;
+            } else if (lEntry && cEntry) {
+              const lMs = lEntry.saved_at ? (Date.parse(lEntry.saved_at) || 0) : 0;
+              const cMs = cEntry.saved_at ? (Date.parse(cEntry.saved_at) || 0) : 0;
+              if (lMs > cMs || (lMs === cMs && (lEntry.students?.length || 0) > (cEntry.students?.length || 0))) {
+                mergedArchives[yr] = lEntry;
+                localHasUnsynced = true;
+              } else {
+                mergedArchives[yr] = cEntry;
+              }
+            }
           });
-          const valStr = JSON.stringify(sanitizedArchives);
+
+          const valStr = JSON.stringify(mergedArchives);
           if (cur !== valStr) {
             try { localStorage.setItem(r.key, valStr); } catch { }
             updatedAny = true;
             window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: r.key } }));
             window.dispatchEvent(new CustomEvent('magra_students_updated'));
           }
-          if (purgedDeleted) {
-            pushKeyToCloud(r.key, sanitizedArchives);
+          if (localHasUnsynced) {
+            pushKeyToCloud(r.key, mergedArchives);
           }
           return;
         }

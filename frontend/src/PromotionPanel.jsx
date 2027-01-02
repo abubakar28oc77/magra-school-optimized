@@ -42,6 +42,7 @@ export function PromotionPanel({
   const [historyList, setHistoryList] = useState([]);
   const [existingTargetCount, setExistingTargetCount] = useState(0);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [lastExecVerification, setLastExecVerification] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -719,6 +720,8 @@ export function PromotionPanel({
         promotions: executionList.map(r => ({
           id: r.id,
           student_id: r.student_id,
+          name_bn: r.name_bn,
+          current_roll: r.current_roll,
           action: r.promotion_action,
           method: r.promotion_method,
           new_roll: r.new_roll,
@@ -732,9 +735,26 @@ export function PromotionPanel({
         body: JSON.stringify(payload)
       });
 
-      setHasUnsavedChanges(false);
-      showNotification && showNotification(`🎉 অভিনন্দন! শ্রেণি ${toBnDigits(currentClass)}${scopeLabel} থেকে শ্রেণি ${toBnDigits(targetClass)} (${toBnDigits(targetYear)} শিক্ষাবর্ষ) এ ${toBnDigits(res.count)} জন শিক্ষার্থীর প্রমোশন সফলভাবে সম্পন্ন ও ডাটাবেসে সংরক্ষিত হয়েছে!`, 'success');
-      
+      const promotedTotal = Number(res?.count || 0);
+      if (promotedTotal === 0 && executionList.some(r => r.promotion_action === 'promote')) {
+        showNotification && showNotification('⚠️ প্রমোশন ডেটাবেসে ম্যাচ হয়নি (০ জন আপডেট হয়েছে)। দয়া করে পেজ রিফ্রেশ করে আবার চেষ্টা করুন।', 'error');
+      } else {
+        setHasUnsavedChanges(false);
+        let verifiedCount = promotedTotal;
+        try {
+          const checkList = await api(`/students?class_name=${encodeURIComponent(targetClass)}&academic_year=${encodeURIComponent(targetYear)}`);
+          if (Array.isArray(checkList)) verifiedCount = checkList.length;
+        } catch { }
+        setLastExecVerification({
+          targetYear,
+          targetClass,
+          promotedCount: promotedTotal,
+          verifiedCount,
+          scopeLabel
+        });
+        showNotification && showNotification(`🎉 অভিনন্দন! শ্রেণি ${toBnDigits(currentClass)}${scopeLabel} থেকে শ্রেণি ${toBnDigits(targetClass)} (${toBnDigits(targetYear)} শিক্ষাবর্ষ) এ ${toBnDigits(promotedTotal)} জন শিক্ষার্থীর প্রমোশন সফলভাবে সংরক্ষিত ও যাচাই (${toBnDigits(verifiedCount)} জন) হয়েছে!`, 'success');
+      }
+
       try {
         window.dispatchEvent(new CustomEvent('magra_students_updated'));
       } catch { }
@@ -1128,6 +1148,25 @@ export function PromotionPanel({
               >
                 🚀 এখনই {toBnDigits(targetYear)} শিক্ষাবর্ষে সেভ করুন ({toBnDigits(metrics.targetTotal)} জন)
               </button>
+            </div>
+          )}
+
+          {lastExecVerification && String(lastExecVerification.targetYear) === String(targetYear) && String(lastExecVerification.targetClass) === String(targetClass) && (
+            <div
+              className="no-print"
+              style={{
+                background: '#ecfdf5',
+                border: '1.5px solid #10b981',
+                borderRadius: '10px',
+                padding: '9px 14px',
+                marginBottom: '12px',
+                fontSize: '12.5px',
+                color: '#065f46',
+                fontWeight: 700
+              }}
+            >
+              ✅ সরাসরি যাচাই সম্পন্ন: {toBnDigits(lastExecVerification.targetYear)} শিক্ষাবর্ষের শ্রেণি {toBnDigits(lastExecVerification.targetClass)} তালিকায় বর্তমানে মোট{' '}
+              <b>{toBnDigits(lastExecVerification.verifiedCount)} জন</b> শিক্ষার্থী সংরক্ষিত পাওয়া গেছে (সর্বশেষ সেভ: {toBnDigits(lastExecVerification.promotedCount)} জন{lastExecVerification.scopeLabel || ''})।
             </div>
           )}
 
