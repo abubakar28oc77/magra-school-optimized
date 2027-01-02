@@ -345,8 +345,9 @@ export function PromotionPanel({
   };
 
   useEffect(() => {
+    if (!targetYear || String(targetYear).trim().length < 4) return;
     loadPromotionData();
-  }, [selectedYear, selectedExamId, currentClass, activeMode]);
+  }, [selectedYear, targetYear, selectedExamId, currentClass, activeMode]);
 
   // ==================== ROLL NUMBER ASSIGNMENT LOGIC ====================
   // Strictly ordered roll assignment:

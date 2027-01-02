@@ -90,12 +90,40 @@ export function getStoredYearArchives() {
   }
 }
 
-export function saveStoredYearArchives(archives) {
+export function evictRecomputableResultCaches() {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    localStorage.setItem(STUDENT_YEAR_ARCHIVES_KEY, JSON.stringify(archives || {}));
+    if (typeof window === 'undefined' || !window.localStorage) return 0;
+    let removed = 0;
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('magra_db_results_')) {
+        localStorage.removeItem(k);
+        removed++;
+      }
+    }
+    return removed;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveStoredYearArchives(archives) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  const payload = JSON.stringify(archives || {});
+  try {
+    localStorage.setItem(STUDENT_YEAR_ARCHIVES_KEY, payload);
     markLocalMutation(STUDENT_YEAR_ARCHIVES_KEY);
-  } catch {}
+    return;
+  } catch {
+    evictRecomputableResultCaches();
+    try {
+      localStorage.setItem(STUDENT_YEAR_ARCHIVES_KEY, payload);
+      markLocalMutation(STUDENT_YEAR_ARCHIVES_KEY);
+    } catch (e2) {
+      console.error('Failed to save year archives even after cache eviction:', e2);
+      throw e2;
+    }
+  }
 }
 
 /**

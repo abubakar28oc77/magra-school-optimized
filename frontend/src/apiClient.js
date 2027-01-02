@@ -269,6 +269,7 @@ import {
   removeStudentsFromArchives,
   resolveStudentsForYear,
   buildStudentSessionRecord,
+  evictRecomputableResultCaches,
   normalizeYearStr,
   toBnDigitsYear
 } from './academicYearUtils.js';
@@ -770,35 +771,42 @@ function setLocalStore(key, val) {
     localStorage.setItem('magra_db_' + key, JSON.stringify(val));
   } catch (err) {
     console.warn('localStorage quota error for ' + key + ':', err);
-    if (key === 'students' && Array.isArray(val)) {
-      try {
-        const light = val.map(s => {
-          const copy = { ...s };
-          delete copy.photo_url;
-          delete copy.photo;
-          delete copy.image;
-          return copy;
-        });
-        savedStudentPayload = light;
-        localStorage.setItem('magra_db_' + key, JSON.stringify(light));
-        console.log('Saved students directory successfully in lightweight format (photos preserved in Photo Vault)');
-      } catch (e2) {
-        console.error('Failed to save to localStorage:', e2);
+    evictRecomputableResultCaches();
+    try {
+      localStorage.setItem('magra_db_' + key, JSON.stringify(val));
+      if (key === 'students' && Array.isArray(val)) savedStudentPayload = val;
+    } catch (errAfterEvict) {
+      if (key === 'students' && Array.isArray(val)) {
+        try {
+          const light = val.map(s => {
+            const copy = { ...s };
+            delete copy.photo_url;
+            delete copy.photo;
+            delete copy.image;
+            return copy;
+          });
+          savedStudentPayload = light;
+          localStorage.setItem('magra_db_' + key, JSON.stringify(light));
+          console.log('Saved students directory successfully in lightweight format (photos preserved in Photo Vault)');
+        } catch (e2) {
+          console.error('Failed to save to localStorage:', e2);
+          throw e2;
+        }
       }
-    }
-    if (key === 'teachers' && Array.isArray(val)) {
-      try {
-        const light = val.map(t => {
-          const copy = { ...t };
-          delete copy.photo_url;
-          delete copy.photo;
-          delete copy.image;
-          return copy;
-        });
-        localStorage.setItem('magra_db_' + key, JSON.stringify(light));
-        console.log('Saved teachers directory successfully in lightweight format (photos preserved in Photo Vault)');
-      } catch (e2) {
-        console.error('Failed to save teachers to localStorage:', e2);
+      if (key === 'teachers' && Array.isArray(val)) {
+        try {
+          const light = val.map(t => {
+            const copy = { ...t };
+            delete copy.photo_url;
+            delete copy.photo;
+            delete copy.image;
+            return copy;
+          });
+          localStorage.setItem('magra_db_' + key, JSON.stringify(light));
+          console.log('Saved teachers directory successfully in lightweight format (photos preserved in Photo Vault)');
+        } catch (e2) {
+          console.error('Failed to save teachers to localStorage:', e2);
+        }
       }
     }
   }
@@ -2264,220 +2272,6 @@ function handleMockRequest(path, opts = {}) {
       try { window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: 'magra_db_student_year_archives' } })); } catch { }
     }
     return { success: true, count: added.length, total: students.length, message: `${added.length} জন শিক্ষার্থী সফলভাবে ইমপোর্ট ও ক্লাউডে সংরক্ষণ হয়েছে` };
-  }
-
-  // Direct Bulk Promotion / Session Transfer from Student Directory (works directly without requiring result sheet steps)
-  if (cleanPath === '/students/direct-promote' && method === 'POST') {
-    const {
-      source_year,
-      target_year,
-      target_class,
-      roll_mode = 'sequential',
-      students: inputList = []
-    } = body;
-    const srcYr = normalizeYearStr(source_year || getActiveAcademicYear(), '2026');
-    const tgtYr = normalizeYearStr(target_year || String(Number(srcYr) + 1), '2027');
-    const tgtCls = String(target_class || '8');
-    const isGraduated = tgtCls === 'graduated';
-
-    let allStudents = getLocalStore('students', MOCK_STUDENTS);
-    if (!Array.isArray(allStudents)) allStudents = [];
-
-    const maxExistingTs = allStudents.reduce((mx, s) => {
-      const t = s?.updated_at ? (Date.parse(s.updated_at) || 0) : 0;
-      return t > mx ? t : mx;
-    }, 0);
-    const nowIso = new Date(Math.max(Date.now(), maxExistingTs + 1000)).toISOString();
-
-    // Freeze source year archive snapshot before mutating live students
-    const currentSrcStudents = resolveStudentsForYear(allStudents, srcYr, getStoredYearArchives(), getActiveAcademicYear());
-    if (currentSrcStudents.length > 0) {
-      snapshotStudentsToArchive(srcYr, currentSrcStudents, { mergeWithExisting: true });
-    }
-
-    const normId = (v) => String(v || '').trim().toLowerCase();
-    const normSid = (v) => String(v || '').trim().toUpperCase();
-    const normGroup = (s) => {
-      const t = `${String(s?.department || s?.group_name || s?.group || s?.section || '').replace(/\u09AF\u09BC/g, '\u09DF')} ${String(s?.student_id || '')}`.toLowerCase();
-      if (t.includes('মানবিক') || t.includes('hum') || t.includes('arts')) return 'মানবিক';
-      if (t.includes('ব্যবসায়') || t.includes('ব্যবসা') || t.includes('বাণিজ্য') || t.includes('business') || t.includes('com') || /(^|[^a-z0-9])(bs|bstu)([^a-z0-9]|$)/.test(t)) return 'ব্যবসায় শিক্ষা';
-      if (t.includes('বিজ্ঞান') || t.includes('sci')) return 'বিজ্ঞান';
-      return 'সাধারণ';
-    };
-
-    const parseRollNum = (r) => {
-      const bnMap = { '০': 0, '১': 1, '২': 2, '৩': 3, '৪': 4, '৫': 5, '৬': 6, '৭': 7, '৮': 8, '৯': 9 };
-      const str = String(r ?? '').split('').map(c => bnMap[c] !== undefined ? bnMap[c] : c).join('');
-      const m = str.match(/\d+/);
-      return m ? parseInt(m[0], 10) : 99999;
-    };
-
-    // Optional merit ranking lookup when roll_mode === 'merit'
-    const meritLookup = new Map();
-    if (roll_mode === 'merit') {
-      const exams = getLocalStore('exams', MOCK_EXAMS) || [];
-      const annualEx = exams.find(e => String(e.academic_year) === srcYr && e.name_bn && e.name_bn.includes('বার্ষিক') && !e.name_bn.includes('অর্ধ')) ||
-        exams.find(e => String(e.academic_year) === srcYr) ||
-        { id: `ex-annual-${srcYr}` };
-      const classesSeen = Array.from(new Set(inputList.map(x => normalizeClassCode(x.class_name || '7', '7'))));
-      classesSeen.forEach(clsCode => {
-        try {
-          const sumRes = handleMockRequest(`/results/summary?exam_id=${encodeURIComponent(annualEx.id)}&class_name=${encodeURIComponent(clsCode)}`);
-          if (Array.isArray(sumRes)) {
-            sumRes.forEach(r => {
-              if (r.id) meritLookup.set(normId(r.id), r);
-              if (r.student_id) meritLookup.set(normSid(r.student_id), r);
-            });
-          }
-        } catch { }
-      });
-    }
-
-    const sortForMode = (arr) => {
-      return [...arr].sort((a, b) => {
-        if (roll_mode === 'merit') {
-          const ra = meritLookup.get(normSid(a.student_id)) || meritLookup.get(normId(a.id)) || {};
-          const rb = meritLookup.get(normSid(b.student_id)) || meritLookup.get(normId(b.id)) || {};
-          const pa = ra.is_pass ? 0 : 1;
-          const pb = rb.is_pass ? 0 : 1;
-          if (pa !== pb) return pa - pb;
-          if (pa === 0 && (ra.merit || 9999) !== (rb.merit || 9999)) return (ra.merit || 9999) - (rb.merit || 9999);
-          const ma = Number(ra.total_marks || 0);
-          const mb = Number(rb.total_marks || 0);
-          if (ma !== mb) return mb - ma;
-        }
-        return parseRollNum(a.roll_no) - parseRollNum(b.roll_no);
-      });
-    };
-
-    const assignedRollByKey = new Map();
-    if (roll_mode === 'group_separate') {
-      const grpMap = new Map([['বিজ্ঞান', []], ['মানবিক', []], ['ব্যবসায় শিক্ষা', []], ['সাধারণ', []]]);
-      inputList.forEach(item => {
-        const g = normGroup(item);
-        if (!grpMap.has(g)) grpMap.set(g, []);
-        grpMap.get(g).push(item);
-      });
-      grpMap.forEach(items => {
-        sortForMode(items).forEach((item, idx) => {
-          const newR = idx + 1;
-          if (item.id) assignedRollByKey.set(normId(item.id), newR);
-          if (item.student_id) assignedRollByKey.set(normSid(item.student_id), newR);
-        });
-      });
-    } else if (roll_mode === 'sequential' || roll_mode === 'merit') {
-      sortForMode(inputList).forEach((item, idx) => {
-        const newR = idx + 1;
-        if (item.id) assignedRollByKey.set(normId(item.id), newR);
-        if (item.student_id) assignedRollByKey.set(normSid(item.student_id), newR);
-      });
-    }
-
-    const inputById = new Map();
-    const inputBySid = new Map();
-    const matchedInputs = new Set();
-    inputList.forEach(item => {
-      if (!item) return;
-      if (item.id) inputById.set(normId(item.id), item);
-      if (item.student_id) inputBySid.set(normSid(item.student_id), item);
-    });
-
-    const applyDirectUpdate = (base, inp) => {
-      const oldClass = base.class_name || inp.class_name || '7';
-      const oldRoll = base.roll_no ?? inp.roll_no ?? '';
-      const computedRoll = (roll_mode === 'keep')
-        ? (Number(inp.new_roll) || oldRoll)
-        : (assignedRollByKey.get(normSid(base.student_id || inp.student_id)) || assignedRollByKey.get(normId(base.id || inp.id)) || oldRoll);
-      const nextDept = (tgtCls === '9' || tgtCls === '10')
-        ? (normGroup({ department: inp.department || base.department, student_id: base.student_id }) === 'সাধারণ'
-            ? (base.department || inp.department || 'বিজ্ঞান')
-            : normGroup({ department: inp.department || base.department, student_id: base.student_id }))
-        : (base.department || inp.department || 'সাধারণ');
-      const nextClass = isGraduated ? String(oldClass) : tgtCls;
-      const nextStatus = isGraduated ? 'graduated' : 'active';
-      const historyItem = {
-        date: nowIso.slice(0, 10),
-        from_year: srcYr,
-        to_year: tgtYr,
-        from_class: oldClass,
-        to_class: nextClass,
-        from_roll: oldRoll,
-        to_roll: computedRoll,
-        action: 'promote',
-        method: roll_mode === 'merit' ? 'merit' : 'direct_transfer',
-        approval_note: `সরাসরি প্রমোশন (${roll_mode === 'group_separate' ? 'গ্রুপভিত্তিক আলাদা রোল' : roll_mode === 'merit' ? 'মেধাক্রম' : 'শিক্ষার্থী তালিকা থেকে'})`
-      };
-      const ext = base.extended_profile || {};
-      const history = Array.isArray(ext.promotion_history) ? [...ext.promotion_history, historyItem] : [historyItem];
-      const existingSessions = ext.session_records && typeof ext.session_records === 'object' ? ext.session_records : {};
-      const srcSessionEntry = existingSessions[srcYr] || buildStudentSessionRecord({ ...base, class_name: oldClass, roll_no: oldRoll }, srcYr);
-      return {
-        ...base,
-        class_name: nextClass,
-        roll_no: computedRoll,
-        academic_year: tgtYr,
-        department: nextDept,
-        group_name: nextDept,
-        group: nextDept,
-        status: nextStatus,
-        updated_at: nowIso,
-        extended_profile: {
-          ...ext,
-          promotion_history: history,
-          session_records: {
-            ...existingSessions,
-            [srcYr]: srcSessionEntry,
-            [tgtYr]: buildStudentSessionRecord({ ...base, class_name: nextClass, roll_no: computedRoll, department: nextDept, group_name: nextDept, status: nextStatus, updated_at: nowIso }, tgtYr)
-          }
-        }
-      };
-    };
-
-    const promotedTargetList = [];
-    allStudents = allStudents.map(s => {
-      if (!s) return s;
-      const inp = (s.student_id && inputBySid.get(normSid(s.student_id))) || (s.id && inputById.get(normId(s.id)));
-      if (!inp) return s;
-      matchedInputs.add(inp);
-      const upd = applyDirectUpdate(s, inp);
-      promotedTargetList.push(upd);
-      return upd;
-    });
-
-    const srcArch = getStoredYearArchives()?.[srcYr]?.students || [];
-    const srcArchById = new Map();
-    const srcArchBySid = new Map();
-    srcArch.forEach(a => {
-      if (a?.id) srcArchById.set(normId(a.id), a);
-      if (a?.student_id) srcArchBySid.set(normSid(a.student_id), a);
-    });
-    inputList.forEach(inp => {
-      if (!inp || matchedInputs.has(inp)) return;
-      const base = (inp.student_id && srcArchBySid.get(normSid(inp.student_id))) || (inp.id && srcArchById.get(normId(inp.id))) || inp;
-      const upd = applyDirectUpdate({ ...base }, inp);
-      allStudents.push(upd);
-      promotedTargetList.push(upd);
-    });
-
-    if (promotedTargetList.length > 0) {
-      clearStudentDeletions(promotedTargetList);
-    }
-    setLocalStore('students', allStudents);
-    if (promotedTargetList.length > 0) {
-      snapshotStudentsToArchive(tgtYr, promotedTargetList, { mergeWithExisting: true });
-    }
-    try { pushKeyToCloud('magra_db_student_year_archives', getStoredYearArchives()); } catch { }
-    try { window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: 'magra_db_student_year_archives' } })); } catch { }
-    try { window.dispatchEvent(new CustomEvent('magra_students_updated')); } catch { }
-
-    return {
-      ok: true,
-      count: promotedTargetList.length,
-      source_year: srcYr,
-      target_year: tgtYr,
-      target_class: tgtCls,
-      message: `${toBnDigitsYear(srcYr)} থেকে ${toBnDigitsYear(tgtYr)} শিক্ষাবর্ষে (শ্রেণি ${tgtCls}) ${promotedTargetList.length} জন শিক্ষার্থীর সরাসরি প্রমোশন সফল হয়েছে!`
-    };
   }
 
   // Student Session Archives (Year-by-Year Snapshots: 2026, 2027, 2028...)
@@ -3977,6 +3771,7 @@ function handleMockRequest(path, opts = {}) {
       clearStudentDeletions(targetYearUpdatedList);
     }
 
+    evictRecomputableResultCaches();
     setLocalStore('students', students);
     if (targetYearUpdatedList.length > 0) {
       snapshotStudentsToArchive(tgtYr, targetYearUpdatedList, { mergeWithExisting: true });
@@ -3987,10 +3782,14 @@ function handleMockRequest(path, opts = {}) {
     try {
       window.dispatchEvent(new CustomEvent('magra_data_sync', { detail: { key: 'magra_db_student_year_archives' } }));
     } catch { }
+    const normTgtCls = normalizeClassCode(String(target_class || ''), String(target_class || ''));
+    const verifiedTargetList = resolveStudentsForYear(getLocalStore('students', []), tgtYr, getStoredYearArchives(), getActiveAcademicYear())
+      .filter(s => s && normalizeClassCode(s.class_name, '') === normTgtCls);
     return {
       ok: true,
       count: promotedCount,
       total_processed: targetYearUpdatedList.length,
+      verified_target_count: verifiedTargetList.length,
       message: `শ্রেণি ${source_class} থেকে শ্রেণি ${target_class} (${toBnDigitsYear(tgtYr)} শিক্ষাবর্ষ)-এ ${promotedCount} জন শিক্ষার্থীর প্রমোশন সফলভাবে সম্পন্ন ও ${toBnDigitsYear(srcYr)} আর্কাইভ সংরক্ষিত হয়েছে`
     };
   }
